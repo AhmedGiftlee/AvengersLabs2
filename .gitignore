@@ -1,0 +1,102 @@
+# University reference materials and local inspection extracts (do not commit)
+_reference/
+*.zip
+
+# Visual Studio / MSVC
+.vs/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+*.VC.db
+*.VC.VC.opendb
+ipch/
+*.aps
+*.ncb
+*.opendb
+*.opensdf
+*.sdf
+*.cachefile
+*.VC.db-shm
+*.VC.db-wal
+
+# Build output directories only (do NOT use a global [Bb]in/ — that hid third_party/bin)
+[Dd]ebug/
+[Rr]elease/
+x64/
+x86/
+Win32/
+[Aa]rm/
+[Aa]rm64/
+**/[Bb]in/Debug/
+**/[Bb]in/Release/
+**/[Oo]bj/
+
+# Compiler-generated object files in build trees only — NOT asset .obj models
+*.o
+*.pch
+*.pdb
+*.ilk
+*.exp
+*.iobj
+*.ipdb
+*.log
+*.tlog
+*.idb
+*.recipe
+*.Build.CppClean.log
+*.lastbuildstate
+*.FileListAbsolute.txt
+
+# vcpkg build trees and installed packages (use documented setup instead)
+vcpkg_installed/
+vcpkg/
+packages/
+buildtrees/
+downloads/
+installed/
+
+# Debug symbols and crash dumps
+*.dmp
+*.mdmp
+*.stackdump
+
+# Temporary / OS files
+*.tmp
+*.temp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# IDE / editor
+.idea/
+*.code-workspace
+CMakeSettings.json
+CMakeUserPresets.json
+
+# Machine-specific user settings
+*.vcxproj.user
+
+# Secrets and local env
+.env
+.env.*
+*.pem
+credentials.json
+secrets.*
+
+# Optional local asset staging (downloaded models stay local until approved)
+assets/local_downloads/
+
+# ---------------------------------------------------------------------------
+# Redistribution-sensitive materials (F9)
+# University-bundled binaries/headers and the LearnOpenGL backpack sample do not
+# carry a clear public-redistribution grant in this repo. Keep them local.
+# Run:  powershell -File scripts/setup_deps.ps1
+# after placing the Lab 4 template ZIP in _reference/.
+# ---------------------------------------------------------------------------
+/third_party/include/
+/third_party/lib/
+/third_party/bin/
+/assets/models/backpack/

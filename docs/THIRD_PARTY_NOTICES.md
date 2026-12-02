@@ -1,0 +1,42 @@
+# Third-party and sample-asset notices
+
+**Status (2026-12-02):** Redistribution rights for university-bundled binaries and the backpack sample are **not fully established** for a public GitHub repo. Those files are kept **local** (gitignored) and installed via `scripts/setup_deps.ps1` from the course Lab 4 ZIP in `_reference/`.
+
+Do **not** invent licenses. Do **not** assume course materials may be republished.
+
+## What we know from supplied materials
+
+### Backpack smoke model (`assets/models/backpack/`)
+
+From `source_attribution.txt` in the Lab 4 template:
+
+- Model by Berk Gedik (Sketchfab link recorded in that file).
+- Modified material assignment by Joey de Vries for LearnOpenGL model-loading chapter (albedo→diffuse, metallic→specular).
+
+No SPDX license text was found beside the model in the university ZIP. Treat as **local course sample only** until the team confirms Sketchfab/license terms for public redistribution.
+
+### Assimp / GLFW / GLM / GLAD / stb_image
+
+Headers and prebuilt libs/DLL come from the university Lab 4 template bundle. Upstream projects normally use:
+
+| Component | Typical upstream license (not verified against this exact binary build) |
+|-----------|--------------------------------------------------------------------------|
+| Assimp | BSD-3-Clause (upstream) |
+| GLFW | zlib/libpng (upstream) |
+| GLM | Happy Bunny / MIT (upstream) |
+| GLAD | generated loader; depends on generator terms |
+| stb_image | MIT / public domain style (Sean Barrett) |
+
+This repo does **not** currently vendor full upstream LICENSE files extracted from the ZIP. Until notices are copied from authoritative upstream sources or the university clarifies redistribution, **do not commit** `third_party/include`, `third_party/lib`, or `third_party/bin` to the public remote.
+
+## Reproducible local setup
+
+1. Place `DMET502 - Lab 4 Template - 3D models (Other).zip` in `_reference/` (gitignored).
+2. From repo root: `powershell -ExecutionPolicy Bypass -File scripts/setup_deps.ps1`
+3. Build `AvengersLabs2.sln` (Debug|x64 or Release|x64).
+4. Post-build copies `assimp-vc143-mt.dll` beside the exe from `third_party/bin/`.
+
+## Preserve attribution in-tree
+
+- Keep `assets/models/backpack/source_attribution.txt` whenever the backpack is extracted locally.
+- Prefer adding real LICENSE files under `third_party/licenses/` once obtained from upstream, without claiming university endorsement.

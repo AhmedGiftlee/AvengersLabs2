@@ -1,0 +1,144 @@
+#ifndef AVENGERS_COMMON_H
+#define AVENGERS_COMMON_H
+
+#include <glm/glm.hpp>
+#include <string>
+#include <vector>
+
+// Shared enums and POD types used across modules.
+// These are proposed foundation contracts — see docs/INTERFACES.md.
+
+enum class SceneId {
+    Scene1 = 1,
+    Scene2 = 2
+};
+
+enum class CameraViewMode {
+    Top,
+    Front,
+    Side,
+    PerspectiveFirstPerson,
+    PerspectiveThirdPerson
+};
+
+enum class AnimationType {
+    None,
+    Translate,
+    Rotate,
+    Scale,
+    Color
+};
+
+struct SceneBounds {
+    float minX = -10.0f;
+    float maxX = 10.0f;
+    float minZ = -10.0f;
+    float maxZ = 10.0f;
+};
+
+struct FocusCameraPose {
+    glm::vec3 position{0.0f};
+    glm::vec3 target{0.0f};
+};
+
+// Base transform stays stable; animation offsets are temporary.
+struct SceneObject {
+    std::string id;
+    int modelIndex = -1; // index into the scene's model list (stable while scene loaded)
+
+    glm::vec3 basePosition{0.0f};
+    glm::vec3 baseRotationDeg{0.0f}; // degrees, XYZ Euler for student clarity
+    glm::vec3 baseScale{1.0f};
+
+    glm::vec3 animPositionOffset{0.0f};
+    glm::vec3 animRotationOffsetDeg{0.0f};
+    glm::vec3 animScaleOffset{0.0f};
+    // Per-object color tint. Shader uniform name: objectTint.
+    // Identity (1,1,1) preserves texture colors. Interaction color anim writes here temporarily.
+    glm::vec3 animColor{1.0f, 1.0f, 1.0f};
+
+    bool interactive = false;
+    float interactionRange = 2.5f;
+    float viewAngleThresholdDeg = 45.0f; // max angle between forward and object direction
+    FocusCameraPose focusCamera{};
+    AnimationType animationType = AnimationType::None;
+    float animationDurationSec = 2.0f;
+};
+
+struct DirLightData {
+    glm::vec3 direction{-0.2f, -1.0f, -0.3f};
+    glm::vec3 ambient{0.05f};
+    glm::vec3 diffuse{0.4f};
+    glm::vec3 specular{0.5f};
+};
+
+struct PointLightData {
+    glm::vec3 position{0.0f, 2.0f, 0.0f};
+    float constant = 1.0f;
+    float linear = 0.09f;
+    float quadratic = 0.032f;
+    glm::vec3 ambient{0.05f};
+    glm::vec3 diffuse{0.8f};
+    glm::vec3 specular{1.0f};
+};
+
+struct SpotLightData {
+    glm::vec3 position{0.0f};
+    glm::vec3 direction{0.0f, 0.0f, -1.0f};
+    float cutOffDeg = 12.5f;
+    float outerCutOffDeg = 17.5f;
+    float constant = 1.0f;
+    float linear = 0.09f;
+    float quadratic = 0.032f;
+    glm::vec3 ambient{0.0f};
+    glm::vec3 diffuse{1.0f};
+    glm::vec3 specular{1.0f};
+};
+
+struct SceneLighting {
+    DirLightData directional{};
+    PointLightData point{};
+    SpotLightData spot{};
+};
+
+struct SceneInfo {
+    SceneId id = SceneId::Scene1;
+    std::vector<SceneObject> objects;
+    glm::vec3 playerSpawn{0.0f, 0.0f, 3.0f};
+    SceneBounds bounds{};
+    // Ground is a dedicated model index + transform owned by the scene module.
+    int groundModelIndex = -1;
+    glm::vec3 groundPosition{0.0f};
+    glm::vec3 groundScale{1.0f};
+    SceneLighting lights{};
+};
+
+struct PlayerState {
+    glm::vec3 position{0.0f, 0.0f, 3.0f};
+    float yawDeg = -90.0f;   // degrees; default faces -Z
+    float pitchDeg = 0.0f;   // degrees
+    float eyeHeight = 1.6f;
+    float moveSpeed = 3.0f;
+};
+
+struct InteractionState {
+    bool active = false;
+    int objectIndex = -1;
+    float elapsedSec = 0.0f;
+    CameraViewMode savedView = CameraViewMode::PerspectiveThirdPerson;
+    PlayerState savedPlayer{};
+};
+
+// Y-up world. Player moves primarily on XZ. Default forward is -Z.
+struct AppState {
+    SceneId activeScene = SceneId::Scene1;
+    PlayerState player{};
+    CameraViewMode cameraView = CameraViewMode::PerspectiveThirdPerson;
+    CameraViewMode previousPerspective =
+        CameraViewMode::PerspectiveThirdPerson;
+    bool horrorEnabled = false;
+    float deltaTime = 0.0f;
+    InteractionState interaction{};
+};
+
+#endif

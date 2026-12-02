@@ -1,0 +1,24 @@
+---
+description: AvengersLabs2 DMET 502 project rules — always apply
+alwaysApply: true
+---
+
+# AvengersLabs2 project rule
+
+Before any task in this repository:
+
+1. Read `AGENTS.md`.
+2. Read `docs/PROJECT_STATUS.md` and the docs relevant to the task (`PROJECT_REQUIREMENTS.md`, `TEAM_MAP.md`, `INTERFACES.md`, `UNIVERSITY_STYLE.md`, `ARCHITECTURE.md`).
+3. Confirm which teammate (Ahmed / Yousef / Mostafa / Mohamed) you are assisting.
+4. Respect module ownership. Do not implement another member’s owned files unless Ahmed explicitly requests a shared foundation fix.
+5. Shared interface changes must be documented in `docs/INTERFACES.md`.
+
+## Coding constraints
+
+- Follow university Lab 4 / Lab 5 style (simple C++17, GLFW/GLAD/GLM/Assimp/stb_image).
+- OpenGL 4.3 core / GLSL 430 unless documented otherwise.
+- No ECS, heavy frameworks, or unrelated gameplay systems.
+- Use Franco comments only for non-obvious student logic.
+- Explain changes so the student can demo them.
+- Update `docs/PROJECT_STATUS.md` only after verified work.
+- Never commit/push unless Ahmed explicitly asks.
