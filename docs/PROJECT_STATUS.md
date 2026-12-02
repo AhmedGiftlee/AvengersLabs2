@@ -1,28 +1,27 @@
 # Project status
 
-Last updated: 2026-12-02 (Phase 1.3 final foundation corrections)  
+Last updated: 2026-12-02 (smoke-test framing tweak after Ahmed visual run)  
 Coordinator: Ahmed
 
 ## What actually exists
 
-- Unborn `main` (no commits yet); local files untracked / partially gitignored for deps.
 - Lab 4–based VS solution; C++17 / v143 / x64 Debug+Release.
 - Shared interfaces/stubs; smoke backpack path; AI docs.
-- Phase 1.1 fixes for Codex F1–F9 (see correction report in chat / docs updates).
+- Clean-clone validation passed (Phase 1.4).
+- Smoke spawn pulled back so the backpack fits on screen at startup.
 
-## Built / run (after Phase 1.1)
+## Built / run
 
 | Check | Result |
 |-------|--------|
-| Debug x64 rebuild | **Succeeded** (LNK4098 warning from glfw3/MSVCRT) |
-| Release x64 rebuild | **Succeeded** |
-| OpenGL context | `OpenGL version: 4.3.0 - Build 31.0.101.4255` |
-| Shader link (GL query) | `model` linked=yes; `lighting` linked=yes |
-| Model load | Scene1 meshes=79; Scene2 meshes=79 (backpack) |
-| Horror lighting **state** tests | `PASS` (sequences 1–3) |
-| Visual textured backpack | **NOT VERIFIED** |
-| Visual objectTint / lighting on models | **NOT VERIFIED** (primary draw still `model` shader) |
-| Texture fallback edge-case code | Fixed in `model.h` / `mesh.h` (failed specular→gray; no-diffuse→magenta on unit 0) — deliberate bad-path runtime test still pending |
+| Debug / Release x64 | **Succeeded** (Debug may show LNK4098) |
+| OpenGL context | `4.3.0` logged |
+| Shader link | `model` + `lighting` linked=yes |
+| Model load | Scene1/Scene2 meshes=79 |
+| Horror lighting **state** | PASS |
+| Visual textured backpack | **pass — verified by Ahmed in Visual Studio** (model + textures visible) |
+| Visual objectTint / lighting on models | **pending / NOT VERIFIED** (primary draw still `model` shader) |
+| Smoke framing | Spawn at z=7, backpack scale ~0.85; walk with WASD (S backs away). No scroll zoom in foundation. |
 
 ## Dependency install
 

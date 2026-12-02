@@ -51,8 +51,10 @@ bool initScene1(LoadedScene& out)
     // Fill the caller's LoadedScene (must be scene1()). No second hidden copy.
     out = LoadedScene{};
     out.info.id = SceneId::Scene1;
-    out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 3.0f);
-    out.info.bounds = SceneBounds{-8.0f, 8.0f, -8.0f, 8.0f};
+    // Spawn farther on +Z so the smoke backpack fits in view at startup (no scroll zoom yet).
+    // WASD still moves on XZ; S backs away within bounds.
+    out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 7.0f);
+    out.info.bounds = SceneBounds{-10.0f, 10.0f, -10.0f, 10.0f};
     // Distinct baseline lights per scene so horror tests can detect cross-scene bugs.
     out.info.lights = SceneLighting{};
     out.info.lights.point.diffuse = glm::vec3(0.8f, 0.7f, 0.6f);
@@ -67,7 +69,7 @@ bool initScene1(LoadedScene& out)
     backpack.id = "smoke_backpack";
     backpack.modelIndex = 0;
     backpack.basePosition = glm::vec3(0.0f, 0.0f, 0.0f);
-    backpack.baseScale = glm::vec3(1.0f);
+    backpack.baseScale = glm::vec3(0.85f); // slight shrink so the whole model reads clearly in FOV
     backpack.animColor = glm::vec3(1.0f); // objectTint identity
     out.info.objects.push_back(backpack);
     return true;
@@ -77,8 +79,8 @@ bool initScene2(LoadedScene& out)
 {
     out = LoadedScene{};
     out.info.id = SceneId::Scene2;
-    out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 3.0f);
-    out.info.bounds = SceneBounds{-8.0f, 8.0f, -8.0f, 8.0f};
+    out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 7.0f);
+    out.info.bounds = SceneBounds{-10.0f, 10.0f, -10.0f, 10.0f};
     out.info.lights = SceneLighting{};
     out.info.lights.point.diffuse = glm::vec3(0.4f, 0.6f, 0.9f); // different from Scene 1
 
@@ -92,7 +94,7 @@ bool initScene2(LoadedScene& out)
     backpack.id = "smoke_backpack_scene2";
     backpack.modelIndex = 0;
     backpack.basePosition = glm::vec3(0.0f, 0.0f, -1.0f);
-    backpack.baseScale = glm::vec3(0.8f);
+    backpack.baseScale = glm::vec3(0.75f);
     backpack.animColor = glm::vec3(1.0f);
     out.info.objects.push_back(backpack);
     return true;

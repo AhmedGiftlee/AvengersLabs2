@@ -114,7 +114,7 @@ struct SceneInfo {
 };
 
 struct PlayerState {
-    glm::vec3 position{0.0f, 0.0f, 3.0f};
+    glm::vec3 position{0.0f, 0.0f, 7.0f}; // matches smoke-test spawn distance
     float yawDeg = -90.0f;   // degrees; default faces -Z
     float pitchDeg = 0.0f;   // degrees
     float eyeHeight = 1.6f;

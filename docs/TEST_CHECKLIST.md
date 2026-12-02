@@ -18,12 +18,14 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 |----|------|----------|--------|
 | G1 | OpenGL context | ≥3.3 core (foundation 4.3) | pass — logged `4.3.0` |
 | G2 | Shader program link (`model`, `lighting`) via `glGetProgramiv` / `Shader::isLinked` | linked=yes | **pass** (foundation smoke log) |
-| G3 | Backpack texture visible | Diffuse shows; not magenta | **NOT VERIFIED** (visual) |
+| G3 | Backpack texture visible | Diffuse shows; not magenta | **pass** (Ahmed VS run, 2026-12-02) |
 | G4 | Missing/failed diffuse path | Magenta fallback + console error | pending code-path test |
 | G4b | Missing/failed specular path | Gray default specular (not magenta) | pending code-path test |
 | G4c | Mesh with no diffuse map entry | Magenta on unit 0; specular independent on unit 1 | pending |
 | G5 | Resize window | Viewport/aspect OK | pending |
-| G6 | objectTint / lighting visuals | Visible tint and lit models | **NOT VERIFIED** |
+| G6 | objectTint / lighting visuals | Visible tint and lit models | **pending / NOT VERIFIED** |
+| G7 | Smoke startup framing | Whole backpack comfortably on screen | pending Ahmed re-check after spawn z=7 tweak |
+| N0 | WASD movement | W/S forward/back, A/D strafe (no mouse-wheel zoom) | code present in `main.cpp`; Ahmed confirm in VS |
 
 ## Models / uniqueness
 
