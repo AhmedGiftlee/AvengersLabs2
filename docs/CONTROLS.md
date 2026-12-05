@@ -46,7 +46,8 @@ While an interaction camera override is active, F1–F4 and UI buttons are **ign
 5. Player logical facing is independent of Top/Front/Side camera placement.
 6. Keyboard and on-screen buttons share `CameraController::applyCameraButton`.
 
-## Status (Ahmed Batch 2)
+## Status (Ahmed Batch 3)
 
-Implemented: WASD, arrows, F1–F4 + visible buttons, mouse button hits, 1/2, H, E edge, Escape, override API.  
-Not yet: full horror shake (Batch 3), L lighting behavior (Mohamed), real player asset (Mostafa).
+Implemented: WASD, arrows, F1–F4 + visible buttons, mouse hits, 1/2, H (horror **camera shake**), E edge, Escape, override API.  
+UI status line shows `HORROR ON` / `HORROR OFF`.  
+Still pending teammates: L lighting (Mohamed), real player asset (Mostafa), interaction animations (Yousef).

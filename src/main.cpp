@@ -592,16 +592,167 @@ int main()
         std::cout << "UI layout tests: PASS" << std::endl;
     }
 
+    // Batch 3: horror camera shake (production buildFrame + computeHorrorOffset).
+    {
+        auto fail = [](const char* msg) {
+            std::cerr << "Horror camera test fail: " << msg << "\n";
+            return false;
+        };
+        auto finiteMat = [](const glm::mat4& m) {
+            for (int c = 0; c < 4; ++c)
+                for (int r = 0; r < 4; ++r)
+                    if (!std::isfinite(m[c][r]))
+                        return false;
+            return true;
+        };
+        bool ok = true;
+        SceneBounds bounds{-10.0f, 10.0f, -10.0f, 10.0f};
+        AppState st{};
+        st.player.position = glm::vec3(1.0f, 0.0f, 3.0f);
+        st.player.yawDeg = -90.0f;
+        st.player.pitchDeg = 12.0f;
+        st.cameraView = CameraViewMode::PerspectiveThirdPerson;
+        st.horrorEnabled = false;
+        const PlayerState playerSnap = st.player;
+
+        CameraController::setElapsedTime(1.25f);
+        CameraFrame normal = CameraController::buildFrame(st, bounds, 1280, 720);
+        // C01 baseline recorded with horror off above.
+        st.horrorEnabled = true;
+        CameraFrame shaken = CameraController::buildFrame(st, bounds, 1280, 720);
+        const float shakeDist = glm::length(shaken.renderPosition - normal.renderPosition);
+        if (shakeDist < 1e-4f)
+            ok = fail("C02 horror should offset camera from normal pose");
+
+        // C03 changes over time
+        CameraController::setElapsedTime(1.40f);
+        CameraFrame shaken2 = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(shaken2.renderPosition - shaken.renderPosition) < 1e-5f)
+            ok = fail("C03 shake must change over time");
+
+        // C04 bounded
+        const float amp = CameraController::horrorShakeSettings().amplitudePersp;
+        const float maxOff = CameraController::horrorShakeSettings().maxOffset;
+        for (float t = 0.0f; t < 10.0f; t += 0.07f) {
+            glm::vec3 o = CameraController::computeHorrorOffset(t, amp);
+            if (glm::length(o) > maxOff + 1e-4f)
+                ok = fail("C04 offset exceeded maxOffset");
+        }
+
+        // C05 / C06 player unchanged
+        if (glm::length(st.player.position - playerSnap.position) > 1e-6f
+            || std::abs(st.player.yawDeg - playerSnap.yawDeg) > 1e-6f
+            || std::abs(st.player.pitchDeg - playerSnap.pitchDeg) > 1e-6f)
+            ok = fail("C05/C06 PlayerState must stay unchanged");
+
+        // C07 no accumulation: same time → same eye
+        CameraController::setElapsedTime(2.0f);
+        CameraFrame a = CameraController::buildFrame(st, bounds, 1280, 720);
+        CameraFrame b = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(a.renderPosition - b.renderPosition) > 1e-5f)
+            ok = fail("C07 repeated frames at same time must not accumulate");
+
+        // C08 off restores normal
+        st.horrorEnabled = false;
+        CameraController::setElapsedTime(1.25f);
+        CameraFrame restored = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(restored.renderPosition - normal.renderPosition) > 1e-4f)
+            ok = fail("C08 horror off must match normal camera");
+
+        // C09–C11 finite matrices all modes with horror on
+        st.horrorEnabled = true;
+        CameraController::setElapsedTime(3.1f);
+        const CameraViewMode modes[] = {
+            CameraViewMode::PerspectiveFirstPerson,
+            CameraViewMode::PerspectiveThirdPerson,
+            CameraViewMode::Top,
+            CameraViewMode::Front,
+            CameraViewMode::Side
+        };
+        for (CameraViewMode mode : modes) {
+            st.cameraView = mode;
+            CameraFrame f = CameraController::buildFrame(st, bounds, 1280, 720);
+            if (!finiteMat(f.view) || !finiteMat(f.projection))
+                ok = fail("C09-C11 camera matrices must stay finite");
+        }
+
+        // C12 / C13: baseline BEFORE override → override differs → release matches baseline
+        st.cameraView = CameraViewMode::PerspectiveThirdPerson;
+        st.horrorEnabled = true;
+        const float c13Time = 1.37f;
+        CameraController::setElapsedTime(c13Time);
+        const PlayerState c13Player = st.player;
+        const CameraViewMode c13View = st.cameraView;
+        CameraFrame beforeOverride = CameraController::buildFrame(st, bounds, 1280, 720);
+
+        FocusCameraPose pose{};
+        pose.position = glm::vec3(4.0f, 2.0f, 4.0f);
+        pose.target = glm::vec3(0.0f, 1.0f, 0.0f);
+        CameraController::requestOverride(pose);
+        CameraFrame duringOverride = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(duringOverride.renderPosition - beforeOverride.renderPosition) < 0.05f)
+            ok = fail("C12 override frame must differ from normal (pre-override) frame");
+
+        CameraController::releaseOverride();
+        // Identical elapsed time, player, fb, horror for baseline vs restored.
+        st.player = c13Player;
+        st.cameraView = c13View;
+        st.horrorEnabled = true;
+        CameraController::setElapsedTime(c13Time);
+        CameraFrame afterRelease = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(afterRelease.renderPosition - beforeOverride.renderPosition) > 1e-4f)
+            ok = fail("C13 release must restore the pre-override normal camera");
+
+        // C14: real Input::switchScene preserves horrorEnabled (restore SceneSystem after)
+        {
+            const SceneId sceneBefore = SceneSystem::activeScene().info.id;
+            AppState sw{};
+            sw.activeScene = SceneId::Scene1;
+            sw.horrorEnabled = true;
+            sw.cameraView = CameraViewMode::PerspectiveThirdPerson;
+            sw.previousPerspective = CameraViewMode::PerspectiveThirdPerson;
+            SceneSystem::setActiveScene(SceneId::Scene1);
+            Input::switchScene(sw, SceneId::Scene2);
+            if (!sw.horrorEnabled || sw.activeScene != SceneId::Scene2)
+                ok = fail("C14 switchScene Scene1→2 must keep horrorEnabled");
+            Input::switchScene(sw, SceneId::Scene1);
+            if (!sw.horrorEnabled || sw.activeScene != SceneId::Scene1)
+                ok = fail("C14 switchScene Scene2→1 must keep horrorEnabled");
+            SceneSystem::setActiveScene(sceneBefore);
+        }
+
+        // C15 toggle drift
+        st.cameraView = CameraViewMode::PerspectiveThirdPerson;
+        st.player = playerSnap;
+        st.horrorEnabled = false;
+        CameraController::setElapsedTime(0.5f);
+        CameraFrame base = CameraController::buildFrame(st, bounds, 1280, 720);
+        for (int i = 0; i < 20; ++i) {
+            st.horrorEnabled = !st.horrorEnabled;
+            (void)CameraController::buildFrame(st, bounds, 1280, 720);
+        }
+        st.horrorEnabled = false;
+        CameraFrame end = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(end.renderPosition - base.renderPosition) > 1e-4f)
+            ok = fail("C15 toggles must not leave permanent camera drift");
+        if (glm::length(st.player.position - playerSnap.position) > 1e-6f)
+            ok = fail("C15 player must not drift");
+
+        CameraController::releaseOverride();
+        if (!ok)
+            return -1;
+        std::cout << "Horror camera shake tests: PASS" << std::endl;
+    }
+
     if (!UI::init()) {
         std::cerr << "UI shader/resources failed — aborting\n";
         return -1;
     }
     {
-        // Explicit UI program link check (Codex asked for verified status).
         std::cout << "Shader 'ui' linked=" << (UI::isReady() ? "yes" : "NO") << std::endl;
     }
 
-    std::cout << "Ahmed Batch 2.1 ready. Controls: WASD, arrows, F1-F4 / on-screen buttons, 1/2 scenes, H horror, Esc quit."
+    std::cout << "Ahmed Batch 3 ready. Controls: WASD, arrows, F1-F4 / buttons, 1/2 scenes, H horror shake, Esc quit."
               << std::endl;
 
     CameraViewMode lastLoggedView = g_app.cameraView;
@@ -610,6 +761,7 @@ int main()
         const float currentFrame = static_cast<float>(glfwGetTime());
         g_app.deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
+        CameraController::setElapsedTime(currentFrame);
 
         glfwGetFramebufferSize(window, &fbW, &fbH);
         processAppInput(window, fbW, fbH);

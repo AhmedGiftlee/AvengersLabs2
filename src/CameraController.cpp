@@ -8,9 +8,10 @@
 namespace {
     bool s_hasOverride = false;
     FocusCameraPose s_override{};
-    bool s_horrorShake = false;
+    float s_elapsedSec = 0.0f;
     CameraController::ThirdPersonSettings s_tp{};
     CameraController::FixedViewSettings s_fixed{};
+    CameraController::HorrorShakeSettings s_horror{};
 
     bool isPerspective(CameraViewMode mode)
     {
@@ -61,12 +62,10 @@ namespace {
         FocusCameraPose safe = pose;
         glm::vec3 delta = safe.target - safe.position;
         if (glm::dot(delta, delta) < 1e-8f) {
-            // Degenerate: position == target — nudge look along -Z
             safe.target = safe.position + glm::vec3(0.0f, 0.0f, -1.0f);
             delta = safe.target - safe.position;
         }
         glm::vec3 forward = glm::normalize(delta);
-        // lookAt breaks if forward is parallel to world up
         if (std::abs(glm::dot(forward, glm::vec3(0.0f, 1.0f, 0.0f))) > 0.999f)
             safe.target += glm::vec3(0.05f, 0.0f, 0.0f);
         return safe;
@@ -91,25 +90,124 @@ namespace {
         f.projection = glm::ortho(-halfW, halfW, -halfH, halfH, 0.1f, 200.0f);
         return f;
     }
+
+    // Map raw sin/cos shake into camera right/up so the wobble is view-relative.
+    glm::vec3 viewRelativeOffset(const glm::vec3& eye, const glm::vec3& target,
+                                 const glm::vec3& preferredUp, const glm::vec3& local)
+    {
+        glm::vec3 forward = target - eye;
+        const float f2 = glm::dot(forward, forward);
+        if (f2 < 1e-12f)
+            return local;
+        forward /= std::sqrt(f2);
+
+        glm::vec3 right = glm::cross(forward, preferredUp);
+        const float r2 = glm::dot(right, right);
+        if (r2 < 1e-12f)
+            right = glm::cross(forward, glm::vec3(1.0f, 0.0f, 0.0f));
+        if (glm::dot(right, right) < 1e-12f)
+            right = glm::vec3(1.0f, 0.0f, 0.0f);
+        else
+            right = glm::normalize(right);
+
+        glm::vec3 up = glm::normalize(glm::cross(right, forward));
+        // local.x = right, local.y = up, local.z = along-view (kept small)
+        return right * local.x + up * local.y + forward * (local.z * 0.25f);
+    }
+
+    // Hena bnhaz el camera bas, mesh el player nafso (earthquake rumble)
+    void applyHorrorToPose(glm::vec3& eye, glm::vec3& target, glm::vec3& up,
+                           float amplitude)
+    {
+        // Kol frame bn7seb offset gedid 3ashan el shake mayetgam3sh
+        const float t = s_elapsedSec;
+        const glm::vec3 local = CameraController::computeHorrorOffset(t, amplitude);
+        const glm::vec3 world = viewRelativeOffset(eye, target, up, local);
+        eye += world;
+        target += world; // shared translation keeps base look direction
+
+        // Build camera axes after the translational rumble
+        glm::vec3 forward = target - eye;
+        const float f2 = glm::dot(forward, forward);
+        if (f2 < 1e-12f)
+            return;
+        forward /= std::sqrt(f2);
+
+        glm::vec3 right = glm::cross(forward, up);
+        if (glm::dot(right, right) < 1e-12f)
+            right = glm::cross(forward, glm::vec3(1.0f, 0.0f, 0.0f));
+        if (glm::dot(right, right) < 1e-12f)
+            return;
+        right = glm::normalize(right);
+        glm::vec3 camUp = glm::normalize(glm::cross(right, forward));
+
+        // Subtle angular jitter: only target moves a bit → creepy look wobble
+        // (Player yaw/pitch stay unchanged — render-only)
+        const auto& h = CameraController::horrorShakeSettings();
+        const float jitter = amplitude * h.lookJitterScale;
+        const float jx = jitter * std::sin(t * h.freqRollA + 0.35f);
+        const float jy = jitter * 0.35f * std::cos(t * h.freqRollB + 1.1f);
+        target += right * jx + camUp * jy;
+
+        // Small roll around the look axis (irregular product of two waves)
+        const float rollDeg = h.rollDegMax
+            * std::sin(t * h.freqRollA) * std::cos(t * h.freqRollB * 0.85f + 0.7f);
+        const float roll = glm::radians(rollDeg);
+        // Rodrigues around forward: mix camUp toward right
+        up = glm::normalize(camUp * std::cos(roll) + right * std::sin(roll));
+    }
 }
 
 namespace CameraController {
 
-ThirdPersonSettings& thirdPersonSettings()
+ThirdPersonSettings& thirdPersonSettings() { return s_tp; }
+FixedViewSettings& fixedViewSettings() { return s_fixed; }
+HorrorShakeSettings& horrorShakeSettings() { return s_horror; }
+
+void setElapsedTime(float elapsedSec)
 {
-    return s_tp;
+    s_elapsedSec = elapsedSec;
 }
 
-FixedViewSettings& fixedViewSettings()
+glm::vec3 computeHorrorOffset(float elapsedSec, float amplitude)
 {
-    return s_fixed;
+    // Earthquake-style: overlapping high-freq waves + slow pulse envelope.
+    // Fresh each call — never offset += previousFrame.
+    const float t = elapsedSec;
+
+    // Pulse ∈ [pulseMin, pulseMax]: slow*mid product → irregular stronger rumbles
+    // Hena bn3mel envelope 3ashan el rumble yeb2a irregular mesh bounce wa7ed
+    const float wave = std::sin(t * s_horror.pulseFreqSlow)
+        * std::sin(t * s_horror.pulseFreqMid + 0.85f);
+    const float pulse = s_horror.pulseMin
+        + (s_horror.pulseMax - s_horror.pulseMin) * (0.5f * (1.0f + wave));
+
+    // Lateral (x): sum of three sines/cosines — rapid horizontal chatter
+    const float latSum = s_horror.weightLatA + s_horror.weightLatB + s_horror.weightLatC;
+    const float latRaw =
+        s_horror.weightLatA * std::sin(t * s_horror.freqLatA)
+        + s_horror.weightLatB * std::sin(t * s_horror.freqLatB + 1.15f)
+        + s_horror.weightLatC * std::cos(t * s_horror.freqLatC + 0.40f);
+    const float lat = (latSum > 1e-6f) ? (latRaw / latSum) : 0.0f;
+
+    glm::vec3 o;
+    o.x = amplitude * s_horror.lateralScale * pulse * lat;
+    // Vertical kept weak — mat5aleesh bobbing na3em fo2/ta7t
+    o.y = amplitude * s_horror.verticalScale * pulse
+        * std::sin(t * s_horror.freqVert + 2.05f);
+    o.z = amplitude * s_horror.depthScale * pulse
+        * std::cos(t * s_horror.freqDepth + 0.55f);
+
+    const float len = glm::length(o);
+    if (len > s_horror.maxOffset && len > 1e-8f)
+        o *= s_horror.maxOffset / len;
+    return o;
 }
 
 void computeThirdPersonEyeTarget(const PlayerState& player,
                                  glm::vec3& outEye,
                                  glm::vec3& outTarget)
 {
-    // Hena bn7seb third-person orbit: el camera betelf 7awl el player bel pitch
     const float yawRad = glm::radians(player.yawDeg);
     const float tpPitchDeg = std::clamp(player.pitchDeg, s_tp.minPitchDeg, s_tp.maxPitchDeg);
     const float pitchRad = glm::radians(tpPitchDeg);
@@ -134,7 +232,6 @@ void computeThirdPersonEyeTarget(const PlayerState& player,
 
 void applyCameraButton(AppState& state, CameraButtonId button)
 {
-    // Abl el interaction override, mat8ayarsh el camera mode (Yousef beycontrol)
     if (s_hasOverride)
         return;
 
@@ -155,7 +252,6 @@ void applyCameraButton(AppState& state, CameraButtonId button)
         state.cameraView = CameraViewMode::Side;
         break;
     case CameraButtonId::Perspective:
-        // F4: from fixed → restore previous perspective; else toggle FP/TP
         if (!isPerspective(state.cameraView)) {
             state.cameraView = state.previousPerspective;
         } else if (state.cameraView == CameraViewMode::PerspectiveFirstPerson) {
@@ -177,12 +273,8 @@ CameraFrame buildFrame(const AppState& state,
     const float aspect = aspectRatio(framebufferWidth, framebufferHeight);
     const float sceneHeight = s_fixed.provisionalSceneHeight;
     const glm::vec3 center = sceneCenter(bounds, sceneHeight * 0.35f);
-
-    // Interaction override wins over all normal modes (Yousef contract).
-    if (s_hasOverride) {
-        return makePerspective(s_override.position, s_override.target,
-                               glm::vec3(0.0f, 1.0f, 0.0f), aspect);
-    }
+    // Shared flag only — Law el horror et2afal, bnrg3 lel camera el 3adeya
+    const bool horrorOn = state.horrorEnabled;
 
     float halfW = 1.0f, halfH = 1.0f;
     orthoExtents(bounds, sceneHeight, aspect, halfW, halfH);
@@ -190,42 +282,76 @@ CameraFrame buildFrame(const AppState& state,
                                  bounds.maxZ - bounds.minZ,
                                  sceneHeight}) + 4.0f;
 
+    // --- Interaction override (Yousef): temporary pose + optional subtle shake ---
+    if (s_hasOverride) {
+        glm::vec3 eye = s_override.position;
+        glm::vec3 target = s_override.target;
+        glm::vec3 up(0.0f, 1.0f, 0.0f);
+        // Does not mutate stored s_override — shake is render-only.
+        if (horrorOn)
+            applyHorrorToPose(eye, target, up, s_horror.amplitudeOverride);
+        return makePerspective(eye, target, up, aspect);
+    }
+
+    glm::vec3 eye(0.0f);
+    glm::vec3 target(0.0f);
+    glm::vec3 up(0.0f, 1.0f, 0.0f);
+    bool useOrtho = false;
+
     switch (state.cameraView) {
     case CameraViewMode::Top: {
-        const glm::vec3 eye = center + glm::vec3(0.0f, lift, 0.0f);
-        const glm::vec3 up(0.0f, 0.0f, -1.0f);
-        return makeOrtho(eye, center, up, halfW, halfH);
+        eye = center + glm::vec3(0.0f, lift, 0.0f);
+        target = center;
+        up = glm::vec3(0.0f, 0.0f, -1.0f); // must not be parallel to view
+        useOrtho = true;
+        break;
     }
     case CameraViewMode::Front: {
-        const glm::vec3 eye = center + glm::vec3(0.0f, 0.0f, lift);
-        return makeOrtho(eye, center, glm::vec3(0.0f, 1.0f, 0.0f), halfW, halfH);
+        eye = center + glm::vec3(0.0f, 0.0f, lift);
+        target = center;
+        useOrtho = true;
+        break;
     }
     case CameraViewMode::Side: {
-        const glm::vec3 eye = center + glm::vec3(lift, 0.0f, 0.0f);
-        return makeOrtho(eye, center, glm::vec3(0.0f, 1.0f, 0.0f), halfW, halfH);
+        eye = center + glm::vec3(lift, 0.0f, 0.0f);
+        target = center;
+        useOrtho = true;
+        break;
     }
     case CameraViewMode::PerspectiveFirstPerson: {
-        glm::vec3 eye = Player::eyePosition(state.player);
+        eye = Player::eyePosition(state.player);
         const glm::vec3 front = Player::lookDirection(state.player);
-        if (s_horrorShake && state.horrorEnabled)
-            eye.x += 0.02f; // placeholder; full shake = Batch 3
-        return makePerspective(eye, eye + front, glm::vec3(0.0f, 1.0f, 0.0f), aspect);
+        target = eye + front;
+        break;
     }
     case CameraViewMode::PerspectiveThirdPerson:
     default: {
-        glm::vec3 eye, target;
         computeThirdPersonEyeTarget(state.player, eye, target);
-        if (s_horrorShake && state.horrorEnabled)
-            eye.x += 0.02f;
-        return makePerspective(eye, target, glm::vec3(0.0f, 1.0f, 0.0f), aspect);
+        break;
     }
     }
+
+    if (horrorOn) {
+        const float amp = useOrtho ? s_horror.amplitudeFixed : s_horror.amplitudePersp;
+        applyHorrorToPose(eye, target, up, amp);
+        // Guard Top lookAt after shake: keep up not parallel to view direction.
+        if (state.cameraView == CameraViewMode::Top) {
+            glm::vec3 viewDir = target - eye;
+            if (glm::dot(viewDir, viewDir) > 1e-12f) {
+                viewDir = glm::normalize(viewDir);
+                if (std::abs(glm::dot(viewDir, up)) > 0.98f)
+                    up = glm::vec3(0.0f, 0.0f, -1.0f);
+            }
+        }
+    }
+
+    if (useOrtho)
+        return makeOrtho(eye, target, up, halfW, halfH);
+    return makePerspective(eye, target, up, aspect);
 }
 
 void requestOverride(const FocusCameraPose& pose)
 {
-    // Does NOT touch PlayerState, cameraView, or previousPerspective.
-    // Repeated calls only refresh the pose (Yousef keeps InteractionState::saved*).
     s_override = sanitizePose(pose);
     s_hasOverride = true;
 }
@@ -238,11 +364,6 @@ void releaseOverride()
 bool hasOverride()
 {
     return s_hasOverride;
-}
-
-void setHorrorShakeEnabled(bool enabled)
-{
-    s_horrorShake = enabled;
 }
 
 } // namespace CameraController

@@ -92,11 +92,15 @@ namespace CameraController {
     void requestOverride(const FocusCameraPose& pose);
     void releaseOverride();
     bool hasOverride();
-    void setHorrorShakeEnabled(bool enabled);
+    void setElapsedTime(float elapsedSec);
+    glm::vec3 computeHorrorOffset(float elapsedSec, float amplitude);
     ThirdPersonSettings& thirdPersonSettings();
     FixedViewSettings& fixedViewSettings();
+    HorrorShakeSettings& horrorShakeSettings();
 }
 ```
+
+**Batch 3.1:** Removed redundant `setHorrorShakeEnabled` / internal mirror. **`AppState::horrorEnabled` is the only toggle.** Override API unchanged for Yousef.
 
 | Mode | Projection | Behavior |
 |------|------------|----------|
@@ -106,11 +110,24 @@ namespace CameraController {
 | First-person | Perspective | Eye level; lookDirection; **no** player body drawn |
 | Third-person | Perspective | Pitch-aware orbit; looks at upper body |
 
-`applyCameraButton`: single implementation for keyboard and UI. **Ignored while `hasOverride()`.** F4 restore/toggle rules unchanged from Batch 1.
+`applyCameraButton`: keyboard + UI. **Ignored while `hasOverride()`.**
 
-Override: temporary perspective lookAt; **does not** edit `PlayerState`, `cameraView`, or `previousPerspective`. Degenerate poses (position≈target or parallel to up) are sanitized. Repeated `requestOverride` only updates the pose.
+Override: temporary perspective; does not edit `PlayerState` / `cameraView`. Degenerate poses sanitized.
 
-Horror shake: flag + tiny visual offset only (full animation = Batch 3).
+**Horror shake:** If `AppState::horrorEnabled`, after the normal eye/target apply a fresh view-relative sin/cos offset (`setElapsedTime`). Does not write `PlayerState`. Works in FP/TP/fixed/override. H off → exact normal pose.
+
+### Input (Batch 3.1)
+
+```cpp
+namespace Input {
+    void processHeldKeys(...);
+    void processEdgeTriggered(...);
+    void switchScene(AppState& state, SceneId id); // production 1/2 path
+    bool wasInteractPressed();
+    bool wasLightingPressed();
+}
+```
+
 
 ---
 

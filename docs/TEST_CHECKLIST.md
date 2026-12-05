@@ -121,10 +121,28 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 | L2 | Point visible | Contribution clear | pending |
 | L3 | Spot visible | Contribution clear | pending |
 | L4 | Intensity change | L key or auto | pending |
-| H1 | Horror both scenes | Toggle anytime | pending |
-| H2 | Horror camera | Shake/offset | pending |
-| H3 | Horror lights | Creepy change + restore | pending |
-| H4 | Horror objects | Autonomous motion | pending |
+| H1 | Horror both scenes | Toggle anytime | flag + camera **PASS** console; visual **NOT VERIFIED** by agent; lights/objects pending teammates |
+| H2 | Horror camera | Shake/offset all modes | console C01–C15 **PASS** (Batch 3); visual **NOT VERIFIED** — Ahmed VS |
+| H3 | Horror lights | Creepy change + restore | pending (Mohamed) |
+| H4 | Horror objects | Autonomous motion | pending (Yousef) |
+
+## Ahmed Batch 3 horror camera checklist
+
+| ID | Test | Result |
+|----|------|--------|
+| C01 | Horror off = normal pose | **PASS** (console) |
+| C02 | Horror on = nonzero offset | **PASS** (console) |
+| C03 | Offset changes over time | **PASS** (console) |
+| C04 | Offset bounded by maxOffset | **PASS** (console) |
+| C05–C06 | Player position/yaw/pitch unchanged | **PASS** (console) |
+| C07 | No accumulation at fixed time | **PASS** (console) |
+| C08 | Horror off restores normal | **PASS** (console) |
+| C09–C11 | FP/TP/Top/Front/Side finite | **PASS** (console) |
+| C12–C13 | Override differs; release matches **pre-override** baseline | **PASS** (console, Batch 3.1) |
+| C14 | `Input::switchScene` preserves horrorEnabled | **PASS** (console, Batch 3.1) |
+| C15 | Toggle drift none | **PASS** (console) |
+| C16–C19 | Prior math/override/UI/lighting tests | **PASS** (smoke log) |
+| C20 | Debug + Release x64 | **PASS** |
 
 ## Negative / reproducibility
 

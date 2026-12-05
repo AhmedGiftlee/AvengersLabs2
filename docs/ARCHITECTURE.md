@@ -85,7 +85,7 @@ Logical facing (`yaw`/`pitch`) is unchanged by fixed views so WASD still moves r
 | Component | Module |
 |-----------|--------|
 | Toggle input | Ahmed (`H`) — `AppState::horrorEnabled` only |
-| Camera shake | `CameraController` (tiny offset in Batch 1; full anim later) |
+| Camera shake | `CameraController` Batch 3 — time-based view-relative offset; no PlayerState writes |
 | Light animation | `Lighting::evaluateForFrame(normalLights, horror, t)` — does not overwrite `SceneInfo::lights` |
 | Autonomous objects | `Animation::updateHorrorAutonomous` |
 
