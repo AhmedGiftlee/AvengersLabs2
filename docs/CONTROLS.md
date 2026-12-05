@@ -7,37 +7,46 @@ Shared keyboard mapping. Continuous = held; single-press = edge-triggered.
 | W / S | Move forward / backward (XZ, facing-relative) | Held | Ahmed |
 | A / D | Move left / right (XZ, facing-relative) | Held | Ahmed |
 | Arrow Left / Right | Turn yaw | Held | Ahmed |
-| Arrow Up / Down | Look pitch (−89…+89°); also tilts third-person orbit (Batch 1.1) | Held | Ahmed |
+| Arrow Up / Down | Look pitch (−89…+89°); also tilts third-person orbit | Held | Ahmed |
 | E | Interact | **Single-press (edge)** | Ahmed input → Yousef interaction |
-| 1 | Switch to Scene 1 | Edge | Ahmed |
-| 2 | Switch to Scene 2 | Edge | Ahmed |
+| 1 | Switch to Scene 1 (no-op if already Scene 1) | Edge | Ahmed |
+| 2 | Switch to Scene 2 (no-op if already Scene 2) | Edge | Ahmed |
 | H | Toggle horror flag | Edge | Ahmed (+ Mohamed lights, Yousef objects) |
-| F1 | Top view (ortho, whole scene) | Edge | Ahmed |
-| F2 | Front view (ortho, whole scene) | Edge | Ahmed |
-| F3 | Side view (ortho, whole scene) | Edge | Ahmed |
-| F4 | Perspective | Edge | Ahmed |
+| F1 | Top view (ortho) — also on-screen button | Edge | Ahmed |
+| F2 | Front view (ortho) — also on-screen button | Edge | Ahmed |
+| F3 | Side view (ortho) — also on-screen button | Edge | Ahmed |
+| F4 | Perspective restore/toggle — also on-screen button | Edge | Ahmed |
 | L | Change lighting intensities | Edge (flag only for now) | Mohamed |
 | Escape | Exit | Press | Ahmed |
+| Mouse LMB | Optional: click a camera button (same `applyCameraButton`) | Edge | Ahmed |
 
-## F4 perspective behavior (Batch 1)
+## F4 perspective behavior
 
 1. If current mode is Top/Front/Side → restore `AppState::previousPerspective`.
 2. If already first-person → switch to third-person (and update `previousPerspective`).
 3. If already third-person → switch to first-person (and update `previousPerspective`).
 4. Entering a fixed view (F1–F3) from a perspective mode saves that perspective into `previousPerspective`.
 
-Holding F4 does **not** toggle every frame (edge detection).
+Holding F4 does **not** toggle every frame (edge detection).  
+While an interaction camera override is active, F1–F4 and UI buttons are **ignored**.
+
+## Scene switch
+
+- Cancels active interaction (`Interaction::cancel`) and releases any camera override.
+- Spawns at destination `playerSpawn` and clamps to destination bounds.
+- Preserves camera mode (unless cancel restored `savedView`) and `horrorEnabled`.
+- Does not reload models.
 
 ## Conflict-resolution rules
 
 1. **E is reserved for interaction.**
-2. Interaction eligibility uses **logical player position + forwardXZ**, not the fixed-camera eye.
-3. Scene switch during an active interaction: **cancel → restore object → release camera override → switch → spawn**.
+2. Interaction eligibility uses **logical player position + forwardXZ**, not the overhead camera eye.
+3. Scene switch during an active interaction: **cancel → restore object (Yousef) → release camera override → switch → spawn**.
 4. Horror remains toggleable during interactions.
 5. Player logical facing is independent of Top/Front/Side camera placement.
-6. Visible on-screen camera buttons are Batch 2 (keyboard F1–F4 is enough for Batch 1).
+6. Keyboard and on-screen buttons share `CameraController::applyCameraButton`.
 
-## Status (Ahmed Batch 1 / 1.1)
+## Status (Ahmed Batch 2)
 
-Implemented: WASD, arrows, F1–F4, 1/2, H, E edge, Escape; third-person pitch orbit (1.1).  
-Not in this batch: on-screen UI buttons, full horror shake animation, L lighting behavior (Mohamed).
+Implemented: WASD, arrows, F1–F4 + visible buttons, mouse button hits, 1/2, H, E edge, Escape, override API.  
+Not yet: full horror shake (Batch 3), L lighting behavior (Mohamed), real player asset (Mostafa).

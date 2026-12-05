@@ -79,12 +79,12 @@ static void drawPlayerProxy(Shader& shader, const PlayerState& player)
     // Body ~1.7 tall, slightly thick — temporary stand-in only.
     glm::mat4 m(1.0f);
     m = glm::translate(m, player.position);
+    // yawDeg=-90 faces -Z; this correction aligns the proxy "front" with forwardXZ.
     m = glm::rotate(m, glm::radians(-player.yawDeg - 90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
     m = glm::scale(m, glm::vec3(0.5f, 1.7f, 0.4f));
     shader.setMat4("model", m);
     shader.setVec3("objectTint", glm::vec3(0.25f, 0.85f, 1.0f)); // cyan marker
 
-    // model.frag samples a diffuse texture — bind shared gray then tint.
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, FallbackTextures::defaultSpecular());
     shader.setInt("material.texture_diffuse1", 0);
@@ -92,6 +92,28 @@ static void drawPlayerProxy(Shader& shader, const PlayerState& player)
     glBindVertexArray(g_proxyVao);
     glDrawElements(GL_TRIANGLES, 36, GL_UNSIGNED_INT, 0);
     glBindVertexArray(0);
+}
+
+// Integration point for Mostafa's imported player model.
+// If LoadedScene::playerModelIndex >= 0, draw that Assimp model; else cyan proxy.
+// Mostafa should supply: model path loaded into models[], playerModelIndex,
+// ground alignment (feet at y=0), uniform scale, and forward-axis yaw correction.
+static void drawPlayerRepresentation(Shader& shader, LoadedScene& scene, const PlayerState& player)
+{
+    if (scene.playerModelIndex >= 0
+        && scene.playerModelIndex < static_cast<int>(scene.models.size())
+        && scene.models[scene.playerModelIndex]) {
+        glm::mat4 m(1.0f);
+        m = glm::translate(m, player.position);
+        // Same yaw convention as proxy until Mostafa documents a different forward axis.
+        m = glm::rotate(m, glm::radians(-player.yawDeg - 90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+        m = glm::scale(m, glm::vec3(1.0f)); // placeholder scale — Mostafa retunes per asset
+        shader.setMat4("model", m);
+        shader.setVec3("objectTint", glm::vec3(1.0f));
+        scene.models[scene.playerModelIndex]->Draw(shader);
+        return;
+    }
+    drawPlayerProxy(shader, player);
 }
 
 static void framebufferSizeCallback(GLFWwindow* /*window*/, int width, int height)
@@ -194,7 +216,7 @@ static const char* cameraModeName(CameraViewMode mode)
     return "?";
 }
 
-static void processAppInput(GLFWwindow* window)
+static void processAppInput(GLFWwindow* window, int fbW, int fbH)
 {
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
         glfwSetWindowShouldClose(window, true);
@@ -202,6 +224,7 @@ static void processAppInput(GLFWwindow* window)
     LoadedScene& scene = SceneSystem::activeScene();
     Input::processHeldKeys(window, g_app, scene.info.bounds);
     Input::processEdgeTriggered(window, g_app);
+    UI::processMouse(window, g_app, fbW, fbH);
 
     if (Input::wasInteractPressed())
         Interaction::tryStart(g_app, SceneSystem::activeScene().info);
@@ -424,15 +447,161 @@ int main()
         std::cout << "Player/camera math tests: PASS" << std::endl;
     }
 
+    // Batch 2: interaction camera override contract (deterministic; no GUI).
+    {
+        auto fail = [](const char* msg) {
+            std::cerr << "Override test fail: " << msg << "\n";
+            return false;
+        };
+        bool ok = true;
+        AppState st{};
+        st.player.position = glm::vec3(1.0f, 0.0f, 2.0f);
+        st.player.yawDeg = -45.0f;
+        st.player.pitchDeg = 10.0f;
+        st.cameraView = CameraViewMode::PerspectiveThirdPerson;
+        st.previousPerspective = CameraViewMode::PerspectiveThirdPerson;
+        const PlayerState playerBefore = st.player;
+        const CameraViewMode viewBefore = st.cameraView;
+        const CameraViewMode prevBefore = st.previousPerspective;
+
+        FocusCameraPose pose{};
+        pose.position = glm::vec3(3.0f, 2.0f, 3.0f);
+        pose.target = glm::vec3(0.0f, 1.0f, 0.0f);
+        CameraController::requestOverride(pose);
+        if (!CameraController::hasOverride())
+            ok = fail("hasOverride after request");
+
+        SceneBounds bounds{-10.0f, 10.0f, -10.0f, 10.0f};
+        CameraFrame framed = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(framed.renderPosition - pose.position) > 1e-4f)
+            ok = fail("override eye should match requested position");
+
+        // Logical player + mode untouched
+        if (glm::length(st.player.position - playerBefore.position) > 1e-6f
+            || std::abs(st.player.yawDeg - playerBefore.yawDeg) > 1e-6f
+            || std::abs(st.player.pitchDeg - playerBefore.pitchDeg) > 1e-6f)
+            ok = fail("requestOverride must not change PlayerState");
+        if (st.cameraView != viewBefore || st.previousPerspective != prevBefore)
+            ok = fail("requestOverride must not change cameraView/previousPerspective");
+
+        // Repeated request updates pose only — still no AppState mutation
+        FocusCameraPose pose2 = pose;
+        pose2.position = glm::vec3(5.0f, 2.5f, 1.0f);
+        CameraController::requestOverride(pose2);
+        if (st.cameraView != viewBefore || st.previousPerspective != prevBefore)
+            ok = fail("repeated override must not overwrite saved camera mode fields");
+        CameraFrame framed2 = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(framed2.renderPosition - pose2.position) > 1e-4f)
+            ok = fail("repeated override should use latest pose");
+
+        // F-keys ignored while override active
+        CameraController::applyCameraButton(st, CameraButtonId::Top);
+        if (st.cameraView != viewBefore)
+            ok = fail("camera buttons ignored during override");
+
+        CameraController::releaseOverride();
+        if (CameraController::hasOverride())
+            ok = fail("releaseOverride");
+        CameraFrame restored = CameraController::buildFrame(st, bounds, 1280, 720);
+        if (glm::length(restored.renderPosition - pose2.position) < 0.1f)
+            ok = fail("after release, frame should leave override eye");
+        if (st.cameraView != viewBefore)
+            ok = fail("release keeps cameraView (Yousef restores savedView via cancel)");
+
+        // Degenerate pose (position == target) must still produce finite matrices
+        FocusCameraPose bad{};
+        bad.position = glm::vec3(0.0f, 1.0f, 0.0f);
+        bad.target = bad.position;
+        CameraController::requestOverride(bad);
+        CameraFrame safeF = CameraController::buildFrame(st, bounds, 800, 600);
+        bool finite = true;
+        for (int c = 0; c < 4; ++c)
+            for (int r = 0; r < 4; ++r)
+                if (!std::isfinite(safeF.view[c][r]) || !std::isfinite(safeF.projection[c][r]))
+                    finite = false;
+        if (!finite)
+            ok = fail("degenerate override pose must stay finite");
+        CameraController::releaseOverride();
+
+        // shouldDrawBody: hidden in FP, visible in TP and during override
+        st.cameraView = CameraViewMode::PerspectiveFirstPerson;
+        if (Player::shouldDrawBody(st))
+            ok = fail("FP should hide body");
+        st.cameraView = CameraViewMode::PerspectiveThirdPerson;
+        if (!Player::shouldDrawBody(st))
+            ok = fail("TP should show body");
+        CameraController::requestOverride(pose);
+        st.cameraView = CameraViewMode::PerspectiveFirstPerson;
+        if (!Player::shouldDrawBody(st))
+            ok = fail("override should show body even if mode is FP");
+        CameraController::releaseOverride();
+
+        if (!ok)
+            return -1;
+        std::cout << "Interaction camera override tests: PASS" << std::endl;
+    }
+
     SceneSystem::setActiveScene(SceneId::Scene1);
     g_app.activeScene = SceneId::Scene1;
     g_app.cameraView = CameraViewMode::PerspectiveThirdPerson;
     g_app.previousPerspective = CameraViewMode::PerspectiveThirdPerson;
     Player::resetToSpawn(g_app.player, SceneSystem::activeScene().info.playerSpawn);
 
-    UI::init();
+    // UI layout math tests (no GUI) — same helper used by draw + mouse.
+    {
+        auto fail = [](const char* msg) {
+            std::cerr << "UI layout test fail: " << msg << "\n";
+            return false;
+        };
+        bool ok = true;
+        const int widths[] = { 320, 640, 800, 1280 };
+        for (int w : widths) {
+            const int h = 720;
+            if (!UI::layoutFitsFramebuffer(w, h))
+                ok = fail("buttons must fit framebuffer");
+            UiButtonRect buttons[4];
+            UI::computeCameraButtonLayout(w, h, buttons);
+            // At 320 expect 2x2 (F3 below F1); at >=520 expect one row (same Y).
+            if (w < 520) {
+                if (!(buttons[2].y < buttons[0].y - 1.0f))
+                    ok = fail("320px should use 2x2 grid");
+            } else {
+                if (std::abs(buttons[0].y - buttons[3].y) > 1e-3f)
+                    ok = fail("wide layout should be one row");
+            }
+            // Hitboxes identical for any caller of computeCameraButtonLayout
+            UiButtonRect again[4];
+            UI::computeCameraButtonLayout(w, h, again);
+            for (int i = 0; i < 4; ++i) {
+                if (std::abs(buttons[i].x - again[i].x) > 1e-5f
+                    || std::abs(buttons[i].y - again[i].y) > 1e-5f
+                    || std::abs(buttons[i].w - again[i].w) > 1e-5f
+                    || std::abs(buttons[i].h - again[i].h) > 1e-5f)
+                    ok = fail("layout not deterministic");
+            }
+        }
+        if (!UI::layoutFitsFramebuffer(0, 720) && !UI::layoutFitsFramebuffer(1280, 0)) {
+            // expected false — already covered; just ensure no crash via compute
+            UiButtonRect empty[4];
+            UI::computeCameraButtonLayout(0, 0, empty);
+        } else {
+            ok = fail("zero framebuffer must not report fit");
+        }
+        if (!ok)
+            return -1;
+        std::cout << "UI layout tests: PASS" << std::endl;
+    }
 
-    std::cout << "Ahmed Batch 1.1 ready. Controls: WASD move, arrows look (TP pitch), F1/F2/F3/F4 cameras, 1/2 scenes, H horror, Esc quit."
+    if (!UI::init()) {
+        std::cerr << "UI shader/resources failed — aborting\n";
+        return -1;
+    }
+    {
+        // Explicit UI program link check (Codex asked for verified status).
+        std::cout << "Shader 'ui' linked=" << (UI::isReady() ? "yes" : "NO") << std::endl;
+    }
+
+    std::cout << "Ahmed Batch 2.1 ready. Controls: WASD, arrows, F1-F4 / on-screen buttons, 1/2 scenes, H horror, Esc quit."
               << std::endl;
 
     CameraViewMode lastLoggedView = g_app.cameraView;
@@ -442,7 +611,8 @@ int main()
         g_app.deltaTime = currentFrame - lastFrame;
         lastFrame = currentFrame;
 
-        processAppInput(window);
+        glfwGetFramebufferSize(window, &fbW, &fbH);
+        processAppInput(window, fbW, fbH);
         Interaction::update(g_app, SceneSystem::activeScene().info, g_app.deltaTime);
         Animation::updateHorrorAutonomous(SceneSystem::activeScene().info, currentFrame, g_app.horrorEnabled);
 
@@ -458,7 +628,6 @@ int main()
         glClearColor(0.08f, 0.08f, 0.1f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
-        glfwGetFramebufferSize(window, &fbW, &fbH);
         LoadedScene& scene = SceneSystem::activeScene();
         CameraFrame cam = CameraController::buildFrame(g_app, scene.info.bounds, fbW, fbH);
 
@@ -472,10 +641,11 @@ int main()
             SceneSystem::drawObject(modelShader, *scene.models[obj.modelIndex], obj);
         }
 
-        // Draw smoke player proxy in every mode except first-person (avoid self-obstruction).
-        if (g_app.cameraView != CameraViewMode::PerspectiveFirstPerson)
-            drawPlayerProxy(modelShader, g_app.player);
+        // Player body: hidden in FP; shown in TP / fixed / interaction override.
+        if (Player::shouldDrawBody(g_app))
+            drawPlayerRepresentation(modelShader, scene, g_app.player);
 
+        // UI after 3D — restores depth/blend so the next frame's 3D stays correct.
         UI::draw(g_app, fbW, fbH);
 
         glfwSwapBuffers(window);

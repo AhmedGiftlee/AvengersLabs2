@@ -24,6 +24,10 @@ namespace Player {
     glm::vec3 lookDirection(const PlayerState& player);
 
     glm::vec3 eyePosition(const PlayerState& player);
+
+    // False in first-person (avoid self-obstruction). True in TP, fixed views,
+    // and during interaction camera override (so the body stays in the scene).
+    bool shouldDrawBody(const AppState& state);
 }
 
 #endif

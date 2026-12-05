@@ -68,39 +68,27 @@ namespace Player {
 | `forwardXZ` / `rightXZ` | implemented | Pitch ignored |
 | `lookDirection` | **implemented (new)** | Includes pitch for FP camera |
 | `applyLook` | implemented | Pitch clamped to [−89, +89] |
+| `shouldDrawBody` | **implemented (Batch 2)** | false in FP; true in TP/fixed; true during override |
 
-**Planned:** final player model draw (Mostafa asset); Batch 1 uses a cyan cube **smoke proxy** in `main.cpp` (not a hospital asset).
+Also:
+
+**Player model:** cyan smoke proxy until Mostafa sets `LoadedScene::playerModelIndex` to a loaded Assimp model. See “Player model handoff” below. **Not** claimed complete.
 
 ---
 
-## CameraController — Ahmed — implemented (Batch 1 views) + override
+## CameraController — Ahmed — implemented (Batch 1–2)
 
 Header: `src/CameraController.h`
 
 ```cpp
-struct CameraFrame {
-    glm::mat4 view;
-    glm::mat4 projection;
-    glm::vec3 renderPosition;
-};
+enum class CameraButtonId { Top, Front, Side, Perspective };
 
 namespace CameraController {
-    struct ThirdPersonSettings {
-        float distance = 3.5f;
-        float height = 2.2f;           // preferred eye Y above feet at pitch ~0
-        float lookAtHeight = 1.4f;     // upper-body look-at
-        float minPitchDeg = -30.0f;    // TP orbit clamp (player pitch still ±89)
-        float maxPitchDeg = 45.0f;
-        float minEyeAboveFeet = 0.35f;
-    };
-    struct FixedViewSettings {
-        float provisionalSceneHeight = 6.0f; // XZ bounds have no Y — retune for final assets
-    };
+    // … ThirdPersonSettings / FixedViewSettings as before …
 
-    CameraFrame buildFrame(const AppState& state, const SceneBounds& bounds,
-                           int framebufferWidth, int framebufferHeight);
-    void computeThirdPersonEyeTarget(const PlayerState& player,
-                                     glm::vec3& outEye, glm::vec3& outTarget);
+    CameraFrame buildFrame(...);
+    void computeThirdPersonEyeTarget(...);
+    void applyCameraButton(AppState& state, CameraButtonId button); // shared F1–F4 / UI
     void requestOverride(const FocusCameraPose& pose);
     void releaseOverride();
     bool hasOverride();
@@ -115,43 +103,68 @@ namespace CameraController {
 | Top | Ortho | Above scene center; up = (0,0,−1) |
 | Front | Ortho | From +Z; frames whole bounds |
 | Side | Ortho | From +X; frames whole bounds |
-| First-person | Perspective | Eye level; lookDirection; **no** player proxy drawn |
-| Third-person | Perspective | Pitch-aware orbit behind player; looks at upper body |
+| First-person | Perspective | Eye level; lookDirection; **no** player body drawn |
+| Third-person | Perspective | Pitch-aware orbit; looks at upper body |
 
-**Batch 1.1:** Third-person uses clamped pitch for the boom-arm orbit so Up/Down changes the view. Framebuffer aspect guards **both** width and height ≤ 0. Fixed-view vertical extent is `FixedViewSettings::provisionalSceneHeight` (not a claim of final hospital framing).
+`applyCameraButton`: single implementation for keyboard and UI. **Ignored while `hasOverride()`.** F4 restore/toggle rules unchanged from Batch 1.
 
-Override (Yousef): `requestOverride` / `releaseOverride` unchanged — temporary lookAt, does not edit `PlayerState`.
+Override: temporary perspective lookAt; **does not** edit `PlayerState`, `cameraView`, or `previousPerspective`. Degenerate poses (position≈target or parallel to up) are sanitized. Repeated `requestOverride` only updates the pose.
 
-Horror shake: flag + tiny visual offset only (full animation later).
+Horror shake: flag + tiny visual offset only (full animation = Batch 3).
 
 ---
 
-## UI — Ahmed — stub (Batch 2)
+## UI — Ahmed — implemented (Batch 2 / 2.1)
 
 ```cpp
 namespace UI {
-    void init();
-    void shutdown();
+    bool init();      // after GL context; false if ui shaders fail to link
+    void shutdown();  // deletes UI program once + VAO/VBO/font (before context destroy)
+    bool isReady();
     void draw(const AppState& state, int framebufferWidth, int framebufferHeight);
     void handleCameraHotkeys(AppState& state, int key, bool pressedEdge);
+    void processMouse(GLFWwindow* window, AppState& state, int fbW, int fbH);
+    void computeCameraButtonLayout(int fbW, int fbH, UiButtonRect out[4]);
+    bool layoutFitsFramebuffer(int fbW, int fbH);
 }
 ```
 
-Keyboard F1–F4 is sufficient for Batch 1. Visible buttons = Batch 2.
+- Four buttons: one row when width ≥ 520; **2×2 grid** when narrower (fits 320px).
+- Shared `computeCameraButtonLayout` for draw + mouse hit-tests.
+- Tiny 5×7 bitmap font; label scale shrinks to fit button width.
+- Shaders: `shaders/ui.vert` / `shaders/ui.frag` (startup logs link status).
+- `draw` saves/restores depth, blend enable + factors, program, VAO, array buffer, active texture, texture0.
+- UI deletes its GL program in `shutdown` (university `Shader` wrapper does not).
 
 ---
 
 ## Interaction / Animation — Yousef — stub / partial
 
-Unchanged contracts. See headers `Interaction.h`, `Animation.h`.
+`src/Interaction.cpp` is **Yousef-owned**. Ahmed Batch 2.1 keeps it at the Batch 1 baseline (no Ahmed edits in that file).
 
-### Camera override contract (Ahmed ↔ Yousef)
+See `docs/YOUSEF_CANCEL_HANDOFF.md` for the optional `savedView` restore diff awaiting Yousef’s approval.
 
-1. Do not permanently overwrite `PlayerState` or destroy `previousPerspective` carelessly.
-2. On start: save mode if needed → `CameraController::requestOverride(focus)`.
-3. While `hasOverride()`, `buildFrame` uses the focus pose.
-4. On end/cancel: `releaseOverride()` then restore navigation camera.
-5. Scene switch mid-interaction: `Interaction::cancel` first.
+### Camera override contract (Ahmed ↔ Yousef) — Batch 2.1
+
+1. **On interaction start (Yousef):** save `savedView` → `requestOverride(focus)` → `active = true`.
+2. **While active:** override wins in `buildFrame`; F1–F4/UI ignored; WASD/arrows still work; 1/2 and H allowed.
+3. **Repeated `requestOverride`:** pose only; does not touch AppState camera fields.
+4. **On end (Yousef):** restore object → `releaseOverride()` → restore `cameraView = savedView`.
+5. **Scene switch (Ahmed Input):** call `Interaction::cancel` → always `releaseOverride` → if was interacting, Ahmed currently restores `savedView` in Input → activate scene → spawn + clamp. Horror flag preserved.
+
+---
+
+## Player model handoff (Ahmed ↔ Mostafa)
+
+| Item | Who | Notes |
+|------|-----|-------|
+| Load Assimp player into `LoadedScene::models` | Mostafa | Do not invent filenames in Ahmed’s branch |
+| Set `LoadedScene::playerModelIndex` | Mostafa | `>= 0` enables real draw path in `main.cpp` |
+| Feet at y≈0 / ground alignment | Mostafa | Ahmed places model at `player.position` |
+| Uniform scale | Mostafa (retune) | Ahmed currently uses scale `1.0` placeholder |
+| Forward-axis yaw correction | Coordinate | Ahmed uses `-yawDeg - 90` (same as cyan proxy) |
+
+Until then: cyan proxy in TP/fixed/override; hidden in FP.
 
 ---
 

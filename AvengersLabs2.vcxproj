@@ -135,6 +135,8 @@
     <None Include="shaders\model.frag" />
     <None Include="shaders\lighting.vert" />
     <None Include="shaders\lighting.frag" />
+    <None Include="shaders\ui.vert" />
+    <None Include="shaders\ui.frag" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets" />

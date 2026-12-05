@@ -1,4 +1,5 @@
 #include "Player.h"
+#include "CameraController.h"
 
 #include <algorithm>
 #include <cmath>
@@ -69,6 +70,15 @@ glm::vec3 lookDirection(const PlayerState& player)
 glm::vec3 eyePosition(const PlayerState& player)
 {
     return player.position + glm::vec3(0.0f, player.eyeHeight, 0.0f);
+}
+
+bool shouldDrawBody(const AppState& state)
+{
+    // During override we still show the body (interaction looks at an object).
+    if (CameraController::hasOverride())
+        return true;
+    // Hide in first-person so the model does not block the view.
+    return state.cameraView != CameraViewMode::PerspectiveFirstPerson;
 }
 
 } // namespace Player

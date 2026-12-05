@@ -64,16 +64,21 @@ Scene switch mid-interaction: cancel → restore object → release override →
 Temporary lookAt from predefined focus pose. Must **not** permanently overwrite `PlayerState`.  
 Horror shake is a visual offset on the rendered eye only.
 
-## Camera modes (Ahmed Batch 1)
+## Camera modes (Ahmed Batch 1–2)
 
-| Mode | Key | Notes |
-|------|-----|-------|
-| Top / Front / Side | F1 / F2 / F3 | Ortho; frame `SceneBounds` XZ + provisional height; independent of player pose |
-| First-person | F4 toggle | Eye + `lookDirection`; player proxy hidden |
-| Third-person | F4 toggle | Pitch-aware orbit behind/above; looks at upper body (Batch 1.1) |
-| Interaction override | Yousef API | Temporary; does not edit `PlayerState` |
+| Mode | Key / UI | Notes |
+|------|----------|-------|
+| Top / Front / Side | F1 / F2 / F3 + buttons | Ortho; frame `SceneBounds` XZ + provisional height; independent of player pose |
+| First-person | F4 toggle + PERS button | Eye + `lookDirection`; player body hidden |
+| Third-person | F4 toggle + PERS button | Pitch-aware orbit; looks at upper body |
+| Interaction override | Yousef → `requestOverride` | Temporary perspective; does not edit `PlayerState`; F-keys ignored |
 
 Logical facing (`yaw`/`pitch`) is unchanged by fixed views so WASD still moves relative to the player.
+
+## UI overlay (Batch 2)
+
+`UI::init` builds a dynamic VAO/VBO, R8 font atlas, and `shaders/ui.*`.  
+`UI::draw` runs after the 3D pass with an orthographic pixel projection, then restores depth/blend.
 
 ## Horror integration
 

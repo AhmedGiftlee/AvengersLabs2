@@ -10,21 +10,26 @@ struct CameraFrame {
     glm::vec3 renderPosition{0.0f}; // actual camera eye used for lighting viewPos
 };
 
-// Ahmed owns CameraController.* — Batch 1: five normal views + override hook.
+// Shared camera-button ids — Input keyboard and UI overlay both call applyCameraButton.
+enum class CameraButtonId {
+    Top,          // F1
+    Front,        // F2
+    Side,         // F3
+    Perspective   // F4 — restore from fixed, or toggle FP/TP
+};
+
+// Ahmed owns CameraController.* — Batch 1 views + Batch 2 override/UI selection.
 namespace CameraController {
-    // Tunable third-person offsets (smoke-test friendly; final polish later).
     struct ThirdPersonSettings {
         float distance = 3.5f;
         float height = 2.2f;         // preferred eye Y above feet at pitch ~0
         float lookAtHeight = 1.4f;   // upper body target
-        // TP pitch clamps (player logical pitch stays ±89 for first-person).
         float minPitchDeg = -30.0f;
         float maxPitchDeg = 45.0f;
-        float minEyeAboveFeet = 0.35f; // never go under the ground
+        float minEyeAboveFeet = 0.35f;
     };
 
-    // SceneBounds is XZ-only (Mostafa contract). Vertical framing is provisional
-    // until final hospital assets exist — then re-validate Top/Front/Side framing.
+    // SceneBounds is XZ-only (Mostafa contract). Vertical framing is provisional.
     struct FixedViewSettings {
         float provisionalSceneHeight = 6.0f;
     };
@@ -34,17 +39,20 @@ namespace CameraController {
                            int framebufferWidth,
                            int framebufferHeight);
 
-    // Exposed for math tests: eye + look-at for third-person (pitch-aware orbit).
     void computeThirdPersonEyeTarget(const PlayerState& player,
                                      glm::vec3& outEye,
                                      glm::vec3& outTarget);
 
-    // Interaction system requests a temporary override. Does not destroy player nav state.
+    // Single place for F1–F4 / on-screen button behavior (Batch 1 F4 rules preserved).
+    // Ignored while an interaction override is active.
+    void applyCameraButton(AppState& state, CameraButtonId button);
+
+    // Interaction override (Ahmed ↔ Yousef). Does not edit PlayerState or cameraView.
+    // Repeated requests only update the pose; they do not touch AppState saved fields.
     void requestOverride(const FocusCameraPose& pose);
     void releaseOverride();
     bool hasOverride();
 
-    // Horror shake flag — full animation is Batch 2 / later; Batch 1 keeps a tiny offset.
     void setHorrorShakeEnabled(bool enabled);
 
     ThirdPersonSettings& thirdPersonSettings();

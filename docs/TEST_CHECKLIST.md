@@ -66,8 +66,41 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | C5 | Perspective TP | Upper player visible (cyan proxy); Up/Down changes angle | code done (Batch 1.1 orbit); **NOT VERIFIED** visually |
 | C5b | TP pitch clamps | No underground / singularity at extreme pitch | math **PASS**; visual **NOT VERIFIED** |
 | C6 | Move in all 5 modes | Player navigates | code done; **NOT VERIFIED** visually |
-| C7 | Four visible UI buttons | On-screen Top/Front/Side/Persp | pending (Batch 2) |
-| C8 | F4 edge toggle / restore | No hold-spam; restores from fixed | code done; **NOT VERIFIED** visually |
+| C7 | Four visible UI buttons | On-screen Top/Front/Side/Persp | **pass** (Ahmed VS, 2026-12-05) |
+| C8 | F4 edge toggle / restore | No hold-spam; restores from fixed | **pass** (Ahmed VS, 2026-12-05) |
+
+## Ahmed Batch 2 checklist
+
+Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptance on 2026-12-05 (Batch 2.1). Teammate integration rows stay pending.
+
+| ID | Test | Expected | Result |
+|----|------|----------|--------|
+| B01 | Four separate visible camera buttons | Top strip / 2×2 when narrow | **pass** (Ahmed VS, 2026-12-05) |
+| B02 | Readable labels | F1 TOP / F2 FRONT / F3 SIDE / F4 PERS | **pass** (Ahmed VS, 2026-12-05) |
+| B03 | Active-mode highlighting | PERS lit for FP and TP | **pass** (Ahmed VS, 2026-12-05) |
+| B04 | F1–F4 activation | Same as buttons via `applyCameraButton` | **pass** (Ahmed VS, 2026-12-05) |
+| B05 | Holding F4 | No rapid toggle (edge) | **pass** (Ahmed VS, 2026-12-05) |
+| B06 | UI after resize | Fits 320–1280; 2×2 below 520px | **pass** (Ahmed VS, 2026-12-05) |
+| B07 | UI does not break 3D depth | Full GL state restore after overlay | **pass** (Ahmed VS, 2026-12-05) |
+| B06b | Layout widths 320/640/800/1280 | All rects inside fb | **PASS** (console, Batch 2.1) |
+| B07b | UI shader link | logged linked=yes | **PASS** (smoke log, Batch 2.1) |
+| B08 | Scene 1 → 2 | Switch without restart | **pass** (Ahmed VS, 2026-12-05) |
+| B09 | Scene 2 → 1 | Switch without restart | **pass** (Ahmed VS, 2026-12-05) |
+| B10 | Destination spawn + bounds | `resetToSpawn` + clamp | **pass** (Ahmed VS, 2026-12-05) |
+| B11 | Camera mode across scenes | Preserved (same-scene no-op) | **pass** (Ahmed VS, 2026-12-05) |
+| B12 | Fixed views use active bounds | `buildFrame(active bounds)` | **pass** (Ahmed VS, 2026-12-05) |
+| B13 | Horror flag across scenes | Preserved | **pass** (Ahmed VS, 2026-12-05) |
+| B14 | Request override | `hasOverride` true | **PASS** (console) |
+| B15 | Override eye = requested position | `renderPosition` match | **PASS** (console) |
+| B16 | Logical player unchanged | position/yaw/pitch | **PASS** (console) |
+| B17 | Release restores normal frame | leaves override eye | **PASS** (console) |
+| B18 | Repeated override | pose updates; modes untouched | **PASS** (console) |
+| B19 | Scene switch clears override | `cancel` + `releaseOverride` | **pass** (Ahmed VS stub path, 2026-12-05); full Yousef interact still **pending** |
+| B20 | Player visible TP + fixed | cyan proxy / future model | **pass** (Ahmed VS cyan proxy, 2026-12-05) |
+| B21 | Player hidden in FP | `shouldDrawBody` false | **pass** (console + Ahmed VS, 2026-12-05) |
+| B22 | Real imported player model | `playerModelIndex >= 0` | **pending** — Mostafa asset not available |
+| B23 | Startup math + horror tests | still PASS | **PASS** (smoke log) |
+| B24 | Debug + Release x64 | Succeed | **PASS** (Batch 2.1 machine) |
 
 ## Interactions (×8)
 

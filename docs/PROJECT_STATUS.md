@@ -1,35 +1,27 @@
 # Project status
 
-Last updated: 2026-12-05 (Ahmed Batch 1.1 — TP pitch + camera guards)  
+Last updated: 2026-12-05 (Ahmed Batch 2.1 — UNPACK_ALIGNMENT restore + manual acceptance)  
 Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
 ## What exists
 
-- Foundation + clean-clone validation (earlier phases).
-- **Ahmed Batch 1:** WASD/arrows, scene bounds clamp, FP/TP/Top/Front/Side cameras, F1–F4 edge input, scene 1/2 + horror flag preserved.
-- **Ahmed Batch 1.1:** Third-person pitch orbit; aspect guards for zero W/H; configurable provisional scene height; expanded math tests.
-- Smoke backpack still used for environment; cyan cube = **temporary player proxy** (not final asset).
-- Fixed-view framing uses provisional height 6.0 — **not** verified against final hospital assets.
+- **Batch 1 / 1.1:** movement, five cameras, TP pitch, aspect guards.
+- **Batch 2 / 2.1:** on-screen buttons (responsive 1-row / 2×2), shared `applyCameraButton`, scene switch, override API, player draw hook, UI GL state restore (incl. font-atlas `GL_UNPACK_ALIGNMENT`), UI program cleanup.
+- `Interaction.cpp` remains at Yousef baseline; see `docs/YOUSEF_CANCEL_HANDOFF.md`.
 
-## Build / run (Batch 1.1 machine)
+## Build / run (Batch 2.1 machine)
 
 | Check | Result |
 |-------|--------|
 | Debug x64 | Succeeded (LNK4098 known) |
 | Release x64 | Succeeded |
-| OpenGL / shaders / backpack load / horror state | PASS (smoke log) |
-| Player/camera math self-test (Batch 1.1) | PASS (console) |
-| Visual textured backpack | pass (Ahmed earlier VS verification) |
-| Visual TP pitch Up/Down in VS | **NOT VERIFIED by agent** — Ahmed must confirm manually |
-| Visual five camera modes / WASD in VS | **NOT VERIFIED by agent** — Ahmed must confirm manually |
-| Final hospital fixed-view framing | pending assets (Mostafa) |
-| objectTint / lighting appearance | pending (Mohamed) |
-| On-screen UI buttons | pending (Ahmed Batch 2) |
-| Full horror camera shake | pending |
+| Horror / player math / override / UI layout / UI shader link | PASS (console) |
+| Ahmed Batch 2 manual VS acceptance (12 tests + related B01–B13, B19–B21) | **pass** (Ahmed, 2026-12-05) |
+| Real imported player model (B22) | **pending** (Mostafa) |
+| Yousef interaction eligibility / animations | **pending** |
+| Mohamed lighting / Scene 2 visuals | **pending** |
+| Full horror camera shake | **pending** (Ahmed Batch 3) |
 
-## Batch 2 (Ahmed) prerequisites
+## Commit readiness
 
-- Visible Top/Front/Side/Perspective buttons.
-- Full horror camera shake animation.
-- Integrate with Yousef override during real interactions.
-- Swap smoke player proxy when Mostafa provides player models.
+Ahmed **can commit** Batch 2 + 2.1 when he asks. Do not auto-commit/push.

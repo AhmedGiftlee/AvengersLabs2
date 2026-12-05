@@ -21,10 +21,32 @@ namespace {
     bool s_f4WasDown = false;
     bool s_lWasDown = false;
 
-    bool isPerspective(CameraViewMode mode)
+    // Law el player 8ayar el scene, bn3mel cancel lel interaction + release override
+    void switchToScene(AppState& state, SceneId id)
     {
-        return mode == CameraViewMode::PerspectiveFirstPerson
-            || mode == CameraViewMode::PerspectiveThirdPerson;
+        // Prefer harmless no-op if already on that scene (no re-spawn).
+        if (state.activeScene == id && SceneSystem::activeScene().info.id == id)
+            return;
+
+        // Ahmed owns scene-switch integration. Yousef owns Interaction::cancel body.
+        // Baseline cancel clears flags + releaseOverride but does not restore savedView yet
+        // (proposed handoff for Yousef — see docs/INTERFACES.md). Until then Ahmed restores.
+        const bool wasInteracting = Interaction::isActive(state);
+        const CameraViewMode viewBeforeInteraction = state.interaction.savedView;
+        if (wasInteracting)
+            Interaction::cancel(state, SceneSystem::activeScene().info);
+        // Safety: clear override even if interaction flag was already false.
+        CameraController::releaseOverride();
+        if (wasInteracting)
+            state.cameraView = viewBeforeInteraction;
+
+        SceneSystem::setActiveScene(id);
+        state.activeScene = id;
+
+        // Spawn from destination scene; clamp in case spawn sits on a boundary.
+        Player::resetToSpawn(state.player, SceneSystem::activeScene().info.playerSpawn);
+        Player::clampToBounds(state.player, SceneSystem::activeScene().info.bounds);
+        // previousPerspective / horrorEnabled intentionally preserved.
     }
 }
 
@@ -42,12 +64,10 @@ void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bou
     if (glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS) move -= right;
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) move += right;
 
-    // Normalize so diagonal is not faster; skip zero vector safely.
     const float len2 = glm::dot(move, move);
     if (len2 > 1e-12f)
         Player::move(state.player, move / std::sqrt(len2), state.deltaTime);
 
-    // Arrow look — continuous, uses deltaTime (degrees per second).
     const float turnSpeedDeg = 90.0f;
     float yawDelta = 0.0f;
     float pitchDelta = 0.0f;
@@ -75,59 +95,25 @@ void processEdgeTriggered(GLFWwindow* window, AppState& state)
     const bool lDown = glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS;
     s_lightingPressedEdge = edge(lDown, s_lWasDown);
 
-    // Scene switch 1 / 2
-    if (edge(glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS, s_1WasDown)) {
-        if (Interaction::isActive(state))
-            Interaction::cancel(state, SceneSystem::activeScene().info);
-        SceneSystem::setActiveScene(SceneId::Scene1);
-        state.activeScene = SceneId::Scene1;
-        Player::resetToSpawn(state.player, SceneSystem::activeScene().info.playerSpawn);
-    }
-    if (edge(glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS, s_2WasDown)) {
-        if (Interaction::isActive(state))
-            Interaction::cancel(state, SceneSystem::activeScene().info);
-        SceneSystem::setActiveScene(SceneId::Scene2);
-        state.activeScene = SceneId::Scene2;
-        Player::resetToSpawn(state.player, SceneSystem::activeScene().info.playerSpawn);
-    }
+    if (edge(glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS, s_1WasDown))
+        switchToScene(state, SceneId::Scene1);
+    if (edge(glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS, s_2WasDown))
+        switchToScene(state, SceneId::Scene2);
 
-    // Horror toggle (flag only — full shake in later batch)
     if (edge(glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS, s_hWasDown)) {
         state.horrorEnabled = !state.horrorEnabled;
         CameraController::setHorrorShakeEnabled(state.horrorEnabled);
     }
 
-    // F1 Top / F2 Front / F3 Side — save perspective before leaving it
-    if (edge(glfwGetKey(window, GLFW_KEY_F1) == GLFW_PRESS, s_f1WasDown)) {
-        if (isPerspective(state.cameraView))
-            state.previousPerspective = state.cameraView;
-        state.cameraView = CameraViewMode::Top;
-    }
-    if (edge(glfwGetKey(window, GLFW_KEY_F2) == GLFW_PRESS, s_f2WasDown)) {
-        if (isPerspective(state.cameraView))
-            state.previousPerspective = state.cameraView;
-        state.cameraView = CameraViewMode::Front;
-    }
-    if (edge(glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS, s_f3WasDown)) {
-        if (isPerspective(state.cameraView))
-            state.previousPerspective = state.cameraView;
-        state.cameraView = CameraViewMode::Side;
-    }
-
-    // F4: from fixed view → restore previous perspective;
-    // while already in perspective → toggle first / third person.
-    // Edge-only so holding F4 does not spam toggle.
-    if (edge(glfwGetKey(window, GLFW_KEY_F4) == GLFW_PRESS, s_f4WasDown)) {
-        if (!isPerspective(state.cameraView)) {
-            state.cameraView = state.previousPerspective;
-        } else if (state.cameraView == CameraViewMode::PerspectiveFirstPerson) {
-            state.cameraView = CameraViewMode::PerspectiveThirdPerson;
-            state.previousPerspective = state.cameraView;
-        } else {
-            state.cameraView = CameraViewMode::PerspectiveFirstPerson;
-            state.previousPerspective = state.cameraView;
-        }
-    }
+    // F1–F4 go through CameraController so UI buttons share the same logic.
+    if (edge(glfwGetKey(window, GLFW_KEY_F1) == GLFW_PRESS, s_f1WasDown))
+        CameraController::applyCameraButton(state, CameraButtonId::Top);
+    if (edge(glfwGetKey(window, GLFW_KEY_F2) == GLFW_PRESS, s_f2WasDown))
+        CameraController::applyCameraButton(state, CameraButtonId::Front);
+    if (edge(glfwGetKey(window, GLFW_KEY_F3) == GLFW_PRESS, s_f3WasDown))
+        CameraController::applyCameraButton(state, CameraButtonId::Side);
+    if (edge(glfwGetKey(window, GLFW_KEY_F4) == GLFW_PRESS, s_f4WasDown))
+        CameraController::applyCameraButton(state, CameraButtonId::Perspective);
 }
 
 bool wasInteractPressed()
