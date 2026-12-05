@@ -64,12 +64,23 @@ Scene switch mid-interaction: cancel → restore object → release override →
 Temporary lookAt from predefined focus pose. Must **not** permanently overwrite `PlayerState`.  
 Horror shake is a visual offset on the rendered eye only.
 
+## Camera modes (Ahmed Batch 1)
+
+| Mode | Key | Notes |
+|------|-----|-------|
+| Top / Front / Side | F1 / F2 / F3 | Ortho; frame `SceneBounds` XZ + provisional height; independent of player pose |
+| First-person | F4 toggle | Eye + `lookDirection`; player proxy hidden |
+| Third-person | F4 toggle | Pitch-aware orbit behind/above; looks at upper body (Batch 1.1) |
+| Interaction override | Yousef API | Temporary; does not edit `PlayerState` |
+
+Logical facing (`yaw`/`pitch`) is unchanged by fixed views so WASD still moves relative to the player.
+
 ## Horror integration
 
 | Component | Module |
 |-----------|--------|
 | Toggle input | Ahmed (`H`) — `AppState::horrorEnabled` only |
-| Camera shake | `CameraController` |
+| Camera shake | `CameraController` (tiny offset in Batch 1; full anim later) |
 | Light animation | `Lighting::evaluateForFrame(normalLights, horror, t)` — does not overwrite `SceneInfo::lights` |
 | Autonomous objects | `Animation::updateHorrorAutonomous` |
 

@@ -1,20 +1,20 @@
 #ifndef AVENGERS_INPUT_H
 #define AVENGERS_INPUT_H
 
+#include "Common.h"
+
 struct GLFWwindow;
-struct AppState;
 
-// Ahmed owns Input.* — proposed interface (not fully implemented yet).
+// Ahmed owns Input.* — Batch 1: held movement/look + edge camera/scene keys.
 namespace Input {
-    // Continuous held-key movement / look. Uses AppState::deltaTime.
-    void processHeldKeys(GLFWwindow* window, AppState& state);
+    // Continuous WASD + arrows. Clamps to the active scene bounds.
+    void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bounds);
 
-    // Edge-triggered discrete actions (E, 1, 2, H, F1-F4, L).
-    // Call once per frame after polling GLFW events.
+    // Edge-triggered: E, 1, 2, H, F1-F4, L (L reserved for Mohamed — edge only flagged).
     void processEdgeTriggered(GLFWwindow* window, AppState& state);
 
-    // Returns true exactly on the frame E transitions from released to pressed.
     bool wasInteractPressed();
+    bool wasLightingPressed(); // edge on L — Mohamed may consume later
 }
 
 #endif

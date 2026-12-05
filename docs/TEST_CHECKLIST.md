@@ -41,24 +41,33 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| N1 | WASD move | Time-based motion | pending |
-| N2 | Arrows look | Yaw/pitch | pending |
-| N3 | Bounds −X/+X/−Z/+Z | Cannot leave | pending |
-| N4 | Low vs high FPS speed | Similar travel distance/time | pending |
-| N5 | Key 1 / 2 anytime | Switch without restart | pending (stub present) |
-| N6 | Switch mid-interaction | Cancel + restore + spawn | pending |
+| N1 | WASD move | Time-based motion | code done; **NOT VERIFIED** visually |
+| N2 | Arrows look | Yaw/pitch | code done; **NOT VERIFIED** visually |
+| N3 | Bounds −X/+X/−Z/+Z | Cannot leave | code done; **NOT VERIFIED** visually |
+| N4 | Low vs high FPS speed | Similar travel distance/time | math uses deltaTime; **NOT VERIFIED** |
+| N5 | Key 1 / 2 anytime | Switch without restart | code done; **NOT VERIFIED** visually |
+| N6 | Switch mid-interaction | Cancel + restore + spawn | cancel path present; full interact pending Yousef |
+| A5 | Pitch clamp ±89 (upper + lower) | Math self-test | **PASS** (console, Batch 1.1) |
+| A6 | Pitch-up/down no fly (Y unchanged) | Math self-test | **PASS** (console, Batch 1.1) |
+| A7 | Diagonal normalize == axis speed | Math self-test | **PASS** (console, Batch 1.1) |
+| A8 | deltaTime scale (0.016 vs 0.050) | Math self-test | **PASS** (console, Batch 1.1) |
+| A9 | Four bounds minX/maxX/minZ/maxZ | Math self-test | **PASS** (console, Batch 1.1) |
+| A9b | Zero W/H framebuffer finite proj | Math self-test | **PASS** (console, Batch 1.1) |
+| A9c | TP eye changes with pitch | Math self-test | **PASS** (console, Batch 1.1) |
 
 ## Cameras / UI
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| C1 | Top view frames scene | Whole scene; valid up vector | pending |
-| C2 | Front view frames scene | Whole scene | pending |
-| C3 | Side view frames scene | Whole scene | pending |
-| C4 | Perspective FP | No self-obstruction | pending |
-| C5 | Perspective TP | Upper player visible | pending |
-| C6 | Move in all 5 modes | Player navigates | pending |
-| C7 | Four visible UI buttons | On-screen Top/Front/Side/Persp | pending |
+| C1 | Top view frames scene | Whole scene; valid up vector | code done; **NOT VERIFIED** visually |
+| C2 | Front view frames scene | Whole scene | code done; **NOT VERIFIED** visually |
+| C3 | Side view frames scene | Whole scene | code done; **NOT VERIFIED** visually |
+| C4 | Perspective FP | No self-obstruction (proxy hidden) | code done; **NOT VERIFIED** visually |
+| C5 | Perspective TP | Upper player visible (cyan proxy); Up/Down changes angle | code done (Batch 1.1 orbit); **NOT VERIFIED** visually |
+| C5b | TP pitch clamps | No underground / singularity at extreme pitch | math **PASS**; visual **NOT VERIFIED** |
+| C6 | Move in all 5 modes | Player navigates | code done; **NOT VERIFIED** visually |
+| C7 | Four visible UI buttons | On-screen Top/Front/Side/Persp | pending (Batch 2) |
+| C8 | F4 edge toggle / restore | No hold-spam; restores from fixed | code done; **NOT VERIFIED** visually |
 
 ## Interactions (×8)
 

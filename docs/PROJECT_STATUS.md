@@ -1,48 +1,35 @@
 # Project status
 
-Last updated: 2026-12-02 (smoke-test framing tweak after Ahmed visual run)  
-Coordinator: Ahmed
+Last updated: 2026-12-05 (Ahmed Batch 1.1 — TP pitch + camera guards)  
+Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
-## What actually exists
+## What exists
 
-- Lab 4–based VS solution; C++17 / v143 / x64 Debug+Release.
-- Shared interfaces/stubs; smoke backpack path; AI docs.
-- Clean-clone validation passed (Phase 1.4).
-- Smoke spawn pulled back so the backpack fits on screen at startup.
+- Foundation + clean-clone validation (earlier phases).
+- **Ahmed Batch 1:** WASD/arrows, scene bounds clamp, FP/TP/Top/Front/Side cameras, F1–F4 edge input, scene 1/2 + horror flag preserved.
+- **Ahmed Batch 1.1:** Third-person pitch orbit; aspect guards for zero W/H; configurable provisional scene height; expanded math tests.
+- Smoke backpack still used for environment; cyan cube = **temporary player proxy** (not final asset).
+- Fixed-view framing uses provisional height 6.0 — **not** verified against final hospital assets.
 
-## Built / run
+## Build / run (Batch 1.1 machine)
 
 | Check | Result |
 |-------|--------|
-| Debug / Release x64 | **Succeeded** (Debug may show LNK4098) |
-| OpenGL context | `4.3.0` logged |
-| Shader link | `model` + `lighting` linked=yes |
-| Model load | Scene1/Scene2 meshes=79 |
-| Horror lighting **state** | PASS |
-| Visual textured backpack | **pass — verified by Ahmed in Visual Studio** (model + textures visible) |
-| Visual objectTint / lighting on models | **pending / NOT VERIFIED** (primary draw still `model` shader) |
-| Smoke framing | Spawn at z=7, backpack scale ~0.85; walk with WASD (S backs away). No scroll zoom in foundation. |
+| Debug x64 | Succeeded (LNK4098 known) |
+| Release x64 | Succeeded |
+| OpenGL / shaders / backpack load / horror state | PASS (smoke log) |
+| Player/camera math self-test (Batch 1.1) | PASS (console) |
+| Visual textured backpack | pass (Ahmed earlier VS verification) |
+| Visual TP pitch Up/Down in VS | **NOT VERIFIED by agent** — Ahmed must confirm manually |
+| Visual five camera modes / WASD in VS | **NOT VERIFIED by agent** — Ahmed must confirm manually |
+| Final hospital fixed-view framing | pending assets (Mostafa) |
+| objectTint / lighting appearance | pending (Mohamed) |
+| On-screen UI buttons | pending (Ahmed Batch 2) |
+| Full horror camera shake | pending |
 
-## Dependency install
+## Batch 2 (Ahmed) prerequisites
 
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts/setup_deps.ps1
-```
-
-Requires Lab 4 template ZIP in `_reference/`. See `docs/THIRD_PARTY_NOTICES.md`.
-
-## CRT / LNK4098
-
-Evidence: `dumpbin /DIRECTIVES` on `third_party/lib/glfw3.lib` → `/DEFAULTLIB:MSVCRT`. Assimp `assimp-vc143-mt.lib` showed **no** CRT DEFAULTLIB lines in the same inspection. Previous docs wrongly blamed Assimp.
-
-Debug keeps `/MDd`. Attempting `/MD` + `_DEBUG` failed to link (`_CrtDbgReport` unresolved). LNK4098 remains a known non-fatal Debug warning from the university GLFW lib.
-
-## Pending for teammates
-
-Full cameras/UI, interactions, real scenes, lighting draw path, assets.
-
-## Blockers before initial public commit
-
-1. Confirm whether any `third_party` / backpack files may be published (currently gitignored).
-2. Ahmed authorizes initial commit contents.
-3. Clean-clone test after first commit.
+- Visible Top/Front/Side/Perspective buttons.
+- Full horror camera shake animation.
+- Integrate with Yousef override during real interactions.
+- Swap smoke player proxy when Mostafa provides player models.
