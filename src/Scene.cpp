@@ -51,27 +51,12 @@ bool initScene1(LoadedScene& out)
     // Fill the caller's LoadedScene (must be scene1()). No second hidden copy.
     out = LoadedScene{};
     out.info.id = SceneId::Scene1;
-    // Spawn farther on +Z so the smoke backpack fits in view at startup (no scroll zoom yet).
-    // WASD still moves on XZ; S backs away within bounds.
-    out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 7.0f);
-    out.info.bounds = SceneBounds{-10.0f, 10.0f, -10.0f, 10.0f};
+    out.info.playerSpawn = glm::vec3(0.0f, -1.0f, 7.0f);
+    out.info.bounds = SceneBounds{-9.5f, 7.0f, -8.7f, 9.5f};
     // Distinct baseline lights per scene so horror tests can detect cross-scene bugs.
     out.info.lights = SceneLighting{};
     out.info.lights.point.diffuse = glm::vec3(0.8f, 0.7f, 0.6f);
 
-    out.models.push_back(std::make_unique<Model>("assets/models/backpack/backpack.obj"));
-    if (out.models.back()->meshes.empty()) {
-        std::cerr << "Scene1: backpack model has no meshes — check working directory and asset path\n";
-        return false;
-    }
-
-    SceneObject backpack;
-    backpack.id = "smoke_backpack";
-    backpack.modelIndex = 0;
-    backpack.basePosition = glm::vec3(0.0f, 0.0f, 0.0f);
-    backpack.baseScale = glm::vec3(0.85f); // slight shrink so the whole model reads clearly in FOV
-    backpack.animColor = glm::vec3(1.0f); // objectTint identity
-    out.info.objects.push_back(backpack);
     return true;
 }
 

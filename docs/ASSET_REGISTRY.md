@@ -19,10 +19,36 @@ Prefer simple static **OBJ + MTL + external diffuse textures**. Avoid skeletal a
 | S1-E2 | waiting_bench | Waiting bench | Ahmed | pending | pending | pending | pending | pending | pending | no | — | pending |
 | S1-E3 | filing_cabinet | Filing cabinet | Ahmed | pending | pending | pending | pending | pending | pending | no | — | pending |
 | S1-E4 | wheelchair | Wheelchair | Ahmed | pending | pending | pending | pending | pending | pending | **yes** | translate | pending |
-| S1-E5 | hospital_door | Hospital door | Mostafa | pending | pending | pending | pending | pending | pending | **yes** | rotate | pending |
-| S1-E6 | wall_clock | Wall clock | Mostafa | pending | pending | pending | pending | pending | pending | no | — | pending |
+| S1-E5 | hospital_door | Hospital door | Mostafa | `assets/local_downloads/scene1_waiting_room/parts/door_cube_013.obj` | OBJ | MTL maps unresolved (12 files total) | CC BY 4.0 (probable source match; confirm origin) | https://sketchfab.com/3d-models/hospital-waiting-room-14d4410b9e7b4b3ebeb0d2d29746709b | Bounding-box center; hinge pivot not preserved | **yes** | rotate | pending |
+| S1-E6 | wall_clock | Wall clock | Mostafa | `assets/local_downloads/scene1_waiting_room/parts/cylinder_001_cylinder.obj` | OBJ | MTL maps unresolved (12 files total) | CC BY 4.0 (probable source match; confirm origin) | https://sketchfab.com/3d-models/hospital-waiting-room-14d4410b9e7b4b3ebeb0d2d29746709b | Bounding-box center | no | — | pending |
 | S1-E7 | table_lamp | Table lamp | Mostafa | pending | pending | pending | pending | pending | pending | **yes** | color/intensity | pending |
-| S1-E8 | telephone | Telephone | Mostafa | pending | pending | pending | pending | pending | pending | **yes** | rotate/shake | pending |
+| S1-E8 | telephone | Telephone | Mostafa | `assets/local_downloads/scene1_waiting_room/parts/reception_phone_cube_020.obj` | OBJ | MTL maps unresolved (12 files total) | CC BY 4.0 (probable source match; confirm origin) | https://sketchfab.com/3d-models/hospital-waiting-room-14d4410b9e7b4b3ebeb0d2d29746709b | Bounding-box center | **yes** | rotate/shake | pending |
+
+### Supplied waiting-room OBJ (candidate Scene 1 source)
+
+- Likely source: [Hospital waiting room by hyiah_creative (Sketchfab)](https://sketchfab.com/3d-models/hospital-waiting-room-14d4410b9e7b4b3ebeb0d2d29746709b). The page lists CC Attribution / CC BY 4.0 and 380.5k vertices; the supplied OBJ has 380,107 vertices. This is a strong match, but confirm the file's download origin before redistributing it.
+- The [CGTrader listing](https://www.cgtrader.com/free-3d-models/interior/house-interior/hospital-waiting-room) appears to be the same creator/model and shows a free Royalty Free License (no AI). Its license terms are not interchangeable with the Sketchfab CC BY license; record the actual download source.
+- The supplied OBJ has 51 top-level `o` objects and 475,605 face records. `scripts/split_obj_objects.py` exports each named object separately, recenters its vertices, and records the original center in `scene1_parts.tsv`. The runtime uses each manifest row as an independent `SceneObject`.
+- Recreate the local split by running:
+  ```powershell
+  python scripts\split_obj_objects.py "C:\path\to\Hospital+waiting+room_main_baked.obj" --mtl "C:\path\to\Hospital+waiting+room_main_baked.mtl"
+  ```
+  Output is under `assets/local_downloads/scene1_waiting_room/`, which is gitignored. The generated `scene1_parts_report.tsv` records all object names, bounds, materials, and face counts for Ahmed to inspect.
+
+| Component group | Individual OBJ objects | What can/cannot be changed independently |
+|-----------------|------------------------|-------------------------------------------|
+| Room shell and fixed decor (17) | `Reception_Cube.001`, `Wall_Cube.008`, `Ceiling_Cube.009`, `Floor_Cube.010`, `Windows_Cube.012`, `Door_Cube.013`, `Door.001_Cube.006`, `Door.002_Cube.014`, `Door.003_Cube.015`, `Reception_carpet_Plane`, `Reception_foams_Plane.001`, `Waiting_room_wall_board_Cube.011`, `Notice_board_Cube.016`, `Notice_Pins_Cylinder.004`, `Notice_papers_Cube.017`, `Wall.001_Cube.018`, `Sheets_Cube.019` | Each listed `o` object gets its own transform. Wall sections are combined in one object; each door body and handle are combined, so those subparts cannot be moved separately without a finer split. |
+| Furniture (8) | `Chairs1_Cube.003`, `Chairs2_Cube.005`, `Chairs3_Cube.007`, `Reception_chair1_Cube`, `Reception_chair1.001_Cube`, `Table1_Cube.002`, `Table2_Cube.004`, `Round_table_Cylinder.007` | Each object can move separately. `Chairs1`/`Chairs2`, the two reception chairs, and `Table1`/`Table2` are repeated copies, not unique model designs. These overlap Ahmed's desk/waiting-room asset ownership and need coordination before replacing his selections. |
+| Fixtures and small props (5) | `Reception_Phone_Cube.020`, `Fan_Cylinder.008`, `Circular_lights_Cylinder.005`, `Cylinder_Cylinder.006`, `Cylinder.001_Cylinder` | Each object can move separately. `Cylinder.001_Cylinder` is the wall clock. Phone screen/keypad and light sub-meshes remain together with their parent object. |
+| Plant pieces (21) | `twig_fluffy`, `twig.002`, `twig.001`, `twig`, `leaf`, `Indoor_potted_plant_flowers_In_vaze`, `Vase_Cylinder.002`, `Soil.001_Mesh.020`, `Soil_Mesh.021`, `Leaves_Mesh.024`, `Fiber_stick_Mesh.022`, `Vase.001_Cylinder.001`, `Soil.002_Mesh.001`, `Soil.003_Mesh.002`, `Leaves.001_Mesh.003`, `Fiber_stick.001_Mesh.004`, `Vase.002_Cylinder.003`, `Soil.004_Mesh.005`, `Soil.005_Mesh.006`, `Leaves.002_Mesh.007`, `Fiber_stick.002_Mesh.008` | These are fragments of four plants, not 21 complete props. Each fragment is separately transformable, but moving a whole plant requires moving all its fragments together. The repeated potted plants are also duplicates under the no-repeated-model rule. |
+
+**Separation limits and blockers**
+
+- The splitter separates all 51 top-level OBJ objects, not the OBJ's 78 material groups. Material groups such as the door handle/body and phone screen/keypad stay together. Rotation is around each part's bounding-box center, not the original Blender pivot; door-hinge rotation needs a hinge pivot added separately.
+- The source includes a reception desk, chairs, phone, fan, clock, four doors, room shell, tables, wall decor, and plant pieces. It does **not** contain an obvious wheelchair or table lamp. Only one door and the phone are configured as interactives so far; this source alone does not meet Scene 1's four-interactive target.
+- The MTL points to 12 diffuse image files, none present beside the supplied files. The splitter rewrites them to `assets/local_downloads/scene1_waiting_room/textures/`; see generated `missing_diffuse_textures.txt`. Until those images are provided and the scene is run, textured rendering is unverified and missing diffuse maps will use the magenta fallback.
+- `Hospital+waiting+room_main_baked.blend` was not needed for splitting because the matching OBJ exposes the objects directly. The separate `Hospital.blend` was not split: Blender is unavailable in this environment, and its object names alone are not enough to verify which pieces fit the agreed room layout. Provide an OBJ/FBX export or a Blender-generated part list/preview before using it.
+- The split parts are local-only and not tracked. Do not mark the assets `imported` or `textured-verified` until the model loads and renders successfully.
 
 ## Scene 2 — Restricted Laboratory (environment ×8)
 
