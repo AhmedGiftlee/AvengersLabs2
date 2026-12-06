@@ -1,0 +1,108 @@
+# Blender 5.2.0 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl test-tube-rack_body_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd test-tube-rack_body_basecolor.jpg
+map_Pm test-tube-rack_body_metallic-test-tube-rack_body_roughness_metallic.jpg
+map_Pr test-tube-rack_body_metallic-test-tube-rack_body_roughness_roughness.jpg
+map_Bump -bm 1.000000 test-tube-rack_body_normal.jpg
+
+newmtl test-tube-rack_fluid_blau_x
+Kd 0.238398 0.508881 0.806952
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.820000
+illum 9
+Pr 0.080000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl test-tube-rack_fluid_gelb_x
+Kd 0.879622 0.617207 0.162029
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.820000
+illum 9
+Pr 0.080000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl test-tube-rack_fluid_mint_x
+Kd 0.223228 0.590619 0.520996
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.820000
+illum 9
+Pr 0.080000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl test-tube-rack_fluid_rosa_x
+Kd 0.846873 0.323143 0.356400
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.820000
+illum 9
+Pr 0.080000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl test-tube-rack_fluid_tuerkis_x
+Kd 0.138432 0.502886 0.473531
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.820000
+illum 9
+Pr 0.080000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl test-tube-rack_glass_x
+Kd 0.723055 0.879622 0.904661
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.200000
+illum 9
+Pr 0.050000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000

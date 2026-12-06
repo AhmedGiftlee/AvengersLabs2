@@ -50,7 +50,7 @@ void updateAnimatedIntensities(SceneLighting& normalLights, float timeSec)
 
 SceneLighting evaluateForFrame(const SceneLighting& normalLights, bool horrorEnabled, float timeSec)
 {
-    // Kol scene byfdal 3ando normal lights beta3o; horror byrg3 temporary copy bas.
+    // Each scene keeps its normal lights, and horror uses only this temporary copy.
     SceneLighting frame = normalLights;
     if (!horrorEnabled)
         return frame;

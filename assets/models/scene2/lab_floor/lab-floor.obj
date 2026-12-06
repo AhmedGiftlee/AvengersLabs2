@@ -1,0 +1,13 @@
+mtllib lab-floor.mtl
+o lab_floor
+v -10.0 0.0 -10.0
+v -10.0 0.0 10.0
+v 10.0 0.0 10.0
+v 10.0 0.0 -10.0
+vt 0.0 0.0
+vt 0.0 10.0
+vt 10.0 10.0
+vt 10.0 0.0
+usemtl lab_floor
+f 1/1 2/2 3/3
+f 1/1 3/3 4/4
