@@ -1,0 +1,49 @@
+# Blender 5.2.0 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl industrial-fan_body_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd industrial-fan_body_basecolor.jpg
+map_Pm industrial-fan_body_metallic-industrial-fan_body_roughness_metallic.jpg
+map_Pr industrial-fan_body_metallic-industrial-fan_body_roughness_roughness.jpg
+map_Bump -bm 1.000000 industrial-fan_body_normal.jpg
+
+newmtl industrial-fan_glow_mint_x
+Kd 0.274677 0.651406 0.467784
+Ks 0.500000 0.500000 0.500000
+Ke 0.302145 0.716546 0.514562
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.300000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl industrial-fan_rotor_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd industrial-fan_rotor_basecolor.jpg
+map_Pm industrial-fan_rotor_metallic-industrial-fan_rotor_roughness_metallic.jpg
+map_Pr industrial-fan_rotor_metallic-industrial-fan_rotor_roughness_roughness.jpg
+map_Bump -bm 1.000000 industrial-fan_rotor_normal.jpg

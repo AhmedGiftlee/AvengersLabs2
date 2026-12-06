@@ -1,0 +1,34 @@
+# Blender 5.2.0 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl medical-cart_body_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd medical-cart_body_basecolor.jpg
+map_Pm medical-cart_body_metallic-medical-cart_body_roughness_metallic.jpg
+map_Pr medical-cart_body_metallic-medical-cart_body_roughness_roughness.jpg
+map_Bump -bm 1.000000 medical-cart_body_normal.jpg
+
+newmtl medical-cart_drawer_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd medical-cart_drawer_basecolor.jpg
+map_Pm medical-cart_drawer_metallic-medical-cart_drawer_roughness_metallic.jpg
+map_Pr medical-cart_drawer_metallic-medical-cart_drawer_roughness_roughness.jpg
+map_Bump -bm 1.000000 medical-cart_drawer_normal.jpg
