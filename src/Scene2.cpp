@@ -1,6 +1,7 @@
 #include "Scene2.h"
 
 #include <iostream>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <utility>
@@ -50,20 +51,34 @@ bool load(LoadedScene& out)
     if (!SceneSystem::initScene2(out))
         out = LoadedScene{};
 
+    const std::string localRoomPath =
+        "assets/local_downloads/scene2_dr_room/importable/scene.gltf";
+    const std::string sharedRoomPath =
+        "assets/models/scene2/operating_room/scene.gltf";
+    const bool useLocalRoom = std::filesystem::exists(localRoomPath);
+    const std::string roomModelPath = useLocalRoom ? localRoomPath : sharedRoomPath;
+    const float roomFloorY = useLocalRoom ? 0.0f : 0.5f;
+
     out.info.id = SceneId::Scene2;
-    out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 1.0f);
-    out.info.bounds = SceneBounds{-3.3f, 3.3f, -1.8f, 1.8f};
+    out.info.playerSpawn = glm::vec3(0.0f, roomFloorY, 1.0f);
+    out.info.bounds = useLocalRoom
+        ? SceneBounds{-2.7f, 2.4f, -1.3f, 1.55f}
+        : SceneBounds{-3.3f, 3.3f, -1.8f, 1.8f};
     out.info.objects.clear();
     out.info.groundModelIndex = -1;
 
+    std::cout << (useLocalRoom
+        ? "Scene2: using the local Dr Room model\n"
+        : "Scene2: using the tracked operating-room fallback\n");
+
     if (!addModelObject(out, "operating_room",
-                        "assets/models/scene2/operating_room/scene.gltf",
-                        glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f),
+                        roomModelPath,
+                        glm::vec3(0.0f, roomFloorY, 0.0f), glm::vec3(0.0f),
                         glm::vec3(1.0f)))
         return false;
 
-    // OBJ exports are Z-up, so rotate them to the project's Y-up world.
-    const glm::vec3 importedRotation(-90.0f, 0.0f, 0.0f);
+    // Grab3D props already use the project's Y-up coordinate system.
+    const glm::vec3 importedRotation(0.0f);
 
     if (!addModelObject(out, "specimen_container",
                         "assets/models/scene2/specimen_container/test-tube-rack.obj",
@@ -80,13 +95,9 @@ bool load(LoadedScene& out)
 
     if (!addModelObject(out, "medical_storage_box",
                         "assets/models/scene2/medical_storage_box/first-aid-kit.obj",
-                        glm::vec3(-1.7f, 0.0f, 0.8f), importedRotation,
+                        glm::vec3(-1.7f, roomFloorY, 0.8f), importedRotation,
                         glm::vec3(1.4f)))
         return false;
-
-    // Yousef's Grab3D props are already Y-up with their base at y=0, so they need
-    // no import rotation. The room is raised 0.5, putting its floor surface at y=0.5.
-    const float roomFloorY = 0.5f;
 
     if (!addModelObject(out, "operating_table",
                         "assets/models/scene2/operating_table/operating-table.obj",
@@ -96,13 +107,13 @@ bool load(LoadedScene& out)
 
     if (!addModelObject(out, "iv_stand",
                         "assets/models/scene2/iv_stand/iv-stand.obj",
-                        glm::vec3(-2.85f, roomFloorY, 1.3f), glm::vec3(0.0f),
+                        glm::vec3(-2.3f, roomFloorY, 1.1f), glm::vec3(0.0f),
                         glm::vec3(1.0f)))
         return false;
 
     if (!addModelObject(out, "medical_monitor",
                         "assets/models/scene2/medical_monitor/patient-monitor.obj",
-                        glm::vec3(-0.3f, roomFloorY, -1.4f), glm::vec3(0.0f),
+                        glm::vec3(-0.3f, roomFloorY, -1.0f), glm::vec3(0.0f),
                         glm::vec3(1.0f)))
         return false;
 

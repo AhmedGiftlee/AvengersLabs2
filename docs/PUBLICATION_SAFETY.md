@@ -14,7 +14,7 @@ No licenses were invented. Status as of Phase 1.3.
 | `third_party/bin/**` | `assimp-vc143-mt.dll` |
 | `assets/models/backpack/**` | LearnOpenGL/Sketchfab sample; no clear public grant in-tree |
 | `x64/**`, build logs, `.vs/**` | Generated outputs |
-| `assets/local_downloads/**` | Unapproved downloads |
+| `assets/local_downloads/**` | Local third-party downloads; the CGTrader Dr Room files are royalty-free but must not be redistributed as raw assets |
 
 **Local install:** `scripts/setup_deps.ps1` after placing the Lab 4 ZIP in `_reference/`.
 

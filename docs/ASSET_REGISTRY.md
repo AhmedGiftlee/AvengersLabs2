@@ -5,9 +5,9 @@
 **Status values:** `pending` | `acquired` | `imported` | `textured-verified` | `rejected`
 
 Do **not** mark acquired until a real file exists with license/source recorded.  
-The selected operating-room environment, Mohamed's four prop candidates, and Yousef's four Scene 2 props are acquired; runtime import and texture rendering remain unverified.
+The CGTrader Dr Room file, Mohamed's four prop candidates, and Yousef's four Scene 2 props are acquired; runtime import, placement, and texture rendering remain unverified.
 
-Prefer simple static **OBJ + MTL + external diffuse textures**. The selected static glTF is supported by the loader update below; skeletal animation and embedded textures remain unsupported.
+Prefer simple static **OBJ + MTL + external diffuse textures**. The current model loader handles external glTF textures but not embedded GLB images, so the Dr Room preparation script converts its embedded images to local files before loading.
 
 ---
 
@@ -54,22 +54,28 @@ Prefer simple static **OBJ + MTL + external diffuse textures**. The selected sta
 
 | Slot | ID | Description | Owner | Filename | Format | Textures | License | Source URL | Transform notes | Interactive | Interaction | Status |
 |------|----|-------------|-------|----------|--------|----------|---------|------------|-----------------|-------------|-------------|--------|
-| S2-E0 | operating_room | Full operating room with built-in furnishings | Mohamed | assets/models/scene2/operating_room/scene.gltf + scene.bin | glTF + external images | 8 base-color images and additional maps; current Phong shader samples base color | CC BY 4.0 | https://sketchfab.com/3d-models/hospital-operating-room-a27400a73f4a43fbb1dda30031cb91c2 | 394 mesh instances; Assimp bakes node transforms; room bounds about 7.2 x 3.2 x 4.2 units | no | — | acquired |
-| S2-E1 | operating_table | Operating table | Yousef | `assets/models/scene2/operating_table/operating-table.obj` | OBJ + MTL | 2K external textures in download (base color sampled) | CC0 1.0 | https://grab3d.com/models/furniture/operating-table/ | Y-up, no rotation; floor at y=0.5, placed (-1.5, 0.5, 0.6); placement to verify visually | no | — | acquired |
+| S2-E0 | operating_room | Dr Room with built-in furnishings | Mohamed | `assets/local_downloads/scene2_dr_room/importable/scene.gltf` (prepared from `Opration_Theater.glb`) | glTF + BIN + external PNG images | 49 embedded PNG images extracted; current Phong shader samples diffuse/base color | CGTrader Royalty Free (no AI); do not redistribute raw files | https://www.cgtrader.com/free-3d-models/interior/office-interior/dr-room | Y-up; bounds approximately 5.64 × 4.41 × 3.43 units; conversion verified, runtime placement check pending | no | — | acquired |
+| S2-E1 | operating_table | Operating table | Yousef | `assets/models/scene2/operating_table/operating-table.obj` | OBJ + MTL | 2K external textures in download (base color sampled) | CC0 1.0 | https://grab3d.com/models/furniture/operating-table/ | Y-up, no rotation; placed (-1.5, roomFloorY, 0.6); floor is y=0 for Dr Room and y=0.5 for fallback; verify visually | no | — | acquired |
 | S2-E2 | microscope | Microscope | Yousef | `assets/models/scene2/microscope/microscope.obj` | OBJ + MTL | 2K external textures in download (base color sampled) | CC0 1.0 | https://grab3d.com/models/props/microscope/ | Y-up; on built-in counter at (0.77, 1.43, 1.64), yaw 180; placement to verify visually | no | — | acquired |
-| S2-E3 | medical_monitor | Patient vital-signs monitor on rolling stand | Yousef | `assets/models/scene2/medical_monitor/patient-monitor.obj` | OBJ + MTL | 2K external textures in download (base color sampled); screen glow materials use Kd colors | CC0 1.0 | https://grab3d.com/models/electronics/patient-monitor/ | Y-up, no rotation; placed (-0.3, 0.5, -1.4); placement to verify visually | **yes** | color change | acquired |
-| S2-E4 | iv_stand | IV stand with saline bag and pump | Yousef | `assets/models/scene2/iv_stand/iv-stand.obj` | OBJ + MTL | 2K external textures in download (base color sampled) | CC0 1.0 | https://grab3d.com/models/props/iv-stand/ | Y-up, no rotation; placed (-2.85, 0.5, 1.3); placement to verify visually | no | — | acquired |
+| S2-E3 | medical_monitor | Patient vital-signs monitor on rolling stand | Yousef | `assets/models/scene2/medical_monitor/patient-monitor.obj` | OBJ + MTL | 2K external textures in download (base color sampled); screen glow materials use Kd colors | CC0 1.0 | https://grab3d.com/models/electronics/patient-monitor/ | Y-up, no rotation; placed (-0.3, roomFloorY, -1.0); placement to verify visually | **yes** | color change | acquired |
+| S2-E4 | iv_stand | IV stand with saline bag and pump | Yousef | `assets/models/scene2/iv_stand/iv-stand.obj` | OBJ + MTL | 2K external textures in download (base color sampled) | CC0 1.0 | https://grab3d.com/models/props/iv-stand/ | Y-up, no rotation; placed (-2.3, roomFloorY, 1.1); placement to verify visually | no | — | acquired |
 | S2-E5 | specimen_container | Test tube rack with sample tubes | Mohamed | `assets/models/scene2/specimen_container/test-tube-rack.obj` | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/props/test-tube-rack/ | Small tabletop prop; scale/placement to verify after import | **yes** | float/translate | acquired |
 | S2-E6 | surgical_trolley | Medical cart with drawers (source retained, not currently drawn) | Mohamed | assets/models/scene2/surgical_trolley/medical-cart.obj | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/furniture/medical-cart/ | Not loaded in the operating-room layout | no | — | acquired |
 | S2-E7 | ventilation_fan | Industrial ventilation fan | Mohamed | `assets/models/scene2/ventilation_fan/industrial-fan.obj` | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/electronics/industrial-fan/ | Large fan; scale and rotation axis to verify after import | **yes** | rotate | acquired |
 | S2-E8 | medical_storage_box | First aid storage case | Mohamed | `assets/models/scene2/medical_storage_box/first-aid-kit.obj` | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/props/first-aid-kit/ | Small tabletop case; scale/placement to verify after import | **yes** | scale | acquired |
+
+### Scene 2 local Dr Room preparation
+
+- The original `Opration_Theater.glb` is kept under `assets/local_downloads/scene2_dr_room/`, which is gitignored. Run `powershell -ExecutionPolicy Bypass -File scripts/prepare_dr_room_glb.ps1` from the repository root to create `importable/scene.gltf`, `scene.bin`, and 49 separate PNG files for the existing Assimp loader.
+- `src/Scene2.cpp` uses that prepared local model when it exists; otherwise it loads the tracked CC BY 4.0 operating-room model so a clean clone still starts.
+- The local model uses a royalty-free license, not an open license. See `docs/THIRD_PARTY_NOTICES.md`; do not commit or package its original or converted files.
 
 ## Ground surfaces
 
 | Slot | ID | Scene | Owner | Filename | Textures | License | Source | Status |
 |------|----|-------|-------|----------|----------|---------|--------|--------|
 | S1-G | ground_reception | Scene 1 | Mostafa | pending | pending | pending | pending | pending |
-| S2-G | ground_operating_room | Scene 2 | Mohamed | Floor included in assets/models/scene2/operating_room/scene.gltf | Base-color textures in the room asset | CC BY 4.0 | https://sketchfab.com/3d-models/hospital-operating-room-a27400a73f4a43fbb1dda30031cb91c2 | Imported as part of the room model; no separate grid floor | acquired |
+| S2-G | ground_operating_room | Scene 2 | Mohamed | Floor included in the selected local Dr Room model; tracked operating-room floor is the fallback | Room base-color textures | CGTrader Royalty Free locally; CC BY 4.0 for fallback | https://www.cgtrader.com/free-3d-models/interior/office-interior/dr-room | Imported with the room model; visual check pending | acquired |
 
 Team preference: **distinct** ground assets per scene when practical (conservative vs no-repetition ambiguity).
 
