@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-02 (smoke-test framing tweak after Ahmed visual run)  
+Last updated: 2026-12-07 (operating-room integration builds)
 Coordinator: Ahmed
 
 ## What actually exists
@@ -9,15 +9,16 @@ Coordinator: Ahmed
 - Shared interfaces/stubs; smoke backpack path; AI docs.
 - Clean-clone validation passed (Phase 1.4).
 - Smoke spawn pulled back so the backpack fits on screen at startup.
+- Scene 2 uses the CC BY 4.0 operating-room glTF; model transforms and base-color textures are enabled, with runtime appearance pending visual verification.
 
 ## Built / run
 
 | Check | Result |
 |-------|--------|
-| Debug / Release x64 | **Succeeded** (Debug may show LNK4098) |
+| Debug / Release x64 | **Succeeded on 2026-12-07 via Visual Studio MSBuild 18.11** (Debug shows LNK4098) |
 | OpenGL context | `4.3.0` logged |
 | Shader link | `model` + `lighting` linked=yes |
-| Model load | Scene1/Scene2 meshes=79 |
+| Model load | Foundation smoke run loaded 79 meshes; updated operating-room runtime load pending |
 | Horror lighting **state** | PASS |
 | Visual textured backpack | **pass — verified by Ahmed in Visual Studio** (model + textures visible) |
 | Visual objectTint / lighting on models | **pending / NOT VERIFIED** (primary draw still `model` shader) |

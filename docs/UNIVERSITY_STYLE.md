@@ -27,7 +27,7 @@ Inspected from `_reference/DMET502 - Lab 4 Template - 3D models (Other).zip` and
 | Debug links `assimp;glfw3;unit.lib`, Release linked differently | `Template.vcxproj` | Both configs: `assimp-vc143-mt.lib;glfw3.lib;opengl32.lib` (no `unit.lib`) |
 | Assimp DLL only under template `x64/Debug` | zip listing | `third_party/bin` + post-build copy |
 | vcpkg.json + bundled Assimp coexist | zip | **Bundled only** — see `third_party/README.md` |
-| Node transforms ignored when flattening | `model.h` comments | Prefer static OBJ with baked transforms |
+| Node transforms baked during import | `model.h` | Static assets can use their authored scene transforms |
 | Directory split used only `'/'` | `model.h` | Also accept `'\\'` |
 | Failed texture still returned empty GL texture | `TextureFromFile` | Magenta 1×1 fallback (does **not** satisfy textured requirement) |
 

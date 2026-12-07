@@ -5,9 +5,9 @@
 **Status values:** `pending` | `acquired` | `imported` | `textured-verified` | `rejected`
 
 Do **not** mark acquired until a real file exists with license/source recorded.  
-The four Mohamed candidates below were downloaded; runtime import and texture rendering remain unverified.
+The selected operating-room environment and Mohamed's four prop candidates are acquired; runtime import and texture rendering remain unverified.
 
-Prefer simple static **OBJ + MTL + external diffuse textures**. Avoid skeletal animation and unsupported embedded textures.
+Prefer simple static **OBJ + MTL + external diffuse textures**. The selected static glTF is supported by the loader update below; skeletal animation and embedded textures remain unsupported.
 
 ---
 
@@ -50,16 +50,17 @@ Prefer simple static **OBJ + MTL + external diffuse textures**. Avoid skeletal a
 - `Hospital+waiting+room_main_baked.blend` was not needed for splitting because the matching OBJ exposes the objects directly. The separate `Hospital.blend` was not split: Blender is unavailable in this environment, and its object names alone are not enough to verify which pieces fit the agreed room layout. Provide an OBJ/FBX export or a Blender-generated part list/preview before using it.
 - The split parts and image files are local-only and not tracked. Do not mark the assets `imported` or `textured-verified` until the model loads and renders successfully.
 
-## Scene 2 — Restricted Laboratory (environment ×8)
+## Scene 2 — Operating Room (environment ×8)
 
 | Slot | ID | Description | Owner | Filename | Format | Textures | License | Source URL | Transform notes | Interactive | Interaction | Status |
 |------|----|-------------|-------|----------|--------|----------|---------|------------|-----------------|-------------|-------------|--------|
+| S2-E0 | operating_room | Full operating room with built-in furnishings | Mohamed | assets/models/scene2/operating_room/scene.gltf + scene.bin | glTF + external images | 8 base-color images and additional maps; current Phong shader samples base color | CC BY 4.0 | https://sketchfab.com/3d-models/hospital-operating-room-a27400a73f4a43fbb1dda30031cb91c2 | 394 mesh instances; Assimp bakes node transforms; room bounds about 7.2 x 3.2 x 4.2 units | no | — | acquired |
 | S2-E1 | operating_table | Operating table | Yousef | pending | pending | pending | pending | pending | pending | no | — | pending |
 | S2-E2 | microscope | Microscope | Yousef | pending | pending | pending | pending | pending | pending | no | — | pending |
 | S2-E3 | medical_monitor | Medical monitor | Yousef | pending | pending | pending | pending | pending | pending | **yes** | color change | pending |
 | S2-E4 | iv_stand | IV stand | Yousef | pending | pending | pending | pending | pending | pending | no | — | pending |
 | S2-E5 | specimen_container | Test tube rack with sample tubes | Mohamed | `assets/models/scene2/specimen_container/test-tube-rack.obj` | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/props/test-tube-rack/ | Small tabletop prop; scale/placement to verify after import | **yes** | float/translate | acquired |
-| S2-E6 | surgical_trolley | Medical cart with drawers | Mohamed | `assets/models/scene2/surgical_trolley/medical-cart.obj` | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/furniture/medical-cart/ | Real scale; placement to verify after import | no | — | acquired |
+| S2-E6 | surgical_trolley | Medical cart with drawers (source retained, not currently drawn) | Mohamed | assets/models/scene2/surgical_trolley/medical-cart.obj | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/furniture/medical-cart/ | Not loaded in the operating-room layout | no | — | acquired |
 | S2-E7 | ventilation_fan | Industrial ventilation fan | Mohamed | `assets/models/scene2/ventilation_fan/industrial-fan.obj` | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/electronics/industrial-fan/ | Large fan; scale and rotation axis to verify after import | **yes** | rotate | acquired |
 | S2-E8 | medical_storage_box | First aid storage case | Mohamed | `assets/models/scene2/medical_storage_box/first-aid-kit.obj` | OBJ + MTL | 2K external textures in download | CC0 1.0 | https://grab3d.com/models/props/first-aid-kit/ | Small tabletop case; scale/placement to verify after import | **yes** | scale | acquired |
 
@@ -68,7 +69,7 @@ Prefer simple static **OBJ + MTL + external diffuse textures**. Avoid skeletal a
 | Slot | ID | Scene | Owner | Filename | Textures | License | Source | Status |
 |------|----|-------|-------|----------|----------|---------|--------|--------|
 | S1-G | ground_reception | Scene 1 | Mostafa | pending | pending | pending | pending | pending |
-| S2-G | ground_lab | Scene 2 | Mohamed | `assets/models/scene2/lab_floor/lab-floor.obj` | `lab-floor.ppm` | Team-created | — | acquired |
+| S2-G | ground_operating_room | Scene 2 | Mohamed | Floor included in assets/models/scene2/operating_room/scene.gltf | Base-color textures in the room asset | CC BY 4.0 | https://sketchfab.com/3d-models/hospital-operating-room-a27400a73f4a43fbb1dda30031cb91c2 | Imported as part of the room model; no separate grid floor | acquired |
 
 Team preference: **distinct** ground assets per scene when practical (conservative vs no-repetition ambiguity).
 
