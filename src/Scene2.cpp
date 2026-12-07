@@ -84,6 +84,35 @@ bool load(LoadedScene& out)
                         glm::vec3(1.4f)))
         return false;
 
+    // Yousef's Grab3D props are already Y-up with their base at y=0, so they need
+    // no import rotation. The room is raised 0.5, putting its floor surface at y=0.5.
+    const float roomFloorY = 0.5f;
+
+    if (!addModelObject(out, "operating_table",
+                        "assets/models/scene2/operating_table/operating-table.obj",
+                        glm::vec3(-1.5f, roomFloorY, 0.6f), glm::vec3(0.0f),
+                        glm::vec3(1.0f)))
+        return false;
+
+    if (!addModelObject(out, "iv_stand",
+                        "assets/models/scene2/iv_stand/iv-stand.obj",
+                        glm::vec3(-2.85f, roomFloorY, 1.3f), glm::vec3(0.0f),
+                        glm::vec3(1.0f)))
+        return false;
+
+    if (!addModelObject(out, "medical_monitor",
+                        "assets/models/scene2/medical_monitor/patient-monitor.obj",
+                        glm::vec3(-0.3f, roomFloorY, -1.4f), glm::vec3(0.0f),
+                        glm::vec3(1.0f)))
+        return false;
+
+    // Rests on the built-in counter near the +Z wall (counter top about y=1.43).
+    if (!addModelObject(out, "microscope",
+                        "assets/models/scene2/microscope/microscope.obj",
+                        glm::vec3(0.77f, 1.43f, 1.64f), glm::vec3(0.0f, 180.0f, 0.0f),
+                        glm::vec3(1.0f)))
+        return false;
+
     configureLighting(out);
     configureInteractions(out);
     return true;

@@ -1,0 +1,93 @@
+# Blender 5.2.0 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl iv-stand_body_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd iv-stand_body_basecolor.jpg
+map_Pm iv-stand_body_metallic-iv-stand_body_roughness_metallic.jpg
+map_Pr iv-stand_body_metallic-iv-stand_body_roughness_roughness.jpg
+map_Bump -bm 1.000000 iv-stand_body_normal.jpg
+
+newmtl iv-stand_fluid_blau_x
+Kd 0.270498 0.533276 0.806952
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.320000
+illum 9
+Pr 0.080000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl iv-stand_glass_x
+Kd 0.723055 0.879622 0.904661
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.240000
+illum 9
+Pr 0.050000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl iv-stand_glow_blau_x
+Kd 0.270498 0.533276 0.806952
+Ks 0.500000 0.500000 0.500000
+Ke 0.405747 0.799915 1.210428
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.400000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl iv-stand_glow_gelb_x
+Kd 0.887923 0.644480 0.194618
+Ks 0.500000 0.500000 0.500000
+Ke 1.331885 0.966719 0.291927
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.400000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl iv-stand_glow_mint_x
+Kd 0.341914 0.693872 0.577580
+Ks 0.500000 0.500000 0.500000
+Ke 0.512872 1.040808 0.866371
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.400000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
