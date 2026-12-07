@@ -6,8 +6,8 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| B1 | Debug x64 build | 0 errors | pass (foundation machine) |
-| B2 | Release x64 build | 0 errors | pass (foundation machine) |
+| B1 | Debug x64 build | 0 errors | pass — rebuilt 2026-12-07 (LNK4098 warning) |
+| B2 | Release x64 build | 0 errors | pass — rebuilt 2026-12-07 |
 | B3 | Clean clone + documented deps | Builds without secret paths | pending (needs second machine) |
 | B4 | Assimp DLL beside exe | App starts without DLL error | pass (post-build copy) |
 | B5 | LNK4098 CRT warning | Documented; app still runs | observed (glfw3 MSVCRT vs Debug /MDd) |
@@ -38,29 +38,72 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | M5 | Player textured | Visible in 3rd person | pending |
 | M6 | Waiting-room OBJ split | 51 independent OBJ files; all 475,605 source face records retained and local indices valid | pass — splitter output checked 2026-12-06; Assimp/runtime load pending |
 | M7 | Waiting-room diffuse maps | All 12 MTL diffuse images resolve and render (not magenta) | path check pass — 30 MTL references resolve to 12 local files (2026-12-06); visual/runtime check pending |
+| M8 | Operating-room glTF | Transformed room and base-color textures render correctly | pending — needs a Visual Studio runtime check |
 
 ## Navigation / scenes
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| N1 | WASD move | Time-based motion | pending |
-| N2 | Arrows look | Yaw/pitch | pending |
-| N3 | Bounds −X/+X/−Z/+Z | Cannot leave | pending |
-| N4 | Low vs high FPS speed | Similar travel distance/time | pending |
-| N5 | Key 1 / 2 anytime | Switch without restart | pending (stub present) |
-| N6 | Switch mid-interaction | Cancel + restore + spawn | pending |
+| N1 | WASD move | Time-based motion | code done; **NOT VERIFIED** visually |
+| N2 | Arrows look | Yaw/pitch | code done; **NOT VERIFIED** visually |
+| N3 | Bounds −X/+X/−Z/+Z | Cannot leave | code done; **NOT VERIFIED** visually |
+| N4 | Low vs high FPS speed | Similar travel distance/time | math uses deltaTime; **NOT VERIFIED** |
+| N5 | Key 1 / 2 anytime | Switch without restart | code done; **NOT VERIFIED** visually |
+| N6 | Switch mid-interaction | Cancel + restore + spawn | cancel path present; full interact pending Yousef |
+| A5 | Pitch clamp ±89 (upper + lower) | Math self-test | **PASS** (console, Batch 1.1) |
+| A6 | Pitch-up/down no fly (Y unchanged) | Math self-test | **PASS** (console, Batch 1.1) |
+| A7 | Diagonal normalize == axis speed | Math self-test | **PASS** (console, Batch 1.1) |
+| A8 | deltaTime scale (0.016 vs 0.050) | Math self-test | **PASS** (console, Batch 1.1) |
+| A9 | Four bounds minX/maxX/minZ/maxZ | Math self-test | **PASS** (console, Batch 1.1) |
+| A9b | Zero W/H framebuffer finite proj | Math self-test | **PASS** (console, Batch 1.1) |
+| A9c | TP eye changes with pitch | Math self-test | **PASS** (console, Batch 1.1) |
 
 ## Cameras / UI
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| C1 | Top view frames scene | Whole scene; valid up vector | pending |
-| C2 | Front view frames scene | Whole scene | pending |
-| C3 | Side view frames scene | Whole scene | pending |
-| C4 | Perspective FP | No self-obstruction | pending |
-| C5 | Perspective TP | Upper player visible | pending |
-| C6 | Move in all 5 modes | Player navigates | pending |
-| C7 | Four visible UI buttons | On-screen Top/Front/Side/Persp | pending |
+| C1 | Top view frames scene | Whole scene; valid up vector | code done; **NOT VERIFIED** visually |
+| C2 | Front view frames scene | Whole scene | code done; **NOT VERIFIED** visually |
+| C3 | Side view frames scene | Whole scene | code done; **NOT VERIFIED** visually |
+| C4 | Perspective FP | No self-obstruction (proxy hidden) | code done; **NOT VERIFIED** visually |
+| C5 | Perspective TP | Upper player visible (cyan proxy); Up/Down changes angle | code done (Batch 1.1 orbit); **NOT VERIFIED** visually |
+| C5b | TP pitch clamps | No underground / singularity at extreme pitch | math **PASS**; visual **NOT VERIFIED** |
+| C6 | Move in all 5 modes | Player navigates | code done; **NOT VERIFIED** visually |
+| C7 | Four visible UI buttons | On-screen Top/Front/Side/Persp | **pass** (Ahmed VS, 2026-12-05) |
+| C8 | F4 edge toggle / restore | No hold-spam; restores from fixed | **pass** (Ahmed VS, 2026-12-05) |
+
+## Ahmed Batch 2 checklist
+
+Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptance on 2026-12-05 (Batch 2.1). Teammate integration rows stay pending.
+
+| ID | Test | Expected | Result |
+|----|------|----------|--------|
+| B01 | Four separate visible camera buttons | Top strip / 2×2 when narrow | **pass** (Ahmed VS, 2026-12-05) |
+| B02 | Readable labels | F1 TOP / F2 FRONT / F3 SIDE / F4 PERS | **pass** (Ahmed VS, 2026-12-05) |
+| B03 | Active-mode highlighting | PERS lit for FP and TP | **pass** (Ahmed VS, 2026-12-05) |
+| B04 | F1–F4 activation | Same as buttons via `applyCameraButton` | **pass** (Ahmed VS, 2026-12-05) |
+| B05 | Holding F4 | No rapid toggle (edge) | **pass** (Ahmed VS, 2026-12-05) |
+| B06 | UI after resize | Fits 320–1280; 2×2 below 520px | **pass** (Ahmed VS, 2026-12-05) |
+| B07 | UI does not break 3D depth | Full GL state restore after overlay | **pass** (Ahmed VS, 2026-12-05) |
+| B06b | Layout widths 320/640/800/1280 | All rects inside fb | **PASS** (console, Batch 2.1) |
+| B07b | UI shader link | logged linked=yes | **PASS** (smoke log, Batch 2.1) |
+| B08 | Scene 1 → 2 | Switch without restart | **pass** (Ahmed VS, 2026-12-05) |
+| B09 | Scene 2 → 1 | Switch without restart | **pass** (Ahmed VS, 2026-12-05) |
+| B10 | Destination spawn + bounds | `resetToSpawn` + clamp | **pass** (Ahmed VS, 2026-12-05) |
+| B11 | Camera mode across scenes | Preserved (same-scene no-op) | **pass** (Ahmed VS, 2026-12-05) |
+| B12 | Fixed views use active bounds | `buildFrame(active bounds)` | **pass** (Ahmed VS, 2026-12-05) |
+| B13 | Horror flag across scenes | Preserved | **pass** (Ahmed VS, 2026-12-05) |
+| B14 | Request override | `hasOverride` true | **PASS** (console) |
+| B15 | Override eye = requested position | `renderPosition` match | **PASS** (console) |
+| B16 | Logical player unchanged | position/yaw/pitch | **PASS** (console) |
+| B17 | Release restores normal frame | leaves override eye | **PASS** (console) |
+| B18 | Repeated override | pose updates; modes untouched | **PASS** (console) |
+| B19 | Scene switch clears override | `cancel` + `releaseOverride` | **pass** (Ahmed VS stub path, 2026-12-05); full Yousef interact still **pending** |
+| B20 | Player visible TP + fixed | cyan proxy / future model | **pass** (Ahmed VS cyan proxy, 2026-12-05) |
+| B21 | Player hidden in FP | `shouldDrawBody` false | **pass** (console + Ahmed VS, 2026-12-05) |
+| B22 | Real imported player model | `playerModelIndex >= 0` | **pending** — Mostafa asset not available |
+| B23 | Startup math + horror tests | still PASS | **PASS** (smoke log) |
+| B24 | Debug + Release x64 | Succeed | **PASS** (Batch 2.1 machine) |
 
 ## Interactions (×8)
 
@@ -81,10 +124,28 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | L2 | Point visible | Contribution clear | pending |
 | L3 | Spot visible | Contribution clear | pending |
 | L4 | Intensity change | L key or auto | pending |
-| H1 | Horror both scenes | Toggle anytime | pending |
-| H2 | Horror camera | Shake/offset | pending |
-| H3 | Horror lights | Creepy change + restore | pending |
-| H4 | Horror objects | Autonomous motion | pending |
+| H1 | Horror both scenes | Toggle anytime | flag + camera **PASS** console; visual **NOT VERIFIED** by agent; lights/objects pending teammates |
+| H2 | Horror camera | Shake/offset all modes | console C01–C15 **PASS** (Batch 3); visual **NOT VERIFIED** — Ahmed VS |
+| H3 | Horror lights | Creepy change + restore | pending (Mohamed) |
+| H4 | Horror objects | Autonomous motion | pending (Yousef) |
+
+## Ahmed Batch 3 horror camera checklist
+
+| ID | Test | Result |
+|----|------|--------|
+| C01 | Horror off = normal pose | **PASS** (console) |
+| C02 | Horror on = nonzero offset | **PASS** (console) |
+| C03 | Offset changes over time | **PASS** (console) |
+| C04 | Offset bounded by maxOffset | **PASS** (console) |
+| C05–C06 | Player position/yaw/pitch unchanged | **PASS** (console) |
+| C07 | No accumulation at fixed time | **PASS** (console) |
+| C08 | Horror off restores normal | **PASS** (console) |
+| C09–C11 | FP/TP/Top/Front/Side finite | **PASS** (console) |
+| C12–C13 | Override differs; release matches **pre-override** baseline | **PASS** (console, Batch 3.1) |
+| C14 | `Input::switchScene` preserves horrorEnabled | **PASS** (console, Batch 3.1) |
+| C15 | Toggle drift none | **PASS** (console) |
+| C16–C19 | Prior math/override/UI/lighting tests | **PASS** (smoke log) |
+| C20 | Debug + Release x64 | **PASS** |
 
 ## Negative / reproducibility
 

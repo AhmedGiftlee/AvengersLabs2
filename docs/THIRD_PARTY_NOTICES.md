@@ -40,3 +40,8 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 
 - Keep `assets/models/backpack/source_attribution.txt` whenever the backpack is extracted locally.
 - Prefer adding real LICENSE files under `third_party/licenses/` once obtained from upstream, without claiming university endorsement.
+
+### Scene 2 operating room (assets/models/scene2/operating_room/)
+
+- Model by Chenchanchong, licensed under CC BY 4.0; preserve LICENSE.txt and source_attribution.txt.
+- The project samples base-color textures with its Phong shader; normal, metallic-roughness, and transmission maps are not sampled.

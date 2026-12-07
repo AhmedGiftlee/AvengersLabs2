@@ -1,257 +1,193 @@
 # Interfaces and contracts
 
-This file is the **standalone** module contract for teammates and AI agents.  
-It mirrors the current headers under `src/`. Do not rely on chat history.
+Standalone module contract for teammates and AI agents. Mirrors current headers under `src/`.
 
-**Status labels**
-
-| Label | Meaning |
-|-------|---------|
-| **implemented** | Exists and is used by the foundation smoke path |
-| **stub** | Signature exists; body is empty or minimal placeholder |
-| **planned** | Documented behavior teammates must finish |
+**Status labels:** **implemented** · **stub** · **planned**
 
 ---
 
 ## Shared data (`src/Common.h`) — implemented
 
-Key types: `SceneId`, `CameraViewMode`, `AnimationType`, `SceneBounds`, `FocusCameraPose`, `SceneObject`, `SceneLighting` (+ light structs), `SceneInfo`, `PlayerState`, `InteractionState`, `AppState`.
+Key types: `SceneId`, `CameraViewMode`, `AnimationType`, `SceneBounds`, `FocusCameraPose`, `SceneObject`, `SceneLighting`, `SceneInfo`, `PlayerState`, `InteractionState`, `AppState`.
 
 | Field | Shader uniform | Default | Notes |
 |-------|----------------|---------|-------|
-| `SceneObject::animColor` | `objectTint` (`vec3`) | `(1,1,1)` | Per-object tint; set every draw |
+| `SceneObject::animColor` | `objectTint` | `(1,1,1)` | Per-object tint |
 
-World: **Y-up**, movement on **XZ**, default forward **-Z**. Angles in C++ state are **degrees**.
+World: **Y-up**, movement on **XZ**, default forward **-Z**. Angles in C++ are **degrees**.
+
+`AppState::cameraView` — active mode (Top/Front/Side/FP/TP).  
+`AppState::previousPerspective` — last FP/TP before entering a fixed view; restored by F4.
 
 ---
 
-## Input — Ahmed — stub / partial
+## Input — Ahmed — implemented (Batch 1)
 
 Header: `src/Input.h`
 
 ```cpp
 namespace Input {
-    void processHeldKeys(GLFWwindow* window, AppState& state);      // stub
-    void processEdgeTriggered(GLFWwindow* window, AppState& state); // partial: E edge
-    bool wasInteractPressed();                                      // implemented
+    void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bounds);
+    void processEdgeTriggered(GLFWwindow* window, AppState& state);
+    bool wasInteractPressed();
+    bool wasLightingPressed();
 }
 ```
 
 | Function | Status | Responsibility |
 |----------|--------|----------------|
-| `processHeldKeys` | stub | WASD / arrows continuous motion (Ahmed; foundation currently handles some of this in `main`) |
-| `processEdgeTriggered` | partial | Discrete edges for E, 1, 2, H, F1–F4, L |
-| `wasInteractPressed` | implemented | True only on E press edge (not while held) |
+| `processHeldKeys` | **implemented** | WASD (XZ, facing-relative, normalized diagonal) + arrows (yaw/pitch with deltaTime); clamps to `bounds` |
+| `processEdgeTriggered` | **implemented** | E, 1, 2, H, F1–F4, L edges; scene switch + camera mode updates |
+| `wasInteractPressed` | **implemented** | E press edge |
+| `wasLightingPressed` | **implemented** | L press edge (for Mohamed) |
+
+**Interface change (Batch 1):** `processHeldKeys` now takes `const SceneBounds& bounds` so movement clamping uses the active scene.
 
 ---
 
-## Player — Ahmed — implemented (foundation helpers)
+## Player — Ahmed — implemented (Batch 1)
 
 Header: `src/Player.h`
 
 ```cpp
 namespace Player {
     void resetToSpawn(PlayerState& player, const glm::vec3& spawn);
-    void move(PlayerState& player, const glm::vec3& localMove, float deltaTime);
+    void move(PlayerState& player, const glm::vec3& worldMoveDir, float deltaTime);
     void applyLook(PlayerState& player, float yawDeltaDeg, float pitchDeltaDeg);
     void clampToBounds(PlayerState& player, const SceneBounds& bounds);
     glm::vec3 forwardXZ(const PlayerState& player);
+    glm::vec3 rightXZ(const PlayerState& player);
+    glm::vec3 lookDirection(const PlayerState& player);
     glm::vec3 eyePosition(const PlayerState& player);
 }
 ```
 
 | Function | Status | Notes |
 |----------|--------|-------|
-| All above | implemented | Time-based move uses `deltaTime`. `forwardXZ` is for interaction eligibility |
+| `move` | implemented | Expects normalized (or zero) world XZ direction; forces `y` step = 0 |
+| `forwardXZ` / `rightXZ` | implemented | Pitch ignored |
+| `lookDirection` | **implemented (new)** | Includes pitch for FP camera |
+| `applyLook` | implemented | Pitch clamped to [−89, +89] |
+| `shouldDrawBody` | **implemented (Batch 2)** | false in FP; true in TP/fixed; true during override |
 
-**Planned (Ahmed):** first/third-person presentation of the player model; full integration with all camera modes.
+Also:
+
+**Player model:** cyan smoke proxy until Mostafa sets `LoadedScene::playerModelIndex` to a loaded Assimp model. See “Player model handoff” below. **Not** claimed complete.
 
 ---
 
-## CameraController — Ahmed — partial + override contract
+## CameraController — Ahmed — implemented (Batch 1–2)
 
 Header: `src/CameraController.h`
 
 ```cpp
-struct CameraFrame {
-    glm::mat4 view;
-    glm::mat4 projection;
-    glm::vec3 renderPosition; // eye used for lighting viewPos
-};
+enum class CameraButtonId { Top, Front, Side, Perspective };
 
 namespace CameraController {
-    CameraFrame buildFrame(const AppState& state,
-                           const SceneBounds& bounds,
-                           int framebufferWidth,
-                           int framebufferHeight);
+    // … ThirdPersonSettings / FixedViewSettings as before …
 
+    CameraFrame buildFrame(...);
+    void computeThirdPersonEyeTarget(...);
+    void applyCameraButton(AppState& state, CameraButtonId button); // shared F1–F4 / UI
     void requestOverride(const FocusCameraPose& pose);
     void releaseOverride();
     bool hasOverride();
-
-    void setHorrorShakeEnabled(bool enabled);
+    void setElapsedTime(float elapsedSec);
+    glm::vec3 computeHorrorOffset(float elapsedSec, float amplitude);
+    ThirdPersonSettings& thirdPersonSettings();
+    FixedViewSettings& fixedViewSettings();
+    HorrorShakeSettings& horrorShakeSettings();
 }
 ```
 
-| Function | Status | Responsibility |
-|----------|--------|----------------|
-| `buildFrame` | partial | Foundation: perspective from player eye; **planned:** Top/Front/Side ortho framing |
-| `requestOverride` | implemented | Temporary lookAt from `FocusCameraPose` |
-| `releaseOverride` | implemented | Clear override; resume normal `buildFrame` |
-| `hasOverride` | implemented | Query |
-| `setHorrorShakeEnabled` | partial | Flag only; full shake animation planned |
+**Batch 3.1:** Removed redundant `setHorrorShakeEnabled` / internal mirror. **`AppState::horrorEnabled` is the only toggle.** Override API unchanged for Yousef.
 
-### Camera override contract (Ahmed ↔ Yousef)
+| Mode | Projection | Behavior |
+|------|------------|----------|
+| Top | Ortho | Above scene center; up = (0,0,−1) |
+| Front | Ortho | From +Z; frames whole bounds |
+| Side | Ortho | From +X; frames whole bounds |
+| First-person | Perspective | Eye level; lookDirection; **no** player body drawn |
+| Third-person | Perspective | Pitch-aware orbit; looks at upper body |
 
-1. Yousef’s interaction **must not** permanently overwrite `PlayerState` or `AppState::cameraView`.
-2. On interaction start, Yousef may save nav/camera mode in `InteractionState`, then call:
-   ```cpp
-   CameraController::requestOverride(object.focusCamera);
-   ```
-3. While `hasOverride()` is true, `buildFrame` uses the focus pose.
-4. On interaction end or cancel, Yousef calls:
-   ```cpp
-   CameraController::releaseOverride();
-   ```
-   then restores any saved view mode / player look as needed.
-5. Scene switch while interacting: call `Interaction::cancel` first (releases override).
+`applyCameraButton`: keyboard + UI. **Ignored while `hasOverride()`.**
+
+Override: temporary perspective; does not edit `PlayerState` / `cameraView`. Degenerate poses sanitized.
+
+**Horror shake:** If `AppState::horrorEnabled`, after the normal eye/target apply a fresh view-relative sin/cos offset (`setElapsedTime`). Does not write `PlayerState`. Works in FP/TP/fixed/override. H off → exact normal pose.
+
+### Input (Batch 3.1)
+
+```cpp
+namespace Input {
+    void processHeldKeys(...);
+    void processEdgeTriggered(...);
+    void switchScene(AppState& state, SceneId id); // production 1/2 path
+    bool wasInteractPressed();
+    bool wasLightingPressed();
+}
+```
+
 
 ---
 
-## UI — Ahmed — stub
-
-Header: `src/UI.h`
+## UI — Ahmed — implemented (Batch 2 / 2.1)
 
 ```cpp
 namespace UI {
-    void init();
-    void shutdown();
+    bool init();      // after GL context; false if ui shaders fail to link
+    void shutdown();  // deletes UI program once + VAO/VBO/font (before context destroy)
+    bool isReady();
     void draw(const AppState& state, int framebufferWidth, int framebufferHeight);
     void handleCameraHotkeys(AppState& state, int key, bool pressedEdge);
+    void processMouse(GLFWwindow* window, AppState& state, int fbW, int fbH);
+    void computeCameraButtonLayout(int fbW, int fbH, UiButtonRect out[4]);
+    bool layoutFitsFramebuffer(int fbW, int fbH);
 }
 ```
 
-**Planned:** four visible on-screen camera controls (Top / Front / Side / Perspective), mirroring F1–F4. Must restore GL state after overlay draw.
+- Four buttons: one row when width ≥ 520; **2×2 grid** when narrower (fits 320px).
+- Shared `computeCameraButtonLayout` for draw + mouse hit-tests.
+- Tiny 5×7 bitmap font; label scale shrinks to fit button width.
+- Shaders: `shaders/ui.vert` / `shaders/ui.frag` (startup logs link status).
+- `draw` saves/restores depth, blend enable + factors, program, VAO, array buffer, active texture, texture0.
+- UI deletes its GL program in `shutdown` (university `Shader` wrapper does not).
 
 ---
 
-## Interaction — Yousef — stub / partial
+## Interaction / Animation — Yousef — stub / partial
 
-Header: `src/Interaction.h`
+`src/Interaction.cpp` is **Yousef-owned**. Ahmed Batch 2.1 keeps it at the Batch 1 baseline (no Ahmed edits in that file).
 
-```cpp
-namespace Interaction {
-    int findNearestEligible(const SceneInfo& scene, const PlayerState& player);
-    void tryStart(AppState& app, SceneInfo& scene);
-    void update(AppState& app, SceneInfo& scene, float deltaTime);
-    void cancel(AppState& app, SceneInfo& scene);
-    bool isActive(const AppState& app);
-}
-```
+See `docs/YOUSEF_CANCEL_HANDOFF.md` for the optional `savedView` restore diff awaiting Yousef’s approval.
 
-| Function | Status | Responsibility |
-|----------|--------|----------------|
-| `findNearestEligible` | stub | Distance + viewing-angle; logical player forward |
-| `tryStart` | stub | Save state, `requestOverride`, begin animation |
-| `update` | stub | Advance animation with `deltaTime`; finish → restore object + `releaseOverride` |
-| `cancel` | partial | Clears interaction flags + `releaseOverride` |
-| `isActive` | implemented | Reads `app.interaction.active` |
+### Camera override contract (Ahmed ↔ Yousef) — Batch 2.1
+
+1. **On interaction start (Yousef):** save `savedView` → `requestOverride(focus)` → `active = true`.
+2. **While active:** override wins in `buildFrame`; F1–F4/UI ignored; WASD/arrows still work; 1/2 and H allowed.
+3. **Repeated `requestOverride`:** pose only; does not touch AppState camera fields.
+4. **On end (Yousef):** restore object → `releaseOverride()` → restore `cameraView = savedView`.
+5. **Scene switch (Ahmed Input):** call `Interaction::cancel` → always `releaseOverride` → if was interacting, Ahmed currently restores `savedView` in Input → activate scene → spawn + clamp. Horror flag preserved.
 
 ---
 
-## Animation — Yousef — stub / partial
+## Player model handoff (Ahmed ↔ Mostafa)
 
-Header: `src/Animation.h`
+| Item | Who | Notes |
+|------|-----|-------|
+| Load Assimp player into `LoadedScene::models` | Mostafa | Do not invent filenames in Ahmed’s branch |
+| Set `LoadedScene::playerModelIndex` | Mostafa | `>= 0` enables real draw path in `main.cpp` |
+| Feet at y≈0 / ground alignment | Mostafa | Ahmed places model at `player.position` |
+| Uniform scale | Mostafa (retune) | Ahmed currently uses scale `1.0` placeholder |
+| Forward-axis yaw correction | Coordinate | Ahmed uses `-yawDeg - 90` (same as cyan proxy) |
 
-```cpp
-namespace Animation {
-    void updateObjectAnimation(SceneObject& object, float elapsedSec, float durationSec);
-    void restoreObject(SceneObject& object);
-    void updateHorrorAutonomous(SceneInfo& scene, float timeSec, bool horrorEnabled);
-}
-```
-
-| Function | Status | Notes |
-|----------|--------|-------|
-| `updateObjectAnimation` | stub | Write **offsets** / `animColor` only |
-| `restoreObject` | implemented | Zeros offsets; `animColor = (1,1,1)` |
-| `updateHorrorAutonomous` | stub | Horror-only autonomous motion |
+Until then: cyan proxy in TP/fixed/override; hidden in FP.
 
 ---
 
-## Scene — Mostafa (shared + Scene1) / Mohamed (Scene2) — partial
+## Scene / Lighting — Mostafa / Mohamed
 
-Header: `src/Scene.h` (+ `Scene1.h`, `Scene2.h`)
-
-```cpp
-struct LoadedScene {
-    SceneInfo info;
-    std::vector<std::unique_ptr<Model>> models;
-    int playerModelIndex;
-};
-
-namespace SceneSystem {
-    LoadedScene& scene1();
-    LoadedScene& scene2();
-    void drawObject(Shader& shader, Model& model, const SceneObject& object);
-    LoadedScene& activeScene();
-    void setActiveScene(SceneId id);
-    bool initScene1(LoadedScene& out);
-    bool initScene2(LoadedScene& out);
-    void shutdownScenes();
-}
-
-namespace Scene1 {
-    bool load(LoadedScene& out);
-    void configureInteractions(LoadedScene& scene);
-}
-
-namespace Scene2 {
-    bool load(LoadedScene& out);
-    void configureInteractions(LoadedScene& scene);
-    void configureLighting(LoadedScene& scene);
-}
-```
-
-### Init order (required)
-
-```text
-Scene1::load(SceneSystem::scene1())
-  → initScene1(out) → configureInteractions(out)
-Scene2::load(SceneSystem::scene2())
-  → initScene2(out) → configureLighting(out) → configureInteractions(out)
-setActiveScene(Scene1)
-render loop uses activeScene() only
-```
-
-**Rule:** Always pass `scene1()` / `scene2()` into load/init — never a throwaway `LoadedScene`.
-
-`drawObject` (**implemented**): builds model matrix from base + anim offsets, sets `objectTint` from `animColor`, then `Model::Draw`.
-
----
-
-## Lighting — Mohamed — partial
-
-Header: `src/Lighting.h`
-
-```cpp
-namespace Lighting {
-    void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3& viewPos);
-    void updateAnimatedIntensities(SceneLighting& normalLights, float timeSec);
-    SceneLighting evaluateForFrame(const SceneLighting& normalLights,
-                                   bool horrorEnabled, float timeSec);
-}
-```
-
-| Function | Status | Notes |
-|----------|--------|-------|
-| `applyUniforms` | implemented | Matches `shaders/lighting.frag` |
-| `updateAnimatedIntensities` | implemented helper | Mutates authored normals intentionally (L key / auto) |
-| `evaluateForFrame` | implemented | Temporary horror copy; **does not** write back into `SceneInfo::lights` |
-
-**Planned:** wire lighting shader into the main draw path; visible dir/point/spot; horror light polish.
-
-Shared horror flag: `AppState::horrorEnabled` only.
+Unchanged from foundation. `drawObject` still sets `objectTint` then `Model::Draw`.
 
 ---
 
@@ -259,17 +195,6 @@ Shared horror flag: `AppState::horrorEnabled` only.
 
 | Uniform | Binding |
 |---------|---------|
-| `material.texture_diffuse1` | Texture unit **0** — first mesh diffuse, else magenta `FallbackTextures::missingDiffuse()` |
-| `material.texture_specular1` | Texture unit **1** — first mesh specular, else gray `FallbackTextures::defaultSpecular()` |
-| `objectTint` | `SceneObject::animColor` via `drawObject` |
-
-`TextureFromFile(..., typeName)`: failed **specular** → gray; failed **diffuse** → magenta.  
-`Mesh::Draw` always binds **both** units explicitly so a missing diffuse entry cannot read the specular texture.  
-`FallbackTextures::init()` once after GL context; not per frame. Magenta does **not** count as textured for grading.
-
----
-
-## University loaders — adapted
-
-`Shader` (file-based), `Model`, `Mesh`, `Camera`, `stb_image` — Lab 4 / LearnOpenGL style.  
-`Shader::isLinked()` added for validation.
+| `material.texture_diffuse1` | Unit 0 |
+| `material.texture_specular1` | Unit 1 |
+| `objectTint` | `SceneObject::animColor` / proxy tint |

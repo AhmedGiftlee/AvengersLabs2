@@ -51,14 +51,15 @@ bool load(LoadedScene& out)
         out = LoadedScene{};
 
     out.info.id = SceneId::Scene2;
-    out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 7.0f);
-    out.info.bounds = SceneBounds{-10.0f, 10.0f, -10.0f, 10.0f};
+    out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 1.0f);
+    out.info.bounds = SceneBounds{-3.3f, 3.3f, -1.8f, 1.8f};
     out.info.objects.clear();
     out.info.groundModelIndex = -1;
 
-    // The current renderer draws scene objects, so the floor is stored in that list.
-    if (!addModelObject(out, "ground_lab", "assets/models/scene2/lab_floor/lab-floor.obj",
-                        glm::vec3(0.0f), glm::vec3(0.0f), glm::vec3(1.0f)))
+    if (!addModelObject(out, "operating_room",
+                        "assets/models/scene2/operating_room/scene.gltf",
+                        glm::vec3(0.0f, 0.5f, 0.0f), glm::vec3(0.0f),
+                        glm::vec3(1.0f)))
         return false;
 
     // OBJ exports are Z-up, so rotate them to the project's Y-up world.
@@ -70,15 +71,10 @@ bool load(LoadedScene& out)
                         glm::vec3(1.0f)))
         return false;
 
-    if (!addModelObject(out, "surgical_trolley",
-                        "assets/models/scene2/surgical_trolley/medical-cart.obj",
-                        glm::vec3(2.35f, 0.0f, 0.0f), importedRotation,
-                        glm::vec3(1.0f)))
-        return false;
 
     if (!addModelObject(out, "ventilation_fan",
                         "assets/models/scene2/ventilation_fan/industrial-fan.obj",
-                        glm::vec3(-3.6f, 0.0f, -1.0f), importedRotation,
+                        glm::vec3(-2.7f, 1.4f, -1.1f), importedRotation,
                         glm::vec3(0.55f)))
         return false;
 
@@ -86,6 +82,35 @@ bool load(LoadedScene& out)
                         "assets/models/scene2/medical_storage_box/first-aid-kit.obj",
                         glm::vec3(-1.7f, 0.0f, 0.8f), importedRotation,
                         glm::vec3(1.4f)))
+        return false;
+
+    // Yousef's Grab3D props are already Y-up with their base at y=0, so they need
+    // no import rotation. The room is raised 0.5, putting its floor surface at y=0.5.
+    const float roomFloorY = 0.5f;
+
+    if (!addModelObject(out, "operating_table",
+                        "assets/models/scene2/operating_table/operating-table.obj",
+                        glm::vec3(-1.5f, roomFloorY, 0.6f), glm::vec3(0.0f),
+                        glm::vec3(1.0f)))
+        return false;
+
+    if (!addModelObject(out, "iv_stand",
+                        "assets/models/scene2/iv_stand/iv-stand.obj",
+                        glm::vec3(-2.85f, roomFloorY, 1.3f), glm::vec3(0.0f),
+                        glm::vec3(1.0f)))
+        return false;
+
+    if (!addModelObject(out, "medical_monitor",
+                        "assets/models/scene2/medical_monitor/patient-monitor.obj",
+                        glm::vec3(-0.3f, roomFloorY, -1.4f), glm::vec3(0.0f),
+                        glm::vec3(1.0f)))
+        return false;
+
+    // Rests on the built-in counter near the +Z wall (counter top about y=1.43).
+    if (!addModelObject(out, "microscope",
+                        "assets/models/scene2/microscope/microscope.obj",
+                        glm::vec3(0.77f, 1.43f, 1.64f), glm::vec3(0.0f, 180.0f, 0.0f),
+                        glm::vec3(1.0f)))
         return false;
 
     configureLighting(out);
@@ -124,7 +149,7 @@ void configureLighting(LoadedScene& scene)
     lights.point.diffuse = glm::vec3(0.9f, 0.48f, 0.22f);
     lights.point.specular = glm::vec3(0.8f, 0.55f, 0.35f);
 
-    lights.spot.position = glm::vec3(0.0f, 2.8f, 4.5f);
+    lights.spot.position = glm::vec3(0.0f, 2.4f, 1.5f);
     lights.spot.direction = glm::normalize(glm::vec3(0.0f, -0.35f, -1.0f));
     lights.spot.cutOffDeg = 12.5f;
     lights.spot.outerCutOffDeg = 17.5f;

@@ -54,5 +54,7 @@
     <None Include="shaders\model.frag"><Filter>Shaders</Filter></None>
     <None Include="shaders\lighting.vert"><Filter>Shaders</Filter></None>
     <None Include="shaders\lighting.frag"><Filter>Shaders</Filter></None>
+    <None Include="shaders\ui.vert"><Filter>Shaders</Filter></None>
+    <None Include="shaders\ui.frag"><Filter>Shaders</Filter></None>
   </ItemGroup>
 </Project>
