@@ -1,0 +1,1 @@
+Place the following MTL diffuse images in this directory:
