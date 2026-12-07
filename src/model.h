@@ -17,6 +17,7 @@
 #include "shader.h"
 #include "FallbackTextures.h"
 
+#include <algorithm>
 #include <string>
 #include <vector>
 #include <iostream>
@@ -45,6 +46,28 @@ public:
     }
 
 private:
+    static unsigned int createDiffuseColorTexture(const aiColor3D& color)
+    {
+        const auto toByte = [](float component) {
+            return static_cast<unsigned char>(
+                std::clamp(component, 0.0f, 1.0f) * 255.0f + 0.5f);
+        };
+        unsigned char pixel[] = {
+            toByte(color.r), toByte(color.g), toByte(color.b), 255
+        };
+
+        unsigned int textureID = 0;
+        glGenTextures(1, &textureID);
+        glBindTexture(GL_TEXTURE_2D, textureID);
+        // Hena bn3mel 1x1 texture be Kd law el material mafesh diffuse map.
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, pixel);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        return textureID;
+    }
+
     void loadModel(const std::string& path)
     {
         Assimp::Importer importer;
@@ -121,7 +144,17 @@ private:
         {
             aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
             auto diffuseMaps = loadMaterialTextures(material, aiTextureType_DIFFUSE, "texture_diffuse");
-            textures.insert(textures.end(), diffuseMaps.begin(), diffuseMaps.end());
+            if (diffuseMaps.empty()) {
+                aiColor3D diffuseColor(1.0f, 1.0f, 1.0f);
+                material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuseColor);
+                textures.push_back(Texture{
+                    createDiffuseColorTexture(diffuseColor),
+                    "texture_diffuse",
+                    "<material-diffuse-color>"
+                });
+            } else {
+                textures.insert(textures.end(), diffuseMaps.begin(), diffuseMaps.end());
+            }
             auto specularMaps = loadMaterialTextures(material, aiTextureType_SPECULAR, "texture_specular");
             textures.insert(textures.end(), specularMaps.begin(), specularMaps.end());
         }
@@ -184,7 +217,12 @@ inline unsigned int TextureFromFile(const char* path, const std::string& directo
         else if (nrComponents == 4) format = GL_RGBA;
 
         glBindTexture(GL_TEXTURE_2D, textureID);
+        // Hena bn5aly OpenGL y2ra rows bta3et STB tightly packed, 3ashan ma y3mlsh overread.
+        GLint previousUnpackAlignment = 4;
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &previousUnpackAlignment);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
         glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format, GL_UNSIGNED_BYTE, data);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
         glGenerateMipmap(GL_TEXTURE_2D);
 
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
