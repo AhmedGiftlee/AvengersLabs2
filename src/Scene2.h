@@ -3,7 +3,7 @@
 
 #include "Scene.h"
 
-// Mohamed owns Scene2.* — Restricted Laboratory layout + lighting config.
+// Mohamed owns Scene2.* — Operating Room layout + lighting config.
 namespace Scene2 {
     bool load(LoadedScene& out);
     void configureInteractions(LoadedScene& scene);

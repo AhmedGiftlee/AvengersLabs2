@@ -6,8 +6,8 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| B1 | Debug x64 build | 0 errors | pass (foundation machine) |
-| B2 | Release x64 build | 0 errors | pass (foundation machine) |
+| B1 | Debug x64 build | 0 errors | pass — rebuilt 2026-12-07 (LNK4098 warning) |
+| B2 | Release x64 build | 0 errors | pass — rebuilt 2026-12-07 |
 | B3 | Clean clone + documented deps | Builds without secret paths | pending (needs second machine) |
 | B4 | Assimp DLL beside exe | App starts without DLL error | pass (post-build copy) |
 | B5 | LNK4098 CRT warning | Documented; app still runs | observed (glfw3 MSVCRT vs Debug /MDd) |
@@ -38,6 +38,7 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | M5 | Player textured | Visible in 3rd person | pending |
 | M6 | Waiting-room OBJ split | 51 independent OBJ files; all 475,605 source face records retained and local indices valid | pass — splitter output checked 2026-12-06; Assimp/runtime load pending |
 | M7 | Waiting-room diffuse maps | All 12 MTL diffuse images resolve and render (not magenta) | path check pass — 30 MTL references resolve to 12 local files (2026-12-06); visual/runtime check pending |
+| M8 | Operating-room glTF | Transformed room and base-color textures render correctly | pending — needs a Visual Studio runtime check |
 
 ## Navigation / scenes
 

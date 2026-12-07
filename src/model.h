@@ -71,12 +71,10 @@ private:
     void loadModel(const std::string& path)
     {
         Assimp::Importer importer;
-        // Triangulate: convert any quads/n-gons to triangles, since that's all
-        // our pipeline draws. FlipUVs: most image formats have (0,0) at the
-        // top-left, OpenGL expects (0,0) at the bottom-left. GenNormals: makes
-        // up normals for models that don't ship any, so lighting doesn't crash.
+        // Assimp triangulates, flips UVs, generates missing normals, and bakes node transforms.
         const aiScene* scene = importer.ReadFile(path,
-            aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_GenNormals);
+            aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_GenNormals |
+            aiProcess_PreTransformVertices);
 
         if (!scene || scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE || !scene->mRootNode)
         {
@@ -89,9 +87,7 @@ private:
         processNode(scene->mRootNode, scene);
     }
 
-    // Assimp stores geometry in a tree of nodes (for skeletal/hierarchical
-    // transforms). We don't need the hierarchy for a static model, so this
-    // just flattens it: collect every mesh from every node into one list.
+    // Assimp applies node transforms before this function gathers the static meshes.
     void processNode(aiNode* node, const aiScene* scene)
     {
         for (unsigned int i = 0; i < node->mNumMeshes; i++)
@@ -144,9 +140,15 @@ private:
         {
             aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
             auto diffuseMaps = loadMaterialTextures(material, aiTextureType_DIFFUSE, "texture_diffuse");
+            if (diffuseMaps.empty())
+                diffuseMaps = loadMaterialTextures(material, aiTextureType_BASE_COLOR, "texture_diffuse");
             if (diffuseMaps.empty()) {
                 aiColor3D diffuseColor(1.0f, 1.0f, 1.0f);
-                material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuseColor);
+                if (material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuseColor) != AI_SUCCESS) {
+                    aiColor4D baseColor(1.0f, 1.0f, 1.0f, 1.0f);
+                    if (material->Get(AI_MATKEY_BASE_COLOR, baseColor) == AI_SUCCESS)
+                        diffuseColor = aiColor3D(baseColor.r, baseColor.g, baseColor.b);
+                }
                 textures.push_back(Texture{
                     createDiffuseColorTexture(diffuseColor),
                     "texture_diffuse",
@@ -209,6 +211,16 @@ inline unsigned int TextureFromFile(const char* path, const std::string& directo
 
     int width, height, nrComponents;
     unsigned char* data = stbi_load(filename.c_str(), &width, &height, &nrComponents, 0);
+    if (!data) {
+        const std::string parentPrefix = "../";
+        if (std::string(path).rfind(parentPrefix, 0) == 0) {
+            const std::string fallbackFilename =
+                directory + '/' + std::string(path).substr(parentPrefix.size());
+            data = stbi_load(fallbackFilename.c_str(), &width, &height, &nrComponents, 0);
+            if (data)
+                filename = fallbackFilename;
+        }
+    }
     if (data)
     {
         GLenum format = GL_RGB;

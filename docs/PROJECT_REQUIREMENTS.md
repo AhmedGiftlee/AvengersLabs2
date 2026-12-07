@@ -70,7 +70,7 @@ Owners: Ahmed | Yousef | Mostafa | Mohamed | Team
 2. **“Minimum of 8 imported 3D models”:** PDF states each scene must consist of a minimum of 8 imported 3D models. It does not explicitly say whether player and ground count toward that eight. See mandatory team target T01.
 3. **On-screen buttons:** Keyboard activation is explicitly allowed; mouse optional.
 4. **Submission form URL:** PDF says “this form” without a usable URL in the extracted text — do not invent one.
-5. **Assimp node transforms:** Lab 4 flattens nodes without applying node transforms — prefer static OBJ with baked transforms.
+5. **Assimp node transforms:** Static model imports use aiProcess_PreTransformVertices, so node transforms are baked before meshes are drawn.
 6. **Interactive object count (PDF p.2):** Exact quote context: after requiring two scenes, different models, no repeats, and ≥8 models per scene, the PDF says *“Four objects (imported models) must be interactive meaning that:”* and lists interaction rules. The sentence does **not** literally say “per scene,” but the surrounding paragraph is written in per-scene terms. **Team reading (mandatory for us): four interactive objects in each scene (eight total).** Do not treat “four total across the whole project” as acceptable for AvengersLabs2.
 
 ---

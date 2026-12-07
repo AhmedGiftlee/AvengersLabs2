@@ -29,6 +29,7 @@ No licenses were invented. Status as of Phase 1.3.
 | `scripts/setup_deps.ps1` | |
 | `docs/**` | Including this file |
 | `shaders/**` | Team/adapted GLSL |
+| assets/models/scene2/operating_room/** | CC BY 4.0 model with license and attribution files included |
 | `third_party/README.md` | Setup only (no binaries) |
 | `src/main.cpp`, `Common.h`, `Player.*`, `Input.*`, `CameraController.*`, `UI.*`, `Interaction.*`, `Animation.*`, `Scene*.`, `Lighting.*`, `FallbackTextures.*`, `stb_image_impl.cpp` | Team-authored foundation |
 
