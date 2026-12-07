@@ -6,6 +6,7 @@
 
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
+#include <glm/gtc/matrix_inverse.hpp>
 
 #include "shader.h"
 #include "Common.h"
@@ -22,6 +23,7 @@
 #include "FallbackTextures.h"
 
 static AppState g_app{};
+static bool g_lightingAnimationEnabled = false;
 
 static void framebufferSizeCallback(GLFWwindow* /*window*/, int width, int height)
 {
@@ -149,10 +151,11 @@ static void processFoundationInput(GLFWwindow* window)
     Player::clampToBounds(g_app.player, scene.info.bounds);
     Input::processEdgeTriggered(window, g_app);
 
-    static bool key1Was = false, key2Was = false, keyHWas = false;
+    static bool key1Was = false, key2Was = false, keyHWas = false, keyLWas = false;
     const bool key1 = glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS;
     const bool key2 = glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS;
     const bool keyH = glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS;
+    const bool keyL = glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS;
 
     if (key1 && !key1Was) {
         if (Interaction::isActive(g_app))
@@ -173,9 +176,15 @@ static void processFoundationInput(GLFWwindow* window)
         g_app.horrorEnabled = !g_app.horrorEnabled;
         CameraController::setHorrorShakeEnabled(g_app.horrorEnabled);
     }
+    if (keyL && !keyLWas) {
+        g_lightingAnimationEnabled = !g_lightingAnimationEnabled;
+        std::cout << "Lighting animation: "
+                  << (g_lightingAnimationEnabled ? "ON" : "OFF") << std::endl;
+    }
     key1Was = key1;
     key2Was = key2;
     keyHWas = keyH;
+    keyLWas = keyL;
 
     if (Input::wasInteractPressed())
         Interaction::tryStart(g_app, SceneSystem::activeScene().info);
@@ -260,9 +269,12 @@ int main()
         Animation::updateHorrorAutonomous(SceneSystem::activeScene().info, currentFrame, g_app.horrorEnabled);
 
         // Derive temporary horror lights; do not mutate SceneInfo::lights.
-        SceneLighting frameLights = Lighting::evaluateForFrame(
-            SceneSystem::activeScene().info.lights, g_app.horrorEnabled, currentFrame);
-        (void)frameLights; // lighting shader not yet the primary draw path (Mohamed)
+        // Animate a temporary copy so both scenes keep their authored light settings.
+        SceneLighting frameLights = SceneSystem::activeScene().info.lights;
+        if (g_lightingAnimationEnabled)
+            Lighting::updateAnimatedIntensities(frameLights, currentFrame);
+        frameLights = Lighting::evaluateForFrame(
+            frameLights, g_app.horrorEnabled, currentFrame);
 
         glClearColor(0.08f, 0.08f, 0.1f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -271,14 +283,18 @@ int main()
         LoadedScene& scene = SceneSystem::activeScene();
         CameraFrame cam = CameraController::buildFrame(g_app, scene.info.bounds, fbW, fbH);
 
-        modelShader.use();
-        modelShader.setMat4("projection", cam.projection);
-        modelShader.setMat4("view", cam.view);
+        // Use the eye from this frame's view matrix for every camera mode and override.
+        const glm::vec3 renderCameraPosition = glm::vec3(glm::inverse(cam.view)[3]);
+
+        lightingShader.use();
+        lightingShader.setMat4("projection", cam.projection);
+        lightingShader.setMat4("view", cam.view);
+        Lighting::applyUniforms(lightingShader, frameLights, renderCameraPosition);
 
         for (const SceneObject& obj : scene.info.objects) {
             if (obj.modelIndex < 0 || obj.modelIndex >= static_cast<int>(scene.models.size()))
                 continue;
-            SceneSystem::drawObject(modelShader, *scene.models[obj.modelIndex], obj);
+            SceneSystem::drawObject(lightingShader, *scene.models[obj.modelIndex], obj);
         }
 
         UI::draw(g_app, fbW, fbH);

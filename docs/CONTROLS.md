@@ -16,7 +16,7 @@ Proposed shared mapping. Implement edge-trigger for discrete actions.
 | F2 | Front view | Edge | Ahmed |
 | F3 | Side view | Edge | Ahmed |
 | F4 | Perspective (toggle 1st / 3rd person) | Edge | Ahmed |
-| L | Change lighting intensities | Edge or held (team choice) | Mohamed |
+| L | Toggle animated light intensity | Edge toggle | Mohamed |
 | Escape | Exit | Edge / press | Ahmed |
 
 ## Conflict-resolution rules
@@ -30,5 +30,6 @@ Proposed shared mapping. Implement edge-trigger for discrete actions.
 
 ## Foundation status
 
-Implemented in smoke-test `main.cpp`: W/S/A/D, arrows, Escape, 1/2, H, E edge detect stub.  
-Not yet fully implemented: F1–F4 camera modes, L lighting key, visible UI buttons, full interaction.
+Implemented in smoke-test `main.cpp`: W/S/A/D, arrows, Escape, 1/2, H, and L light animation toggle (runtime check pending), E edge detect stub.
+
+Not yet fully implemented: F1–F4 camera modes, visible UI buttons, full interaction.
