@@ -211,6 +211,16 @@ inline unsigned int TextureFromFile(const char* path, const std::string& directo
 
     int width, height, nrComponents;
     unsigned char* data = stbi_load(filename.c_str(), &width, &height, &nrComponents, 0);
+    if (!data) {
+        const std::string parentPrefix = "../";
+        if (std::string(path).rfind(parentPrefix, 0) == 0) {
+            const std::string fallbackFilename =
+                directory + '/' + std::string(path).substr(parentPrefix.size());
+            data = stbi_load(fallbackFilename.c_str(), &width, &height, &nrComponents, 0);
+            if (data)
+                filename = fallbackFilename;
+        }
+    }
     if (data)
     {
         GLenum format = GL_RGB;

@@ -20,7 +20,7 @@ bool parseFloat(const std::string& text, float& value)
 bool loadParts(LoadedScene& scene)
 {
     const std::string assetDirectory =
-        "assets/local_downloads/scene1_waiting_room/";
+        "assets/local_downloads/scene1_waiting_room/scene1_waiting_room/";
     std::ifstream manifest(assetDirectory + "scene1_parts.tsv");
     if (!manifest) {
         std::cerr << "Scene1: missing split-object manifest at "
