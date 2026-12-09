@@ -38,7 +38,7 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | M5 | Player textured | Visible in 3rd person | pending |
 | M6 | Waiting-room OBJ split | 51 independent OBJ files; all 475,605 source face records retained and local indices valid | pass — splitter output checked 2026-12-06; Assimp/runtime load pending |
 | M7 | Waiting-room diffuse maps | All 12 MTL diffuse images resolve and render (not magenta) | path check pass — 30 MTL references resolve to 12 local files (2026-12-06); visual/runtime check pending |
-| M8 | Scene 2 room glTF | Dr Room and fallback load with transformed geometry and visible base-color textures | pending — Debug and Release compile-only passed; Debug link could not open the existing EXE, so runtime visual check remains pending |
+| M8 | Scene 2 room glTF | Dr Room and fallback load with transformed geometry and visible base-color textures; local room shell is double its previous size and object placement is expanded with original mesh sizes | pending — runtime geometry, door alignment, and texture appearance need a visual check |
 
 ## Navigation / scenes
 

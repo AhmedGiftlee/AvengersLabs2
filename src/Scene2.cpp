@@ -51,7 +51,7 @@ bool load(LoadedScene& out)
     out.info.id = SceneId::Scene2;
     out.info.playerSpawn = glm::vec3(0.0f, roomFloorY, 1.0f);
     out.info.bounds = useLocalRoom
-        ? SceneBounds{-2.7f, 2.4f, -1.3f, 1.55f}
+        ? SceneBounds{-6.8f, 6.4f, -3.65f, 3.95f}
         : SceneBounds{-3.3f, 3.3f, -1.8f, 1.8f};
     out.info.objects.clear();
     out.info.groundModelIndex = -1;

@@ -83,7 +83,47 @@ for ($i = 0; $i -lt $document.images.Count; $i++) {
     $image.PSObject.Properties.Remove("mimeType")
 }
 
+# Scale only the room shell so the furniture keeps its original size.
+$roomShellNode = $document.nodes | Where-Object {
+    $null -ne $_.mesh -and [int]$_.mesh -eq 0
+} | Select-Object -First 1
+if ($null -eq $roomShellNode -or $null -eq $roomShellNode.translation) {
+    throw "The Dr Room GLB does not contain the expected separate room shell mesh."
+}
+
+$roomShellMesh = $document.meshes[[int]$roomShellNode.mesh]
+$shellAccessors = @($roomShellMesh.primitives | ForEach-Object {
+    $document.accessors[[int]$_.attributes.POSITION]
+})
+$shellMinX = ($shellAccessors | ForEach-Object { $_.min[0] } | Measure-Object -Minimum).Minimum
+$shellMaxX = ($shellAccessors | ForEach-Object { $_.max[0] } | Measure-Object -Maximum).Maximum
+$shellMinZ = ($shellAccessors | ForEach-Object { $_.min[2] } | Measure-Object -Minimum).Minimum
+$shellMaxZ = ($shellAccessors | ForEach-Object { $_.max[2] } | Measure-Object -Maximum).Maximum
+$shellCenterX = ($shellMinX + $shellMaxX) / 2.0
+$shellCenterZ = ($shellMinZ + $shellMaxZ) / 2.0
+$roomCenterX = [double]$roomShellNode.translation[0] + $shellCenterX
+$roomCenterZ = [double]$roomShellNode.translation[2] + $shellCenterZ
+$roomScaleX = 2.60
+$roomScaleZ = 2.60
+$roomTranslation = @($roomShellNode.translation)
+$roomTranslation[0] = $roomCenterX - $roomScaleX * $shellCenterX
+$roomTranslation[2] = $roomCenterZ - $roomScaleZ * $shellCenterZ
+$roomShellNode.translation = $roomTranslation
+$roomShellNode | Add-Member -NotePropertyName scale -NotePropertyValue @($roomScaleX, 1.0, $roomScaleZ) -Force
+
+foreach ($node in $document.nodes) {
+    if (($null -ne $node.mesh -and [int]$node.mesh -eq [int]$roomShellNode.mesh) -or
+        $null -eq $node.translation) {
+        continue
+    }
+
+    $objectTranslation = @($node.translation)
+    $objectTranslation[0] = $roomCenterX + $roomScaleX * ([double]$objectTranslation[0] - $roomCenterX)
+    $objectTranslation[2] = $roomCenterZ + $roomScaleZ * ([double]$objectTranslation[2] - $roomCenterZ)
+    $node.translation = $objectTranslation
+}
+
 $preparedJson = ConvertTo-Json -InputObject $document -Depth 100 -Compress
 $utf8WithoutBom = New-Object System.Text.UTF8Encoding($false)
 [System.IO.File]::WriteAllText((Join-Path $outputDirectory "scene.gltf"), $preparedJson, $utf8WithoutBom)
-Write-Host "Prepared Scene 2 glTF and external images under $outputDirectory"
+Write-Host "Prepared a 2.60x room shell and repositioned built-in objects under $outputDirectory"
