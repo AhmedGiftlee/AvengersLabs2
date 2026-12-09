@@ -33,17 +33,6 @@ bool addModelObject(LoadedScene& scene, const std::string& id, const std::string
     return true;
 }
 
-void configureInteractiveObject(SceneObject& object, AnimationType animationType)
-{
-    object.interactive = true;
-    object.interactionRange = 2.5f;
-    object.viewAngleThresholdDeg = 45.0f;
-    object.animationType = animationType;
-    object.animationDurationSec = 2.0f;
-    object.focusCamera.position = object.basePosition + glm::vec3(0.0f, 1.2f, 2.0f);
-    object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.6f, 0.0f);
-}
-
 }
 
 bool load(LoadedScene& out)
@@ -77,71 +66,12 @@ bool load(LoadedScene& out)
                         glm::vec3(1.0f)))
         return false;
 
-    // Grab3D props already use the project's Y-up coordinate system.
-    const glm::vec3 importedRotation(0.0f);
-
-    if (!addModelObject(out, "specimen_container",
-                        "assets/models/scene2/specimen_container/test-tube-rack.obj",
-                        glm::vec3(2.35f, 1.08f, 0.0f), importedRotation,
-                        glm::vec3(1.0f)))
-        return false;
-
-
-    if (!addModelObject(out, "ventilation_fan",
-                        "assets/models/scene2/ventilation_fan/industrial-fan.obj",
-                        glm::vec3(-2.7f, 1.4f, -1.1f), importedRotation,
-                        glm::vec3(0.55f)))
-        return false;
-
-    if (!addModelObject(out, "medical_storage_box",
-                        "assets/models/scene2/medical_storage_box/first-aid-kit.obj",
-                        glm::vec3(-1.7f, roomFloorY, 0.8f), importedRotation,
-                        glm::vec3(1.4f)))
-        return false;
-
-    if (!addModelObject(out, "operating_table",
-                        "assets/models/scene2/operating_table/operating-table.obj",
-                        glm::vec3(-1.5f, roomFloorY, 0.6f), glm::vec3(0.0f),
-                        glm::vec3(1.0f)))
-        return false;
-
-    if (!addModelObject(out, "iv_stand",
-                        "assets/models/scene2/iv_stand/iv-stand.obj",
-                        glm::vec3(-2.3f, roomFloorY, 1.1f), glm::vec3(0.0f),
-                        glm::vec3(1.0f)))
-        return false;
-
-    if (!addModelObject(out, "medical_monitor",
-                        "assets/models/scene2/medical_monitor/patient-monitor.obj",
-                        glm::vec3(-0.3f, roomFloorY, -1.0f), glm::vec3(0.0f),
-                        glm::vec3(1.0f)))
-        return false;
-
-    // Rests on the built-in counter near the +Z wall (counter top about y=1.43).
-    if (!addModelObject(out, "microscope",
-                        "assets/models/scene2/microscope/microscope.obj",
-                        glm::vec3(0.77f, 1.43f, 1.64f), glm::vec3(0.0f, 180.0f, 0.0f),
-                        glm::vec3(1.0f)))
-        return false;
-
     configureLighting(out);
     configureInteractions(out);
     return true;
 }
 
-void configureInteractions(LoadedScene& scene)
-{
-    for (SceneObject& object : scene.info.objects) {
-        if (object.id == "medical_monitor")
-            configureInteractiveObject(object, AnimationType::Color);
-        else if (object.id == "specimen_container")
-            configureInteractiveObject(object, AnimationType::Translate);
-        else if (object.id == "ventilation_fan")
-            configureInteractiveObject(object, AnimationType::Rotate);
-        else if (object.id == "medical_storage_box")
-            configureInteractiveObject(object, AnimationType::Scale);
-    }
-}
+void configureInteractions(LoadedScene&) {}
 
 void configureLighting(LoadedScene& scene)
 {

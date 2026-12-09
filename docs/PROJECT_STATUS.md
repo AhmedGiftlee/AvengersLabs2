@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-08 (local Dr Room Scene 2 integration prepared)
+Last updated: 2026-12-09 (Scene 2 separate props removed; targets incomplete)
 Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
 ## What exists
@@ -10,13 +10,14 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 - Lab 4–based VS solution; C++17 / v143 / x64 Debug+Release.
 - The tracked Scene 2 fallback uses the CC BY 4.0 operating-room glTF; model transforms and base-color textures are enabled, with runtime appearance pending visual verification.
 - Mohamed's branch now prefers the locally prepared CGTrader Dr Room glTF when present and falls back to the tracked CC BY room on clean clones. The conversion and external texture paths were verified; runtime appearance is still pending.
+- The Dr Room layout loads only the room model, including its built-in furnishings. No separate props or interactions are active in Scene 2; all separate prop source files remain untouched. One model object and zero interactions remain below the Scene 2 targets of eight models and four interactions.
 
 ## Build / run
 
 | Check | Result |
 |-------|--------|
 | Debug / Release x64 | Succeeded on 2026-12-07 via Visual Studio MSBuild 18.11 (Debug shows LNK4098) |
-| Current Scene 2 Debug / Release compile | C++ compilation passed; both link steps stopped with LNK1101 (incorrect MSPDB140.DLL version) in this Visual Studio installation |
+| Current Scene 2 Debug / Release compile | Compile-only passed in both configurations after removing the first-aid box; full link and runtime verification are still pending |
 | OpenGL context | `4.3.0` logged |
 | Shader link | `model` + `lighting` linked=yes |
 | Startup suites incl. horror camera | **PASS** (after 3.1) |

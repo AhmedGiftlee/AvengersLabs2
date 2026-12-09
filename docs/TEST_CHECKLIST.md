@@ -32,13 +32,13 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
 | M1 | 8 env models Scene 1 | Count unique files | pending |
-| M2 | 8 env models Scene 2 | Count unique files | pending |
+| M2 | 8 env models Scene 2 | Count unique files | pending — only the Dr Room model is loaded |
 | M3 | No repeats within/between scenes | Registry audit | pending |
 | M4 | Ground textured both scenes | Not flat untextured | pending |
 | M5 | Player textured | Visible in 3rd person | pending |
 | M6 | Waiting-room OBJ split | 51 independent OBJ files; all 475,605 source face records retained and local indices valid | pass — splitter output checked 2026-12-06; Assimp/runtime load pending |
 | M7 | Waiting-room diffuse maps | All 12 MTL diffuse images resolve and render (not magenta) | path check pass — 30 MTL references resolve to 12 local files (2026-12-06); visual/runtime check pending |
-| M8 | Scene 2 room glTF | Dr Room and fallback load with transformed geometry and visible base-color textures | pending — conversion paths verified; link is blocked by MSPDB140.DLL, and the local Scene 1 manifest is absent |
+| M8 | Scene 2 room glTF | Dr Room and fallback load with transformed geometry and visible base-color textures | pending — Debug and Release compile-only passed; Debug link could not open the existing EXE, so runtime visual check remains pending |
 
 ## Navigation / scenes
 
@@ -106,6 +106,8 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 | B24 | Debug + Release x64 | Succeed | **PASS** (Batch 2.1 machine) |
 
 ## Interactions (×8)
+
+Scene 2 currently has no active separate-prop interactions. The four-interactions-per-scene target is not met.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
