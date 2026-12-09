@@ -156,3 +156,19 @@ Scene 2 currently has no active separate-prop interactions. The four-interaction
 | X1 | Missing model file | Clear error; no silent success claim | pending |
 | X2 | Working dir wrong | Documented failure mode | pending |
 | X3 | Clean clone | README steps sufficient | pending |
+
+## Fixed camera cutaway — Ahmed, 2026-12-09
+
+| ID | Test | Result |
+|----|------|--------|
+| FC1 | Debug x64 rebuild | **PASS**; existing LNK4098 warning |
+| FC2 | Release x64 rebuild | **PASS** |
+| FC3 | Debug and Release startup: GL 4.3, model/lighting/UI shader links, prior lighting/player/override/UI/horror suites | **PASS** in both; hidden-window startup, stopped after ready log |
+| FC4 | Framing: both loaded scenes, F1/F2/F3, 1280×720, 720×1280, 320×240; all visual-bounds corners inside clip volume | **PASS** in both |
+| FC5 | Cutaway mode dispatch: named shell objects, both perspective modes, interaction override and release | **PASS** in both |
+| FC6 | Scene 1 F1/F2/F3 visual: roof/overhead fan/+Z wall/+X windows cut, floor, player and furniture visible | **PASS captured-frame inspection**; Top player became visible after hiding overhead fan |
+| FC7 | Scene 2 F1/F2/F3 visual: roof/+Z/+X surfaces cut, embedded floor, medical contents, player visible | **PASS captured-frame inspection** for tracked fallback; local Dr Room unavailable here |
+| FC8 | FP/TP restore full architecture | **PASS captured-frame inspection** in both scenes; Scene 1 TP spawn faces a wall |
+| FC8b | F4/UI button activation and resize in integrated rooms | **pending manual Visual Studio** |
+| FC9 | WASD/arrows, scene switching, interaction animation/override restoration, H on/off in all views | **pending manual Visual Studio** |
+| FC10 | Hidden wall remains movement boundary at all four bounds | **pending manual Visual Studio**; code still clamps using `SceneBounds` |
