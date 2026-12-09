@@ -70,9 +70,10 @@ namespace {
     const int kGlyphW = 5;
     const int kGlyphH = 7;
     const int kAtlasCols = 16;
-    const int kAtlasRows = 2;
+    const int kAtlasRows = 3;
     const int kCell = 8;
-    const char* kAtlasChars = " 01234ACDEFHINOPRSTUX|:/";
+    // Full A-Z / 0-9 so interaction messages (phone, monitor) can be written.
+    const char* kAtlasChars = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ|:/-.!";
 
     using Glyph = unsigned char[7];
 
@@ -89,24 +90,43 @@ namespace {
         case '2': set(0x0E,0x11,0x01,0x06,0x08,0x10,0x1F); return true;
         case '3': set(0x0E,0x11,0x01,0x06,0x01,0x11,0x0E); return true;
         case '4': set(0x02,0x06,0x0A,0x12,0x1F,0x02,0x02); return true;
+        case '5': set(0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E); return true;
+        case '6': set(0x06,0x08,0x10,0x1E,0x11,0x11,0x0E); return true;
+        case '7': set(0x1F,0x01,0x02,0x04,0x08,0x08,0x08); return true;
+        case '8': set(0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E); return true;
+        case '9': set(0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C); return true;
         case 'A': set(0x0E,0x11,0x11,0x1F,0x11,0x11,0x11); return true;
+        case 'B': set(0x1E,0x11,0x11,0x1E,0x11,0x11,0x1E); return true;
         case 'C': set(0x0E,0x11,0x10,0x10,0x10,0x11,0x0E); return true;
         case 'D': set(0x1E,0x11,0x11,0x11,0x11,0x11,0x1E); return true;
         case 'E': set(0x1F,0x10,0x10,0x1E,0x10,0x10,0x1F); return true;
         case 'F': set(0x1F,0x10,0x10,0x1E,0x10,0x10,0x10); return true;
+        case 'G': set(0x0E,0x11,0x10,0x17,0x11,0x11,0x0F); return true;
         case 'H': set(0x11,0x11,0x11,0x1F,0x11,0x11,0x11); return true;
         case 'I': set(0x0E,0x04,0x04,0x04,0x04,0x04,0x0E); return true;
+        case 'J': set(0x07,0x02,0x02,0x02,0x02,0x12,0x0C); return true;
+        case 'K': set(0x11,0x12,0x14,0x18,0x14,0x12,0x11); return true;
+        case 'L': set(0x10,0x10,0x10,0x10,0x10,0x10,0x1F); return true;
+        case 'M': set(0x11,0x1B,0x15,0x15,0x11,0x11,0x11); return true;
         case 'N': set(0x11,0x19,0x15,0x13,0x11,0x11,0x11); return true;
         case 'O': set(0x0E,0x11,0x11,0x11,0x11,0x11,0x0E); return true;
         case 'P': set(0x1E,0x11,0x11,0x1E,0x10,0x10,0x10); return true;
+        case 'Q': set(0x0E,0x11,0x11,0x11,0x15,0x12,0x0D); return true;
         case 'R': set(0x1E,0x11,0x11,0x1E,0x14,0x12,0x11); return true;
         case 'S': set(0x0E,0x11,0x10,0x0E,0x01,0x11,0x0E); return true;
         case 'T': set(0x1F,0x04,0x04,0x04,0x04,0x04,0x04); return true;
         case 'U': set(0x11,0x11,0x11,0x11,0x11,0x11,0x0E); return true;
+        case 'V': set(0x11,0x11,0x11,0x11,0x11,0x0A,0x04); return true;
+        case 'W': set(0x11,0x11,0x11,0x15,0x15,0x15,0x0A); return true;
         case 'X': set(0x11,0x11,0x0A,0x04,0x0A,0x11,0x11); return true;
+        case 'Y': set(0x11,0x11,0x0A,0x04,0x04,0x04,0x04); return true;
+        case 'Z': set(0x1F,0x01,0x02,0x04,0x08,0x10,0x1F); return true;
         case '|': set(0x04,0x04,0x04,0x04,0x04,0x04,0x04); return true;
         case ':': set(0x00,0x04,0x04,0x00,0x04,0x04,0x00); return true;
         case '/': set(0x01,0x02,0x02,0x04,0x08,0x08,0x10); return true;
+        case '-': set(0x00,0x00,0x00,0x1F,0x00,0x00,0x00); return true;
+        case '.': set(0x00,0x00,0x00,0x00,0x00,0x0C,0x0C); return true;
+        case '!': set(0x04,0x04,0x04,0x04,0x04,0x00,0x04); return true;
         default: set(0,0,0,0,0,0,0); return false;
         }
     }
@@ -197,6 +217,64 @@ namespace {
         if (textWidth(label, scale) + 4.0f > btnW)
             scale = 1.0f;
         return scale;
+    }
+
+    // ---- Yousef: phone dial panel + monitor hint (drawn while an interaction is open) ----
+    struct PanelLine {
+        std::string text;
+        float scale;
+        float r, g, b;
+    };
+
+    void pushInteractionPanel(std::vector<UiVertex>& solids, std::vector<UiVertex>& glyphs,
+                              const AppState& state, int framebufferWidth)
+    {
+        const InteractionState& interaction = state.interaction;
+        std::vector<PanelLine> lines;
+        if (interaction.activeType == AnimationType::PhonePickup && !interaction.releasing) {
+            lines.push_back({ "PHONE", 2.0f, 0.75f, 0.75f, 0.80f });
+            // Law lessa mafeesh arqam, bn2ool lel player yekteb rakam
+            const std::string number = interaction.phoneDigits.empty()
+                ? "DIAL A NUMBER" : interaction.phoneDigits;
+            lines.push_back({ number, 4.0f, 1.0f, 1.0f, 1.0f });
+            if (interaction.phoneCallBlocked)
+                lines.push_back({ "PHONE IS BLOCKED NOW", 3.0f, 1.0f, 0.25f, 0.25f });
+            lines.push_back({ "0-9 DIAL | ENTER CALL | BACKSPACE DELETE | E HANG UP",
+                              2.0f, 0.70f, 0.80f, 0.90f });
+        } else if (interaction.activeType == AnimationType::MonitorPower && interaction.holding) {
+            lines.push_back({ "PRESS E TO TURN THE MONITOR OFF", 2.0f, 0.85f, 0.90f, 0.95f });
+        }
+        if (lines.empty())
+            return;
+
+        // Law el window daye2, nesa3'ar el text 3ashan yeb2a gowa el shasha
+        const float maxWidth = static_cast<float>(framebufferWidth) - 48.0f;
+        float panelW = 0.0f;
+        float panelH = 0.0f;
+        for (PanelLine& line : lines) {
+            while (line.scale > 1.0f && textWidth(line.text.c_str(), line.scale) > maxWidth)
+                line.scale -= 0.5f;
+            panelW = std::max(panelW, textWidth(line.text.c_str(), line.scale));
+            panelH += static_cast<float>(kGlyphH) * line.scale + 10.0f;
+        }
+        panelW += 32.0f;
+        panelH += 14.0f;
+
+        const float x0 = (static_cast<float>(framebufferWidth) - panelW) * 0.5f;
+        const float y0 = 50.0f;
+        pushSolid(solids, x0, y0, x0 + panelW, y0 + panelH, 0.03f, 0.03f, 0.05f, 0.85f);
+        pushSolid(solids, x0, y0 + panelH - 2.0f, x0 + panelW, y0 + panelH, 0.6f, 0.1f, 0.1f, 1.0f);
+
+        // First line at the top of the panel, each line centered.
+        float y = y0 + panelH - 12.0f;
+        for (const PanelLine& line : lines) {
+            const float h = static_cast<float>(kGlyphH) * line.scale;
+            y -= h;
+            const float w = textWidth(line.text.c_str(), line.scale);
+            pushText(glyphs, x0 + (panelW - w) * 0.5f, y, line.scale, line.text.c_str(),
+                     line.r, line.g, line.b, 1.0f);
+            y -= 10.0f;
+        }
     }
 
     // Delete UI GL objects safely (also used on partial init failure).
@@ -441,6 +519,9 @@ void draw(const AppState& state, int framebufferWidth, int framebufferHeight)
                   0.05f, 0.05f, 0.08f, 0.65f);
         pushText(glyphs, 20.0f, 14.0f, stScale, line.c_str(), 0.85f, 0.90f, 0.95f, 1.0f);
     }
+
+    if (state.interaction.active && framebufferHeight >= 200)
+        pushInteractionPanel(solids, glyphs, state, framebufferWidth);
 
     // ---- Save every GL state the overlay changes ----
     GLboolean depthWas = GL_FALSE;

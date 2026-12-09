@@ -2,10 +2,54 @@
 
 #include <cmath>
 
+#include <glm/gtc/matrix_transform.hpp>
+
 namespace Animation {
 
 namespace {
     const float PI = 3.14159265f;
+
+    // Door / phone / switch sizes for the special Scene 1 interactions.
+    const float DOOR_OPEN_DEG = 80.0f;
+    const float PHONE_LIFT_HEIGHT = 0.3f;
+    const float PHONE_TILT_DEG = 25.0f;
+    const glm::vec3 SWITCH_GLOW(1.0f, 0.85f, 0.4f); // warm flash when pressed
+
+    // Smooth 0 -> 1 curve (slow start, slow end).
+    float easeInOut(float k)
+    {
+        return k * k * (3.0f - 2.0f * k);
+    }
+
+    // Door angle over normalized time t (0..1). Positive = more open.
+    // Rattle (locked) -> slow creaky opening -> stays open -> SLAM -> shakes.
+    float doorAngleDeg(float t)
+    {
+        if (t < 0.10f) {
+            // El bab by-rattle shewaya ka2eno ma2fool
+            const float k = t / 0.10f;
+            return 3.0f * std::fabs(std::sin(k * PI * 6.0f));
+        }
+        if (t < 0.55f) {
+            // Fat7a bate2a gedan ma3 "creak" so8ayar (stutter)
+            const float k = (t - 0.10f) / 0.45f;
+            const float stutter = 1.5f * std::sin(k * PI * 9.0f) * (1.0f - k);
+            return DOOR_OPEN_DEG * easeInOut(k) + stutter;
+        }
+        if (t < 0.80f) {
+            // El bab wa2ef maftoo7 w byet7arak shewaya lewa7do
+            const float k = (t - 0.55f) / 0.25f;
+            return DOOR_OPEN_DEG + 2.0f * std::sin(k * PI * 2.0f);
+        }
+        if (t < 0.86f) {
+            // SLAM: by2fel fag2a (k*k = byesra3 fel a5er)
+            const float k = (t - 0.80f) / 0.06f;
+            return DOOR_OPEN_DEG * (1.0f - k * k);
+        }
+        // Ba3d el slam el bab byetraza3 w yehda lehad ma yerga3 0
+        const float k = (t - 0.86f) / 0.14f;
+        return 2.5f * std::sin(k * PI * 8.0f) * (1.0f - k);
+    }
 
     // Default interaction effect sizes (simple fixed values for all objects).
     const float TRANSLATE_HEIGHT = 0.5f;     // world units up
@@ -46,6 +90,35 @@ void updateObjectAnimation(SceneObject& object, float elapsedSec, float duration
         // mix ben white (no tint) w red 7asab el curve
         object.animColor = glm::mix(glm::vec3(1.0f), INTERACT_COLOR, curve);
         break;
+    case AnimationType::DoorCreak: {
+        // Negative angle = el bab yetfete7 le gowa el room (+X)
+        const float angle = -doorAngleDeg(t);
+        object.animRotationOffsetDeg = glm::vec3(0.0f, angle, 0.0f);
+
+        // Hena bn5aly el bab yelef 7awalen el hinge mesh 7awalen el center beta3o:
+        // offset = pivot - rotate(pivot). Base rotation of the door is zero.
+        const glm::vec3 pivot = object.pivotOffset * object.baseScale;
+        const glm::mat4 turn = glm::rotate(glm::mat4(1.0f), glm::radians(angle),
+                                           glm::vec3(0.0f, 1.0f, 0.0f));
+        const glm::vec3 turnedPivot = glm::vec3(turn * glm::vec4(pivot, 0.0f));
+        object.animPositionOffset = pivot - turnedPivot;
+        break;
+    }
+    case AnimationType::PhonePickup: {
+        // t = progress: 0 = el handset 3al phone, 1 = fel eed.
+        // Bnerfa3o w ngebo na7yet el player (+X) w nmayelo zay ma 7ad masko.
+        const float lift = easeInOut(t);
+        object.animPositionOffset = glm::vec3(0.2f * lift, PHONE_LIFT_HEIGHT * lift, 0.0f);
+        object.animRotationOffsetDeg = glm::vec3(0.0f, 0.0f, PHONE_TILT_DEG * lift);
+        break;
+    }
+    case AnimationType::FanSwitch:
+        // El switch nafso bynawar shewaya; el fan nafsaha btlef fel updateFans
+        object.animColor = glm::mix(glm::vec3(1.0f), SWITCH_GLOW, curve);
+        break;
+    case AnimationType::MonitorPower:
+        // El monitor mabyet7araksh — el screen hya elly bt-boot (InteractiveProps)
+        break;
     case AnimationType::None:
     default:
         break;
@@ -66,7 +139,7 @@ void updateHorrorAutonomous(SceneInfo& scene, float timeSec, bool horrorEnabled)
         SceneObject& object = scene.objects[i];
 
         // Interactive objects bat7arak bel E bas — law 7araknaha hena hanbawaz el interaction animation
-        if (object.interactive)
+        if (object.interactive || object.skipHorrorMotion)
             continue;
 
         // Law el horror mafeesh, rag3 el object le shaklo el asly

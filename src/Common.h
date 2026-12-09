@@ -26,7 +26,12 @@ enum class AnimationType {
     Translate,
     Rotate,
     Scale,
-    Color
+    Color,
+    // Yousef: special Scene 1 interactions (see Animation.cpp / Interaction.cpp)
+    DoorCreak,     // slow scary hinge opening, then slams shut
+    PhonePickup,   // lift the phone and dial numbers until E is pressed again
+    MonitorPower,  // monitor screen boots to a desktop until E is pressed again
+    FanSwitch      // wall switch that toggles the ceiling fans
 };
 
 struct SceneBounds {
@@ -63,6 +68,16 @@ struct SceneObject {
     FocusCameraPose focusCamera{};
     AnimationType animationType = AnimationType::None;
     float animationDurationSec = 2.0f;
+
+    // Local point the object turns around (door hinge). Zero = turn around the center.
+    glm::vec3 pivotOffset{0.0f};
+    // true = the object stays open (phone, monitor) until the player presses E again.
+    bool holdUntilKeyPressed = false;
+    // Continuous spin around Y (ceiling fans). Kept apart from animRotationOffsetDeg
+    // so interaction/horror resets never stop a running fan.
+    float spinAngleDeg = 0.0f;
+    // true = horror mode does not shake this object (phone base, so the handset still fits).
+    bool skipHorrorMotion = false;
 };
 
 struct DirLightData {
@@ -127,6 +142,15 @@ struct InteractionState {
     float elapsedSec = 0.0f;
     CameraViewMode savedView = CameraViewMode::PerspectiveThirdPerson;
     PlayerState savedPlayer{};
+
+    AnimationType activeType = AnimationType::None; // type of the object being used
+    float progress = 0.0f;   // 0 = object at rest, 1 = fully open / finished
+    bool holding = false;    // hold objects reached progress 1 and wait for E
+    bool releasing = false;  // hold objects playing backwards after the second E
+
+    // Phone dialing (only used while activeType == PhonePickup)
+    std::string phoneDigits;
+    bool phoneCallBlocked = false;
 };
 
 // Y-up world. Player moves primarily on XZ. Default forward is -Z.
@@ -139,6 +163,7 @@ struct AppState {
     bool horrorEnabled = false;
     float deltaTime = 0.0f;
     InteractionState interaction{};
+    bool fanOn = false; // Scene 1 ceiling fans, toggled by the wall switch
 };
 
 #endif
