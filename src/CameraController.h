@@ -10,6 +10,12 @@ struct CameraFrame {
     glm::vec3 renderPosition{0.0f}; // actual camera eye used for lighting viewPos
 };
 
+// Visual bounds of loaded models. Movement still uses SceneBounds.
+struct SceneViewBounds {
+    glm::vec3 min{0.0f};
+    glm::vec3 max{0.0f};
+};
+
 enum class CameraButtonId {
     Top,
     Front,
@@ -76,6 +82,11 @@ namespace CameraController {
 
     CameraFrame buildFrame(const AppState& state,
                            const SceneBounds& bounds,
+                           int framebufferWidth,
+                           int framebufferHeight);
+
+    CameraFrame buildFrame(const AppState& state,
+                           const SceneViewBounds& bounds,
                            int framebufferWidth,
                            int framebufferHeight);
 

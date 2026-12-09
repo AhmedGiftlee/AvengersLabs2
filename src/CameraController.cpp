@@ -26,35 +26,20 @@ namespace {
         return static_cast<float>(w) / static_cast<float>(h);
     }
 
-    glm::vec3 sceneCenter(const SceneBounds& b, float midY)
+    glm::vec3 sceneCenter(const SceneViewBounds& b)
     {
-        return glm::vec3(
-            0.5f * (b.minX + b.maxX),
-            midY,
-            0.5f * (b.minZ + b.maxZ));
+        return 0.5f * (b.min + b.max);
     }
 
-    void orthoExtents(const SceneBounds& b, float sceneHeight, float aspect,
+    void orthoExtents(const SceneViewBounds& b, CameraViewMode mode, float aspect,
                       float& halfW, float& halfH)
     {
-        const float pad = 1.25f;
-        const float spanX = (b.maxX - b.minX) * pad;
-        const float spanZ = (b.maxZ - b.minZ) * pad;
-        const float spanY = sceneHeight * pad;
-
-        halfW = 0.5f * std::max(spanX, spanZ);
-        halfH = 0.5f * std::max(spanY, spanZ);
-        if (aspect >= 1.0f) {
-            if (halfW / halfH < aspect)
-                halfW = halfH * aspect;
-            else
-                halfH = halfW / aspect;
-        } else {
-            if (halfW / halfH > aspect)
-                halfH = halfW / aspect;
-            else
-                halfW = halfH * aspect;
-        }
+        const glm::vec3 span = glm::max(b.max - b.min, glm::vec3(0.1f));
+        const float horizontal = mode == CameraViewMode::Side ? span.z : span.x;
+        const float vertical = mode == CameraViewMode::Top ? span.z : span.y;
+        // Kol fixed view by-fit el axes elli bayna feeha, ma-nzoomsh 3ala 3om2 el room.
+        halfH = 0.55f * std::max(vertical, horizontal / aspect);
+        halfW = halfH * aspect;
     }
 
     FocusCameraPose sanitizePose(const FocusCameraPose& pose)
@@ -82,12 +67,12 @@ namespace {
     }
 
     CameraFrame makeOrtho(const glm::vec3& eye, const glm::vec3& target, const glm::vec3& up,
-                          float halfW, float halfH)
+                          float halfW, float halfH, float farPlane)
     {
         CameraFrame f;
         f.renderPosition = eye;
         f.view = glm::lookAt(eye, target, up);
-        f.projection = glm::ortho(-halfW, halfW, -halfH, halfH, 0.1f, 200.0f);
+        f.projection = glm::ortho(-halfW, halfW, -halfH, halfH, 0.1f, farPlane);
         return f;
     }
 
@@ -270,17 +255,29 @@ CameraFrame buildFrame(const AppState& state,
                        int framebufferWidth,
                        int framebufferHeight)
 {
+    const float height = s_fixed.provisionalSceneHeight;
+    return buildFrame(state, SceneViewBounds{
+        glm::vec3(bounds.minX, 0.0f, bounds.minZ),
+        glm::vec3(bounds.maxX, height, bounds.maxZ)},
+        framebufferWidth, framebufferHeight);
+}
+
+CameraFrame buildFrame(const AppState& state,
+                       const SceneViewBounds& bounds,
+                       int framebufferWidth,
+                       int framebufferHeight)
+{
     const float aspect = aspectRatio(framebufferWidth, framebufferHeight);
-    const float sceneHeight = s_fixed.provisionalSceneHeight;
-    const glm::vec3 center = sceneCenter(bounds, sceneHeight * 0.35f);
+    const glm::vec3 center = sceneCenter(bounds);
     // Shared flag only — Law el horror et2afal, bnrg3 lel camera el 3adeya
     const bool horrorOn = state.horrorEnabled;
 
     float halfW = 1.0f, halfH = 1.0f;
-    orthoExtents(bounds, sceneHeight, aspect, halfW, halfH);
-    const float lift = std::max({bounds.maxX - bounds.minX,
-                                 bounds.maxZ - bounds.minZ,
-                                 sceneHeight}) + 4.0f;
+    orthoExtents(bounds, state.cameraView, aspect, halfW, halfH);
+    const glm::vec3 span = glm::max(bounds.max - bounds.min, glm::vec3(0.1f));
+    const float maxSpan = std::max({span.x, span.y, span.z});
+    const float lift = maxSpan + 4.0f;
+    const float farPlane = lift + maxSpan + 4.0f;
 
     // --- Interaction override (Yousef): temporary pose + optional subtle shake ---
     if (s_hasOverride) {
@@ -346,7 +343,7 @@ CameraFrame buildFrame(const AppState& state,
     }
 
     if (useOrtho)
-        return makeOrtho(eye, target, up, halfW, halfH);
+        return makeOrtho(eye, target, up, halfW, halfH, farPlane);
     return makePerspective(eye, target, up, aspect);
 }
 

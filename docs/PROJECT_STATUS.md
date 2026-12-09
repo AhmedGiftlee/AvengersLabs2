@@ -1,6 +1,6 @@
 # Project status
 
-Last updated: 2026-12-08 (local Dr Room Scene 2 integration prepared)
+Last updated: 2026-12-09 (fixed camera cutaway implementation and startup validation)
 Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
 ## What exists
@@ -8,20 +8,29 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 - Batches 1–3: movement, cameras, UI, scene switch, override, horror shake.
 - **Batch 3.1:** C13 restore vs pre-override baseline; C14 uses `Input::switchScene`; removed redundant horror setter; handoff manual steps; `docs/SUBMISSION_PACKAGING.md`.
 - Lab 4–based VS solution; C++17 / v143 / x64 Debug+Release.
-- The tracked Scene 2 fallback uses the CC BY 4.0 operating-room glTF; model transforms and base-color textures are enabled, with runtime appearance pending visual verification.
+- The tracked Scene 2 fallback uses the CC BY 4.0 operating-room glTF; its runtime appearance was inspected in captured frames on 2026-12-09.
 - Mohamed's branch now prefers the locally prepared CGTrader Dr Room glTF when present and falls back to the tracked CC BY room on clean clones. The conversion and external texture paths were verified; runtime appearance is still pending.
 
 ## Build / run
 
+### 2026-12-09 integrated fixed camera work
+
+- Top/Front/Side cutaway selection and visual-bounds orthographic framing are implemented. Scene 1 uses exact split-part IDs; Scene 2's tracked fallback room uses an outer-surface shader cut on `operating_room`. The local Dr Room variant is absent on this machine, so its appearance is unverified.
+- Debug x64 and Release x64 both built with MSBuild 18.11. Debug reported the existing LNK4098 warning; Release built cleanly.
+- Both executables started with OpenGL 4.3; model, lighting, and UI shaders linked. Existing startup suites and new fixed-framing/cutaway-mode tests passed in both configurations.
+- Agent inspected captured OpenGL frames for Top/Front/Side and FP/TP in both loaded scenes. The first Side capture remained obstructed; an adjusted +X cut then exposed interiors in both scenes. Captures showed the floor and furnishings retained, and perspective rendering restored the shell. The local Dr Room asset was absent, so only the tracked Scene 2 fallback was visually inspected.
+- Scene 1's overhead fan initially covered the player in Top; hiding that separate noninteractive ceiling fixture in Top made the cyan player proxy visible in a repeat capture.
+- **Interactive Visual Studio acceptance remains pending:** click UI buttons, move against hidden walls, switch scenes, run interactions, toggle horror, and resize. Scene 1's third-person spawn frame showed a wall filling the view; this was existing perspective camera behavior and needs manual review.
+
 | Check | Result |
 |-------|--------|
-| Debug / Release x64 | Succeeded on 2026-12-07 via Visual Studio MSBuild 18.11 (Debug shows LNK4098) |
-| Current Scene 2 Debug / Release compile | C++ compilation passed; both link steps stopped with LNK1101 (incorrect MSPDB140.DLL version) in this Visual Studio installation |
+| Debug / Release x64 | Both succeeded on 2026-12-09 via Visual Studio MSBuild 18.11 (Debug shows existing LNK4098) |
+| Current Scene 2 Debug / Release compile | Both linked successfully on 2026-12-09; prior MSPDB140.DLL issue did not recur |
 | OpenGL context | `4.3.0` logged |
-| Shader link | `model` + `lighting` linked=yes |
-| Startup suites incl. horror camera | **PASS** (after 3.1) |
+| Shader link | `model`, `lighting`, and `ui` linked=yes in Debug and Release |
+| Startup suites incl. horror camera, fixed framing, cutaway dispatch | **PASS** in Debug and Release on 2026-12-09 |
 | Batch 3 horror visual | **NOT VERIFIED by agent** — see `AHMED_HANDOFF.md` manual steps |
-| Model load | Foundation smoke run loaded 79 meshes; Dr Room conversion contains 51 mesh objects and 49 PNG images; runtime Assimp load pending |
+| Model load | Scene 1 loaded 51 objects; tracked Scene 2 room loaded 90 Assimp meshes. Local Dr Room runtime remains unverified. |
 | Horror lighting **state** | PASS |
 | Visual objectTint / lighting on models | **pending / NOT VERIFIED** |
 | Teammate assets / interact | **pending** |

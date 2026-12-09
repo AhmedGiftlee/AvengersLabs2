@@ -189,6 +189,16 @@ Until then: cyan proxy in TP/fixed/override; hidden in FP.
 
 Unchanged from foundation. `drawObject` still sets `objectTint` then `Model::Draw`.
 
+### Fixed camera cutaway handoff (Ahmed, 2026-12-09)
+
+`CameraController.h` now has `SceneViewBounds { min, max }` and a `buildFrame` overload taking those 3D visual bounds. The older `SceneBounds` overload remains for existing callers/tests. `main.cpp` measures loaded model vertices once after both scenes load and uses the visual bounds for Top/Front/Side framing. `SceneBounds` remains the movement boundary.
+
+The render loop selects cutaway by exact `SceneObject::id` and the effective camera: Scene 1 uses `wall_cube_008`, `ceiling_cube_009`, `windows_cube_012`, and `waiting_room_wall_board_cube_011`; Scene 2 uses `operating_room`. `lighting.frag` accepts `cutawayMode` (0 normal, 1 roof, 2 +Z front, 3 +X side) and `cutawayLimit` (world coordinate). `main.cpp` resets `cutawayMode` for every object and the player. An active interaction override always uses normal architecture; release returns to the saved fixed view cutaway.
+
+**Coordination:** Mostafa should preserve/update Scene 1 architectural IDs if replacing split parts. Mohamed should keep the Scene 2 room shell identifiable as `operating_room`; a changed room asset needs manual review of its outer planes. This is an added camera API and shader uniform contract, so tell both scene owners before integrating their next changes.
+
+Scene 1 Top also hides the noninteractive overhead fixture `fan_cylinder_008` so the player is visible from above; Mostafa should preserve or update this ID with any replacement fixture.
+
 ---
 
 ## Sampler + tint contract — implemented

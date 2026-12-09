@@ -53,6 +53,10 @@ uniform SpotLight spotLight;
 uniform Material material;
 // Per-object tint from SceneObject::animColor (default 1,1,1).
 uniform vec3 objectTint;
+// 0 = normal, 1 = roof, 2 = +Z wall, 3 = +X wall.
+// Applied only to the named room shell objects by main.cpp.
+uniform int cutawayMode;
+uniform float cutawayLimit;
 
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir);
@@ -60,6 +64,14 @@ vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir);
 
 void main()
 {
+    // Hena bn5afi el surface elly oddam el fixed camera, bas fel room shell.
+    // Normal check keeps the floor and near-wall horizontal furnishings visible.
+    if (cutawayMode == 1 && FragPos.y > cutawayLimit && abs(normalize(Normal).y) > 0.65)
+        discard;
+    if (cutawayMode == 2 && FragPos.z > cutawayLimit && abs(normalize(Normal).z) > 0.65)
+        discard;
+    if (cutawayMode == 3 && FragPos.x > cutawayLimit && abs(normalize(Normal).y) < 0.65)
+        discard;
     vec3 norm = normalize(Normal);
     vec3 viewDir = normalize(viewPos - FragPos);
 
