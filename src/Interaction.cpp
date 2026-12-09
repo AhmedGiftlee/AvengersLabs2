@@ -5,6 +5,7 @@
 
 #include <cmath>
 #include <glm/glm.hpp>
+#include <GLFW/glfw3.h>
 
 namespace {
 
@@ -42,7 +43,28 @@ void finishInteraction(AppState& app, SceneInfo& scene)
     app.interaction.active = false;
     app.interaction.objectIndex = -1;
     app.interaction.elapsedSec = 0.0f;
+    app.interaction.activeType = AnimationType::None;
+    app.interaction.progress = 0.0f;
+    app.interaction.holding = false;
+    app.interaction.releasing = false;
+    // Lama el phone yet2fel, el rakam elly etkatab yetmese7
+    app.interaction.phoneDigits.clear();
+    app.interaction.phoneCallBlocked = false;
 }
+
+// Edge detection for the phone keys (same idea as Input.cpp).
+bool s_digitWasDown[10] = {};
+bool s_backspaceWasDown = false;
+bool s_enterWasDown = false;
+
+bool keyEdge(bool down, bool& wasDown)
+{
+    const bool pressed = down && !wasDown;
+    wasDown = down;
+    return pressed;
+}
+
+const size_t MAX_PHONE_DIGITS = 12;
 
 } // namespace
 
@@ -88,9 +110,15 @@ int findNearestEligible(const SceneInfo& scene, const PlayerState& player)
 
 void tryStart(AppState& app, SceneInfo& scene)
 {
-    // Law fe interaction sh3'ala, el E ma7sabsh
-    if (app.interaction.active)
+    if (app.interaction.active) {
+        // Phone/monitor: law el object maftoo7 w mestanny, E tany beyrag3o (hang up / turn off)
+        if (app.interaction.holding) {
+            app.interaction.holding = false;
+            app.interaction.releasing = true;
+        }
+        // Ay interaction tanya sh3'ala: el E ma7sabsh
         return;
+    }
 
     const int index = findNearestEligible(scene, app.player);
     if (index < 0)
@@ -105,6 +133,14 @@ void tryStart(AppState& app, SceneInfo& scene)
     app.interaction.active = true;
     app.interaction.objectIndex = index;
     app.interaction.elapsedSec = 0.0f;
+    app.interaction.activeType = object.animationType;
+    app.interaction.progress = 0.0f;
+    app.interaction.holding = false;
+    app.interaction.releasing = false;
+
+    // El switch by8ayar 7alet el fans mn awel ma yedos (on <-> off)
+    if (object.animationType == AnimationType::FanSwitch)
+        app.fanOn = !app.fanOn;
 
     // Nebda2 men state nedeef (law kan feeh horror offsets aw 7aga)
     Animation::restoreObject(object);
@@ -125,13 +161,35 @@ void update(AppState& app, SceneInfo& scene, float deltaTime)
     }
 
     SceneObject& object = scene.objects[app.interaction.objectIndex];
+    const float duration = (object.animationDurationSec > 0.01f) ? object.animationDurationSec : 0.01f;
+
+    if (object.holdUntilKeyPressed) {
+        // Hold objects: progress yetla3 le 1 w yo2af, w ba3d E tany yenzel le 0
+        if (app.interaction.releasing) {
+            // El rogoo3 asra3 (double speed) 3ashan el player mayestanash
+            app.interaction.progress -= 2.0f * deltaTime / duration;
+            if (app.interaction.progress <= 0.0f) {
+                finishInteraction(app, scene);
+                return;
+            }
+        } else if (!app.interaction.holding) {
+            app.interaction.progress += deltaTime / duration;
+            if (app.interaction.progress >= 1.0f) {
+                app.interaction.progress = 1.0f;
+                app.interaction.holding = true;
+            }
+        }
+        Animation::updateObjectAnimation(object, app.interaction.progress * duration, duration);
+        return;
+    }
 
     // deltaTime 3ashan el animation te5od nafs el wa2t ay kan el FPS
     app.interaction.elapsedSec += deltaTime;
-    Animation::updateObjectAnimation(object, app.interaction.elapsedSec, object.animationDurationSec);
+    app.interaction.progress = app.interaction.elapsedSec / duration;
+    Animation::updateObjectAnimation(object, app.interaction.elapsedSec, duration);
 
     // El animation 5elset -> restore object + camera
-    if (app.interaction.elapsedSec >= object.animationDurationSec)
+    if (app.interaction.elapsedSec >= duration)
         finishInteraction(app, scene);
 }
 
@@ -147,6 +205,54 @@ void cancel(AppState& app, SceneInfo& scene)
 bool isActive(const AppState& app)
 {
     return app.interaction.active;
+}
+
+bool isPhoneOpen(const AppState& app)
+{
+    return app.interaction.active && app.interaction.activeType == AnimationType::PhonePickup;
+}
+
+void processPhoneKeys(GLFWwindow* window, AppState& app)
+{
+    // Bn-update el edge state kol frame 7atta law el phone ma2fool,
+    // 3ashan zorar mados abl ma nerfa3 el phone mayet7esebsh.
+    bool digitPressed[10] = {};
+    for (int d = 0; d < 10; ++d) {
+        const bool down = glfwGetKey(window, GLFW_KEY_0 + d) == GLFW_PRESS
+                       || glfwGetKey(window, GLFW_KEY_KP_0 + d) == GLFW_PRESS;
+        digitPressed[d] = keyEdge(down, s_digitWasDown[d]);
+    }
+    const bool backspacePressed =
+        keyEdge(glfwGetKey(window, GLFW_KEY_BACKSPACE) == GLFW_PRESS, s_backspaceWasDown);
+    const bool enterPressed =
+        keyEdge(glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS
+                || glfwGetKey(window, GLFW_KEY_KP_ENTER) == GLFW_PRESS, s_enterWasDown);
+
+    // Law el phone mesh f eed el player (aw byet2fel), el arqam malhash lazma hena
+    if (!isPhoneOpen(app) || app.interaction.releasing)
+        return;
+
+    InteractionState& phone = app.interaction;
+    for (int d = 0; d < 10; ++d) {
+        if (!digitPressed[d])
+            continue;
+        // Ba3d "blocked" ay rakam gdeed bybda2 number gdeed
+        if (phone.phoneCallBlocked) {
+            phone.phoneDigits.clear();
+            phone.phoneCallBlocked = false;
+        }
+        if (phone.phoneDigits.size() < MAX_PHONE_DIGITS)
+            phone.phoneDigits += static_cast<char>('0' + d);
+    }
+
+    if (backspacePressed && !phone.phoneDigits.empty()) {
+        phone.phoneDigits.pop_back();
+        phone.phoneCallBlocked = false;
+    }
+
+    // Enter = call. Ay rakam yetkatab, el phone blocked (horror touch)
+    if (enterPressed && !phone.phoneDigits.empty())
+        phone.phoneCallBlocked = true;
 }
 
 } // namespace Interaction

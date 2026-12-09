@@ -19,7 +19,9 @@ void drawObject(Shader& shader, Model& model, const SceneObject& object)
 {
     glm::mat4 m(1.0f);
     const glm::vec3 pos = object.basePosition + object.animPositionOffset;
-    const glm::vec3 rot = object.baseRotationDeg + object.animRotationOffsetDeg;
+    // spinAngleDeg = continuous fan spin (Yousef); zero for every other object.
+    const glm::vec3 rot = object.baseRotationDeg + object.animRotationOffsetDeg
+        + glm::vec3(0.0f, object.spinAngleDeg, 0.0f);
     const glm::vec3 scl = object.baseScale + object.animScaleOffset;
 
     m = glm::translate(m, pos);

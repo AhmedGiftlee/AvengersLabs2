@@ -1,0 +1,139 @@
+# Blender 5.2.0 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl computer-monitor_body_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd computer-monitor_body_basecolor.jpg
+map_Pm computer-monitor_body_metallic-computer-monitor_body_roughness_metallic.jpg
+map_Pr computer-monitor_body_metallic-computer-monitor_body_roughness_roughness.jpg
+map_Bump -bm 1.000000 computer-monitor_body_normal.jpg
+
+newmtl computer-monitor_glass_display_x
+Kd 0.027321 0.034340 0.061246
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.150000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl computer-monitor_glass_line_light_x
+Kd 0.904661 0.879622 0.838799
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.400000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl computer-monitor_glass_tile_butter_x
+Kd 0.921582 0.644480 0.168269
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.350000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl computer-monitor_glass_tile_coral_x
+Kd 0.854993 0.198069 0.149960
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.350000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl computer-monitor_glass_tile_mint_x
+Kd 0.274677 0.651406 0.467784
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.350000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl computer-monitor_glass_tile_sky_x
+Kd 0.205079 0.485150 0.806952
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.350000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl computer-monitor_led_green_x
+Kd 0.212231 0.745404 0.351533
+Ks 0.500000 0.500000 0.500000
+Ke 0.339569 1.192647 0.562452
+Ni 1.500000
+d 1.000000
+illum 2
+Pr 0.300000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl computer-monitor_tilt_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd computer-monitor_tilt_basecolor.jpg
+map_Pm computer-monitor_tilt_metallic-computer-monitor_tilt_roughness_metallic.jpg
+map_Pr computer-monitor_tilt_metallic-computer-monitor_tilt_roughness_roughness.jpg
+map_Bump -bm 1.000000 computer-monitor_tilt_normal.jpg
