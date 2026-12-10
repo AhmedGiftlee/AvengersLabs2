@@ -1,5 +1,9 @@
 # Project status
 
+Last updated: 2026-12-11 (Ahmed final camera basis and regression fixtures; Debug/Release startup verified)
+Last updated: 2026-12-11 (Ahmed zero-space camera fallback hotfix — validated eye candidates)
+Last updated: 2026-12-11 (Ahmed collision Codex corrections: Scene2 furniture, safe camera clamp, interaction eye)
+Last updated: 2026-12-11 (Ahmed AABB player + third-person camera collision)
 Last updated: 2026-12-10 (Scene 2 sink wall alignment adjusted; visual run pending)
 Last updated: 2026-12-09 (Scene 2 separate props removed; targets incomplete)
 Last updated: 2026-12-09 (fixed camera cutaway implementation and startup validation)
@@ -9,6 +13,7 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
 - Batches 1–3: movement, cameras, UI, scene switch, override, horror shake.
 - **Batch 3.1:** C13 restore vs pre-override baseline; C14 uses `Input::switchScene`; removed redundant horror setter; handoff manual steps; `docs/SUBMISSION_PACKAGING.md`.
+- **Collision (Ahmed):** `src/Collision.h` / `src/Collision.cpp` — AABB solids (wall slabs + furniture), X/Z slide player move, third-person boom pull-in, horror re-clamp. Guide: `docs/AHMED_COLLISION_GUIDE.md`.
 - Lab 4–based VS solution; C++17 / v143 / x64 Debug+Release.
 - The tracked Scene 2 fallback uses the CC BY 4.0 operating-room glTF; model transforms and base-color textures are enabled, with runtime appearance pending visual verification.
 - The C++ Assimp loader expands the local Dr Room shell across X/Z, keeps desk contents grouped with their desk, moves the sink and drain 0.5 units along +X toward the right wall, and places the player inside the room. It loads the GLB's embedded textures directly and makes each mesh-bearing node a separate model. No Scene 2 objects are configured for E interactions. Runtime fit and sink placement still need a visual check.
@@ -19,6 +24,29 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 - The Dr Room layout loads only the room model, including its built-in furnishings. No separate props or interactions are active in Scene 2; all separate prop source files remain untouched. One model object and zero interactions remain below the sScene 2 targets of eight models and four interactions.
 
 ## Build / run
+
+### 2026-12-11 final scoped camera correction
+
+- Perspective `makePerspective` keeps the collision-safe eye and chooses another up vector only when direction and up are nearly parallel; coincident eye/target also gets a valid view direction.
+- C04F now places its second box over the first fallback candidate and checks the selected eye differs. C04G builds production frames for above/below horizontal-solid escape and a near-vertical first-person view. C08 builds actual horror-enabled near-wall frames and checks shake, collision safety, repeatability, player state, and restoration.
+- Full Debug and Release x64 rebuilds **PASS** (Debug has existing LNK4098). Both startup runs reached ready with all suites **PASS**, including P01–P10 and C01–C09 plus C04G. The tracked Scene 2 fallback loaded; no manual visual acceptance was performed.
+- Optional Debug x64 `/p:PlatformToolset=v143` rebuild and startup suites also **PASS**; the vcxproj default remains v145.
+
+### 2026-12-11 collision Codex correction batch
+
+- Scene2 tracked `operating_room` fallback: per-mesh furniture AABBs + wall slabs (overhead lamps filtered out of walk band).
+- `resolveThirdPersonEye`: collision-safe max wins over preferred `minDistance` (C04 no longer penetrates).
+- Interaction override: authored eye preserved via `resolveInteractionEye` (door pose regression fixed).
+- Stuck-in-animated-solid: escape only when XZ penetration decreases.
+- Debug + Release x64 startup suites + strengthened P08/C04/C06/C07/C08: **PASS** (tracked Scene2 `operating_room` fallback).
+- Toolset: vcxproj remains **v145** (VS 2026). Side-by-side **v143** (MSVC 14.44) is present and a non-destructive `/p:PlatformToolset=v143` rebuild succeeded; shared default left on v145 pending team decision.
+- Visual acceptance still **NOT VERIFIED by agent**.
+
+### 2026-12-11 player + camera collision
+
+- Debug x64 and Release x64 built with MSBuild 18.11 (Debug LNK4098 as before).
+- Startup suites including P01–P10 / C01–C09 collision tests: **PASS** in Debug and Release.
+- Visual walk-into-furniture / TP pull-in / cutaway-wall feel: **NOT VERIFIED by agent** — Ahmed should walk Scene 1 and Scene 2 manually.
 
 ### 2026-12-09 integrated fixed camera work
 
