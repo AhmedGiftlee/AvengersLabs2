@@ -23,7 +23,7 @@ bool parseFloat(const std::string& text, float& value)
 bool loadParts(LoadedScene& scene)
 {
     const std::string assetDirectory =
-        "assets/local_downloads/scene1_waiting_room/scene1_waiting_room/";
+        "assets/local_downloads/scene1_waiting_room/";
     std::ifstream manifest(assetDirectory + "scene1_parts.tsv");
     if (!manifest) {
         std::cerr << "Scene1: missing split-object manifest at "
@@ -166,8 +166,15 @@ void loadPlayerModel(LoadedScene& scene)
         minimum.y,
         (minimum.z + maximum.z) * 0.5f);
     for (Mesh& mesh : playerModel->meshes) {
-        for (Vertex& vertex : mesh.vertices)
-            vertex.Position = (vertex.Position - modelCenter) * scale;
+        for (Vertex& vertex : mesh.vertices) {
+            const glm::vec3 centeredPosition = vertex.Position - modelCenter;
+            const glm::vec3 centeredNormal = vertex.Normal;
+            // Hena bn3aks etgah el model 3ashan yebos nafs etgah el player.
+            vertex.Position = glm::vec3(
+                -centeredPosition.x, centeredPosition.y, -centeredPosition.z) * scale;
+            vertex.Normal = glm::vec3(
+                -centeredNormal.x, centeredNormal.y, -centeredNormal.z);
+        }
         mesh.updateVertexData();
     }
 
