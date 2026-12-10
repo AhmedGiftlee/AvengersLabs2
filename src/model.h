@@ -18,6 +18,9 @@
 #include "FallbackTextures.h"
 
 #include <algorithm>
+#include <cstddef>
+#include <limits>
+#include <memory>
 #include <string>
 #include <vector>
 #include <iostream>
@@ -45,7 +48,142 @@ public:
             meshes[i].Draw(shader);
     }
 
+    static bool loadNodeParts(const std::string& path,
+                              std::vector<std::unique_ptr<Model>>& models,
+                              std::vector<glm::vec3>& positions,
+                              std::vector<std::string>& names)
+    {
+        models.clear();
+        positions.clear();
+        names.clear();
+
+        Assimp::Importer importer;
+        const aiScene* scene = importer.ReadFile(path,
+            aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_GenNormals);
+        if (!scene || (scene->mFlags & AI_SCENE_FLAGS_INCOMPLETE) || !scene->mRootNode)
+        {
+            std::cerr << "ERROR::ASSIMP:: " << importer.GetErrorString() << std::endl;
+            return false;
+        }
+
+        const std::string modelDirectory = path.substr(0, path.find_last_of("/\\"));
+        std::vector<Texture> loadedTextures;
+        aiMatrix4x4 identity;
+        loadNodePartsRecursive(scene->mRootNode, scene, identity, modelDirectory,
+                               loadedTextures, models, positions, names);
+        return !models.empty();
+    }
+
 private:
+    Model() = default;
+
+    static unsigned int textureFromEmbedded(const aiTexture* texture)
+    {
+        unsigned char* imageData = nullptr;
+        std::vector<unsigned char> uncompressedData;
+        int width = 0;
+        int height = 0;
+        int components = 0;
+
+        if (texture->mHeight == 0) {
+            imageData = stbi_load_from_memory(
+                reinterpret_cast<const stbi_uc*>(texture->pcData),
+                static_cast<int>(texture->mWidth), &width, &height, &components, 0);
+        } else {
+            width = static_cast<int>(texture->mWidth);
+            height = static_cast<int>(texture->mHeight);
+            components = 4;
+            uncompressedData.resize(static_cast<std::size_t>(width) * height * 4);
+            for (int i = 0; i < width * height; ++i) {
+                uncompressedData[i * 4 + 0] = texture->pcData[i].r;
+                uncompressedData[i * 4 + 1] = texture->pcData[i].g;
+                uncompressedData[i * 4 + 2] = texture->pcData[i].b;
+                uncompressedData[i * 4 + 3] = texture->pcData[i].a;
+            }
+            imageData = uncompressedData.data();
+        }
+
+        if (!imageData || width < 1 || height < 1) {
+            if (texture->mHeight == 0)
+                stbi_image_free(imageData);
+            return 0;
+        }
+
+        GLenum format = components == 4 ? GL_RGBA : GL_RGB;
+        if (components == 1)
+            format = GL_RED;
+        else if (components == 2)
+            format = GL_RG;
+
+        unsigned int textureID = 0;
+        glGenTextures(1, &textureID);
+        glBindTexture(GL_TEXTURE_2D, textureID);
+        GLint previousUnpackAlignment = 4;
+        glGetIntegerv(GL_UNPACK_ALIGNMENT, &previousUnpackAlignment);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, format,
+                     GL_UNSIGNED_BYTE, imageData);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, previousUnpackAlignment);
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+
+        if (texture->mHeight == 0)
+            stbi_image_free(imageData);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        return textureID;
+    }
+
+    static void loadNodePartsRecursive(aiNode* node, const aiScene* scene,
+                                       const aiMatrix4x4& parentTransform,
+                                       const std::string& modelDirectory,
+                                       std::vector<Texture>& loadedTextures,
+                                       std::vector<std::unique_ptr<Model>>& models,
+                                       std::vector<glm::vec3>& positions,
+                                       std::vector<std::string>& names)
+    {
+        const aiMatrix4x4 nodeTransform = parentTransform * node->mTransformation;
+        if (node->mNumMeshes > 0)
+        {
+            std::unique_ptr<Model> model(new Model());
+            model->directory = modelDirectory;
+            model->textures_loaded = loadedTextures;
+
+            glm::vec3 minimum(std::numeric_limits<float>::max());
+            glm::vec3 maximum(std::numeric_limits<float>::lowest());
+            for (unsigned int i = 0; i < node->mNumMeshes; ++i)
+            {
+                aiMesh* sourceMesh = scene->mMeshes[node->mMeshes[i]];
+                Mesh mesh = model->processMesh(sourceMesh, scene, nodeTransform);
+                for (const Vertex& vertex : mesh.vertices)
+                {
+                    minimum = glm::min(minimum, vertex.Position);
+                    maximum = glm::max(maximum, vertex.Position);
+                }
+                model->meshes.push_back(std::move(mesh));
+            }
+
+            const glm::vec3 center = (minimum + maximum) * 0.5f;
+            for (Mesh& mesh : model->meshes) {
+                for (Vertex& vertex : mesh.vertices)
+                    vertex.Position -= center;
+                mesh.updateVertexData();
+            }
+
+            loadedTextures = model->textures_loaded;
+            models.push_back(std::move(model));
+            positions.push_back(center);
+            names.push_back(node->mName.C_Str());
+        }
+
+        for (unsigned int i = 0; i < node->mNumChildren; ++i)
+            loadNodePartsRecursive(node->mChildren[i], scene, nodeTransform,
+                                   modelDirectory, loadedTextures, models,
+                                   positions, names);
+    }
+
     static unsigned int createDiffuseColorTexture(const aiColor3D& color)
     {
         const auto toByte = [](float component) {
@@ -93,7 +231,7 @@ private:
         for (unsigned int i = 0; i < node->mNumMeshes; i++)
         {
             aiMesh* mesh = scene->mMeshes[node->mMeshes[i]];
-            meshes.push_back(processMesh(mesh, scene));
+            meshes.push_back(processMesh(mesh, scene, aiMatrix4x4()));
         }
         for (unsigned int i = 0; i < node->mNumChildren; i++)
             processNode(node->mChildren[i], scene);
@@ -101,19 +239,26 @@ private:
 
     // Converts one aiMesh (Assimp's format) into our own Vertex/index/Texture
     // vectors, which is what our Mesh class (and our VAO layout) expects.
-    Mesh processMesh(aiMesh* mesh, const aiScene* scene)
+    Mesh processMesh(aiMesh* mesh, const aiScene* scene,
+                     const aiMatrix4x4& transform)
     {
         std::vector<Vertex> vertices;
         std::vector<unsigned int> indices;
         std::vector<Texture> textures;
+        aiMatrix3x3 normalTransform(transform);
+        normalTransform.Inverse().Transpose();
 
         for (unsigned int i = 0; i < mesh->mNumVertices; i++)
         {
             Vertex vertex;
-            vertex.Position = glm::vec3(mesh->mVertices[i].x, mesh->mVertices[i].y, mesh->mVertices[i].z);
+            const aiVector3D position = transform * mesh->mVertices[i];
+            vertex.Position = glm::vec3(position.x, position.y, position.z);
 
             if (mesh->HasNormals())
-                vertex.Normal = glm::vec3(mesh->mNormals[i].x, mesh->mNormals[i].y, mesh->mNormals[i].z);
+            {
+                const aiVector3D normal = normalTransform * mesh->mNormals[i];
+                vertex.Normal = glm::normalize(glm::vec3(normal.x, normal.y, normal.z));
+            }
             else
                 vertex.Normal = glm::vec3(0.0f, 1.0f, 0.0f);
 
@@ -139,9 +284,11 @@ private:
         if (mesh->mMaterialIndex >= 0)
         {
             aiMaterial* material = scene->mMaterials[mesh->mMaterialIndex];
-            auto diffuseMaps = loadMaterialTextures(material, aiTextureType_DIFFUSE, "texture_diffuse");
+            auto diffuseMaps = loadMaterialTextures(material, aiTextureType_DIFFUSE,
+                                                   "texture_diffuse", scene);
             if (diffuseMaps.empty())
-                diffuseMaps = loadMaterialTextures(material, aiTextureType_BASE_COLOR, "texture_diffuse");
+                diffuseMaps = loadMaterialTextures(material, aiTextureType_BASE_COLOR,
+                                                   "texture_diffuse", scene);
             if (diffuseMaps.empty()) {
                 aiColor3D diffuseColor(1.0f, 1.0f, 1.0f);
                 if (material->Get(AI_MATKEY_COLOR_DIFFUSE, diffuseColor) != AI_SUCCESS) {
@@ -157,14 +304,17 @@ private:
             } else {
                 textures.insert(textures.end(), diffuseMaps.begin(), diffuseMaps.end());
             }
-            auto specularMaps = loadMaterialTextures(material, aiTextureType_SPECULAR, "texture_specular");
+            auto specularMaps = loadMaterialTextures(material, aiTextureType_SPECULAR,
+                                                    "texture_specular", scene);
             textures.insert(textures.end(), specularMaps.begin(), specularMaps.end());
         }
 
         return Mesh(vertices, indices, textures);
     }
 
-    std::vector<Texture> loadMaterialTextures(aiMaterial* mat, aiTextureType type, const std::string& typeName)
+    std::vector<Texture> loadMaterialTextures(aiMaterial* mat, aiTextureType type,
+                                               const std::string& typeName,
+                                               const aiScene* scene)
     {
         std::vector<Texture> textures;
         for (unsigned int i = 0; i < mat->GetTextureCount(type); i++)
@@ -186,7 +336,12 @@ private:
             {
                 Texture texture;
                 // Pass typeName so a failed specular load does NOT return magenta diffuse.
-                texture.id = TextureFromFile(str.C_Str(), directory, typeName);
+                const aiTexture* embedded = scene->GetEmbeddedTexture(str.C_Str());
+                texture.id = embedded
+                    ? textureFromEmbedded(embedded)
+                    : TextureFromFile(str.C_Str(), directory, typeName);
+                if (texture.id == 0)
+                    texture.id = TextureFromFile(str.C_Str(), directory, typeName);
                 texture.type = typeName;
                 texture.path = str.C_Str();
                 textures.push_back(texture);

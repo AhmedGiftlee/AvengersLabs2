@@ -54,5 +54,5 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 ### Dr Room model (assets/local_downloads/scene2_dr_room/)
 
 - Model by CraftedIn3D from [CGTrader](https://www.cgtrader.com/free-3d-models/interior/office-interior/dr-room); the listing identifies the license as Royalty Free (no AI).
-- CGTrader's Royalty Free terms allow use as an incorporated product and prohibit redistribution of the model as a standalone file. Software projects must also take reasonable steps to prevent users from retrieving the model. Keep the original GLB and locally prepared files gitignored, and do not include them in a public repository or distributable build without written permission.
-- The GLB contains embedded PNG images. `scripts/prepare_dr_room_glb.ps1` extracts those images to a local glTF folder because this project's Assimp texture helper loads external image paths only; conversion does not grant redistribution rights.
+- CGTrader's Royalty Free terms allow use as an incorporated product and prohibit redistribution of the model as a standalone file. Software projects must also take reasonable steps to prevent users from retrieving the model. Keep the original GLB gitignored, and do not include it in a public repository or distributable build without written permission.
+- The GLB contains embedded PNG images. The C++ Assimp loader reads those embedded images at runtime; this does not grant redistribution rights.

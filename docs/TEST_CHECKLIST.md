@@ -32,13 +32,13 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
 | M1 | 8 env models Scene 1 | Count unique files | pending |
-| M2 | 8 env models Scene 2 | Count unique files | pending |
+| M2 | 8 env models Scene 2 | Count unique imported objects | pending — local model is split into one shell plus 50 built-in nodes; confirm the visible nodes are separate complete objects |
 | M3 | No repeats within/between scenes | Registry audit | pending |
 | M4 | Ground textured both scenes | Not flat untextured | pending |
 | M5 | Player textured | Visible in 3rd person | pending |
 | M6 | Waiting-room OBJ split | 51 independent OBJ files; all 475,605 source face records retained and local indices valid | pass — splitter output checked 2026-12-06; Assimp/runtime load pending |
 | M7 | Waiting-room diffuse maps | All 12 MTL diffuse images resolve and render (not magenta) | path check pass — 30 MTL references resolve to 12 local files (2026-12-06); visual/runtime check pending |
-| M8 | Scene 2 room glTF | Dr Room and fallback load with transformed geometry and visible base-color textures | pending — conversion paths verified; link is blocked by MSPDB140.DLL, and the local Scene 1 manifest is absent |
+| M8 | Scene 2 original GLB | C++ Assimp loader makes the room shell and 50 mesh nodes separate models, supports embedded textures, expands the room, keeps desk contents grouped, moves the sink/drain 0.5 units along +X, and has no Scene 2 E interactions configured | Source compile passed in Debug and Release; full link previously hit Visual Studio LNK1101; sink placement pending visual check |
 
 ## Navigation / scenes
 
@@ -106,6 +106,8 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 | B24 | Debug + Release x64 | Succeed | **PASS** (Batch 2.1 machine) |
 
 ## Interactions (×8)
+
+No local Dr Room nodes are configured for interaction. The tracked fallback model also has no separate Scene 2 interactions; the four-interaction target is still pending.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|

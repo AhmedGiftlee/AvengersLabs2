@@ -42,6 +42,13 @@ public:
         setupMesh();
     }
 
+    void updateVertexData()
+    {
+        glBindBuffer(GL_ARRAY_BUFFER, VBO);
+        glBufferSubData(GL_ARRAY_BUFFER, 0, vertices.size() * sizeof(Vertex), vertices.data());
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+    }
+
     // Binds diffuse on unit 0 and specular on unit 1 (independent samplers).
     // Law mafeesh diffuse map, bnbind magenta. Law mafeesh specular, bnbind gray default.
     // Fallbacks are shared once ? never created every frame.
