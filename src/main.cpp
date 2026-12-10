@@ -3,6 +3,8 @@
 
 #include <cmath>
 #include <iostream>
+#include <limits>
+#include <string>
 #include <vector>
 
 #include <glm/glm.hpp>
@@ -26,6 +28,81 @@
 static AppState g_app{};
 static bool g_lightingAnimationEnabled = false;
 
+struct SceneRenderSetup {
+    SceneViewBounds viewBounds{};
+    glm::vec3 roomMax{0.0f};
+};
+
+static SceneRenderSetup g_scene1Render{};
+static SceneRenderSetup g_scene2Render{};
+
+static glm::mat4 baseObjectMatrix(const SceneObject& object)
+{
+    glm::mat4 m(1.0f);
+    m = glm::translate(m, object.basePosition);
+    m = glm::rotate(m, glm::radians(object.baseRotationDeg.y), glm::vec3(0.0f, 1.0f, 0.0f));
+    m = glm::rotate(m, glm::radians(object.baseRotationDeg.x), glm::vec3(1.0f, 0.0f, 0.0f));
+    m = glm::rotate(m, glm::radians(object.baseRotationDeg.z), glm::vec3(0.0f, 0.0f, 1.0f));
+    return glm::scale(m, object.baseScale);
+}
+
+static SceneRenderSetup measureSceneForCameras(const LoadedScene& scene)
+{
+    SceneRenderSetup setup;
+    setup.viewBounds.min = glm::vec3(std::numeric_limits<float>::max());
+    setup.viewBounds.max = glm::vec3(std::numeric_limits<float>::lowest());
+    glm::vec3 roomMax(std::numeric_limits<float>::lowest());
+    for (const SceneObject& object : scene.info.objects) {
+        if (object.modelIndex < 0 || object.modelIndex >= static_cast<int>(scene.models.size()))
+            continue;
+        const bool roomShell = scene.info.id == SceneId::Scene1
+            ? object.id == "wall_cube_008" || object.id == "ceiling_cube_009"
+            : object.id == "operating_room";
+        const glm::mat4 model = baseObjectMatrix(object);
+        for (const Mesh& mesh : scene.models[object.modelIndex]->meshes) {
+            for (const Vertex& vertex : mesh.vertices) {
+                const glm::vec3 world = glm::vec3(model * glm::vec4(vertex.Position, 1.0f));
+                setup.viewBounds.min = glm::min(setup.viewBounds.min, world);
+                setup.viewBounds.max = glm::max(setup.viewBounds.max, world);
+                if (roomShell)
+                    roomMax = glm::max(roomMax, world);
+            }
+        }
+    }
+    if (setup.viewBounds.min.x > setup.viewBounds.max.x) {
+        setup.viewBounds.min = glm::vec3(scene.info.bounds.minX, 0.0f, scene.info.bounds.minZ);
+        setup.viewBounds.max = glm::vec3(scene.info.bounds.maxX, 6.0f, scene.info.bounds.maxZ);
+    }
+    setup.roomMax = roomMax.x < -1e20f ? setup.viewBounds.max : roomMax;
+    return setup;
+}
+
+static int cutawayModeFor(const AppState& app, const SceneObject& object)
+{
+    // Override beyestakhdem el room kamel; ba3d el release el fixed view terga3 cutaway.
+    if (CameraController::hasOverride())
+        return 0;
+    if (app.activeScene == SceneId::Scene1 && object.id != "wall_cube_008")
+        return 0;
+    if (app.activeScene == SceneId::Scene2 && object.id != "operating_room")
+        return 0;
+    if (app.cameraView == CameraViewMode::Top) return 1;
+    if (app.cameraView == CameraViewMode::Front) return 2;
+    if (app.cameraView == CameraViewMode::Side) return 3;
+    return 0;
+}
+
+static bool hideWholeObjectForCutaway(const AppState& app, const SceneObject& object)
+{
+    if (CameraController::hasOverride() || app.activeScene != SceneId::Scene1)
+        return false;
+    // Ceiling/fan/window/decor are independent OBJ parts; keep furniture and interactives.
+    return (app.cameraView == CameraViewMode::Top
+            && (object.id == "ceiling_cube_009" || object.id == "fan_cylinder_008"))
+        || (app.cameraView == CameraViewMode::Front && object.id == "waiting_room_wall_board_cube_011")
+        || (app.cameraView == CameraViewMode::Side && object.id == "windows_cube_012");
+}
+
 // ---------------------------------------------------------------------------
 // SMOKE-TEST ONLY: temporary colored cube standing in for the final player model.
 // Not a hospital asset. Mostafa coordinates the real player import later.
@@ -33,6 +110,7 @@ static bool g_lightingAnimationEnabled = false;
 static unsigned int g_proxyVao = 0;
 static unsigned int g_proxyVbo = 0;
 static unsigned int g_proxyEbo = 0;
+static unsigned int g_proxyDiffuse = 0;
 
 static void initPlayerProxyMesh()
 {
@@ -66,6 +144,14 @@ static void initPlayerProxyMesh()
     glDisableVertexAttribArray(2);
     glVertexAttrib2f(2, 0.0f, 0.0f);
     glBindVertexArray(0);
+
+    glGenTextures(1, &g_proxyDiffuse);
+    glBindTexture(GL_TEXTURE_2D, g_proxyDiffuse);
+    const unsigned char white[] = {255, 255, 255, 255};
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glBindTexture(GL_TEXTURE_2D, 0);
 }
 
 static void shutdownPlayerProxyMesh()
@@ -73,7 +159,9 @@ static void shutdownPlayerProxyMesh()
     if (g_proxyVbo) glDeleteBuffers(1, &g_proxyVbo);
     if (g_proxyEbo) glDeleteBuffers(1, &g_proxyEbo);
     if (g_proxyVao) glDeleteVertexArrays(1, &g_proxyVao);
+    if (g_proxyDiffuse) glDeleteTextures(1, &g_proxyDiffuse);
     g_proxyVao = g_proxyVbo = g_proxyEbo = 0;
+    g_proxyDiffuse = 0;
 }
 
 static void drawPlayerProxy(Shader& shader, const PlayerState& player)
@@ -88,7 +176,8 @@ static void drawPlayerProxy(Shader& shader, const PlayerState& player)
     shader.setVec3("objectTint", glm::vec3(0.25f, 0.85f, 1.0f)); // cyan marker
 
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, FallbackTextures::defaultSpecular());
+    // Hena el proxy beyakhod white diffuse 3ashan el cyan marker yeban fel fixed views.
+    glBindTexture(GL_TEXTURE_2D, g_proxyDiffuse);
     shader.setInt("material.texture_diffuse1", 0);
 
     glBindVertexArray(g_proxyVao);
@@ -291,8 +380,98 @@ int main()
         std::cerr << "Scene ownership fail: activeScene != scene1 after init\n";
         return -1;
     }
-    std::cout << "Scene1 meshes=" << SceneSystem::scene1().models[0]->meshes.size()
-              << " Scene2 meshes=" << SceneSystem::scene2().models[0]->meshes.size() << std::endl;
+    int operatingRoomMeshes = 0;
+    for (const SceneObject& object : SceneSystem::scene2().info.objects) {
+        if (object.id == "operating_room" && object.modelIndex >= 0
+            && object.modelIndex < static_cast<int>(SceneSystem::scene2().models.size()))
+            operatingRoomMeshes = static_cast<int>(
+                SceneSystem::scene2().models[object.modelIndex]->meshes.size());
+    }
+    std::cout << "Scene1 objects=" << SceneSystem::scene1().info.objects.size()
+              << " Scene2 room meshes=" << operatingRoomMeshes << std::endl;
+
+    g_scene1Render = measureSceneForCameras(SceneSystem::scene1());
+    g_scene2Render = measureSceneForCameras(SceneSystem::scene2());
+    {
+        bool framingOk = true;
+        const SceneRenderSetup* setups[] = { &g_scene1Render, &g_scene2Render };
+        const CameraViewMode modes[] = {
+            CameraViewMode::Top, CameraViewMode::Front, CameraViewMode::Side
+        };
+        const int sizes[][2] = { {1280, 720}, {720, 1280}, {320, 240} };
+        for (const SceneRenderSetup* setup : setups) {
+            for (CameraViewMode mode : modes) {
+                AppState testState{};
+                testState.cameraView = mode;
+                for (const auto& size : sizes) {
+                    const CameraFrame frame = CameraController::buildFrame(
+                        testState, setup->viewBounds, size[0], size[1]);
+                    for (int x = 0; x < 2; ++x)
+                    for (int y = 0; y < 2; ++y)
+                    for (int z = 0; z < 2; ++z) {
+                        const glm::vec3 corner(
+                            x ? setup->viewBounds.max.x : setup->viewBounds.min.x,
+                            y ? setup->viewBounds.max.y : setup->viewBounds.min.y,
+                            z ? setup->viewBounds.max.z : setup->viewBounds.min.z);
+                        const glm::vec4 clip = frame.projection * frame.view * glm::vec4(corner, 1.0f);
+                        if (!std::isfinite(clip.x) || !std::isfinite(clip.y) || !std::isfinite(clip.z)
+                            || std::abs(clip.x / clip.w) > 0.92f
+                            || std::abs(clip.y / clip.w) > 0.92f
+                            || std::abs(clip.z / clip.w) > 1.0f)
+                            framingOk = false;
+                    }
+                }
+            }
+        }
+        if (!framingOk) {
+            std::cerr << "Fixed camera framing test: FAIL\n";
+            return -1;
+        }
+        std::cout << "Fixed camera framing test: PASS (both scenes, 3 views, 3 aspect ratios)\n";
+    }
+    {
+        AppState testState{};
+        SceneObject wall; wall.id = "wall_cube_008";
+        SceneObject ceiling; ceiling.id = "ceiling_cube_009";
+        SceneObject ceilingFan; ceilingFan.id = "fan_cylinder_008";
+        SceneObject windowPart; windowPart.id = "windows_cube_012";
+        SceneObject room; room.id = "operating_room";
+        SceneObject furniture; furniture.id = "operating_table";
+        bool ok = true;
+        testState.activeScene = SceneId::Scene1;
+        testState.cameraView = CameraViewMode::Top;
+        ok &= cutawayModeFor(testState, wall) == 1
+            && hideWholeObjectForCutaway(testState, ceiling)
+            && hideWholeObjectForCutaway(testState, ceilingFan);
+        testState.cameraView = CameraViewMode::Front;
+        ok &= cutawayModeFor(testState, wall) == 2
+            && !hideWholeObjectForCutaway(testState, ceiling);
+        testState.cameraView = CameraViewMode::Side;
+        ok &= cutawayModeFor(testState, wall) == 3
+            && hideWholeObjectForCutaway(testState, windowPart);
+        testState.activeScene = SceneId::Scene2;
+        for (CameraViewMode mode : {CameraViewMode::Top, CameraViewMode::Front, CameraViewMode::Side}) {
+            testState.cameraView = mode;
+            ok &= cutawayModeFor(testState, room) != 0
+                && cutawayModeFor(testState, furniture) == 0;
+        }
+        for (CameraViewMode mode : {CameraViewMode::PerspectiveFirstPerson,
+                                    CameraViewMode::PerspectiveThirdPerson}) {
+            testState.cameraView = mode;
+            ok &= cutawayModeFor(testState, room) == 0;
+        }
+        testState.cameraView = CameraViewMode::Front;
+        CameraController::requestOverride(FocusCameraPose{
+            glm::vec3(0.0f, 1.0f, 3.0f), glm::vec3(0.0f)});
+        ok &= cutawayModeFor(testState, room) == 0;
+        CameraController::releaseOverride();
+        ok &= cutawayModeFor(testState, room) == 2;
+        if (!ok) {
+            std::cerr << "Cutaway camera mode test: FAIL\n";
+            return -1;
+        }
+        std::cout << "Cutaway camera mode test: PASS\n";
+    }
 
     if (!runHorrorLightingStateTests())
         return -1;
@@ -771,6 +950,7 @@ int main()
         lastFrame = currentFrame;
         CameraController::setElapsedTime(currentFrame);
 
+
         glfwGetFramebufferSize(window, &fbW, &fbH);
         processAppInput(window, fbW, fbH);
         Interaction::update(g_app, SceneSystem::activeScene().info, g_app.deltaTime);
@@ -793,7 +973,9 @@ int main()
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         LoadedScene& scene = SceneSystem::activeScene();
-        CameraFrame cam = CameraController::buildFrame(g_app, scene.info.bounds, fbW, fbH);
+        const SceneRenderSetup& renderSetup = g_app.activeScene == SceneId::Scene1
+            ? g_scene1Render : g_scene2Render;
+        CameraFrame cam = CameraController::buildFrame(g_app, renderSetup.viewBounds, fbW, fbH);
 
         // Use the eye from this frame's view matrix for every camera mode and override.
         const glm::vec3 renderCameraPosition = glm::vec3(glm::inverse(cam.view)[3]);
@@ -806,15 +988,27 @@ int main()
         for (const SceneObject& obj : scene.info.objects) {
             if (obj.modelIndex < 0 || obj.modelIndex >= static_cast<int>(scene.models.size()))
                 continue;
+            if (hideWholeObjectForCutaway(g_app, obj))
+                continue;
+            const int cutawayMode = cutawayModeFor(g_app, obj);
+            lightingShader.setInt("cutawayMode", cutawayMode);
+            if (cutawayMode != 0) {
+                const float roomEdge = cutawayMode == 1 ? renderSetup.roomMax.y
+                    : cutawayMode == 2 ? renderSetup.roomMax.z : renderSetup.roomMax.x;
+                // El plane malso2 fel surface el barra; el interior wel floor yefdaloo zahreen.
+                lightingShader.setFloat("cutawayLimit", roomEdge - (cutawayMode == 3 ? 1.0f : 0.18f));
+            }
             SceneSystem::drawObject(lightingShader, *scene.models[obj.modelIndex], obj);
         }
 
         // Player body: hidden in FP; shown in TP / fixed / interaction override.
+        lightingShader.setInt("cutawayMode", 0);
         if (Player::shouldDrawBody(g_app))
             drawPlayerRepresentation(lightingShader, scene, g_app.player);
 
         // UI after 3D — restores depth/blend so the next frame's 3D stays correct.
         UI::draw(g_app, fbW, fbH);
+
 
         glfwSwapBuffers(window);
         glfwPollEvents();
