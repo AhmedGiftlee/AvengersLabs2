@@ -25,6 +25,7 @@
 #include "Lighting.h"
 #include "FallbackTextures.h"
 #include "InteractiveProps.h"
+#include "Collision.h"
 
 static AppState g_app{};
 static bool g_lightingAnimationEnabled = false;
@@ -314,8 +315,7 @@ static void processAppInput(GLFWwindow* window, int fbW, int fbH)
     if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS && !Interaction::isPhoneOpen(g_app))
         glfwSetWindowShouldClose(window, true);
 
-    LoadedScene& scene = SceneSystem::activeScene();
-    Input::processHeldKeys(window, g_app, scene.info.bounds);
+    // Edges first (scene switch / interact start). WASD runs later after Collision::rebuildSolids.
     Input::processEdgeTriggered(window, g_app);
     UI::processMouse(window, g_app, fbW, fbH);
 
@@ -934,6 +934,604 @@ int main()
         std::cout << "Horror camera shake tests: PASS" << std::endl;
     }
 
+    // Player + camera AABB collision (production Collision::* helpers).
+    {
+        auto fail = [](const char* msg) {
+            std::cerr << "Collision test fail: " << msg << "\n";
+            return false;
+        };
+        bool ok = true;
+
+        SceneBounds room{-5.0f, 5.0f, -5.0f, 5.0f};
+        std::vector<CollisionSolid> empty;
+        std::vector<CollisionSolid> furniture;
+        {
+            CollisionSolid desk;
+            desk.objectId = "test_desk";
+            desk.world.min = glm::vec3(-0.5f, 0.0f, -0.5f);
+            desk.world.max = glm::vec3(0.5f, 1.0f, 0.5f);
+            furniture.push_back(desk);
+        }
+        std::vector<CollisionSolid> wallOnly;
+        {
+            CollisionSolid wall;
+            wall.objectId = "wall_slab_+Z";
+            wall.architecture = true;
+            wall.world.min = glm::vec3(-5.0f, -1.0f, 4.7f);
+            wall.world.max = glm::vec3(5.0f, 3.0f, 5.3f);
+            wallOnly.push_back(wall);
+        }
+
+        // P01: free movement with no obstacle
+        {
+            PlayerState p{};
+            p.position = glm::vec3(0.0f, 0.0f, 0.0f);
+            p.moveSpeed = 2.0f;
+            p.yawDeg = -90.0f; // faces -Z
+            Collision::movePlayer(p, glm::vec3(0.0f, 0.0f, -1.0f), 0.5f, room, empty);
+            if (std::abs(p.position.z + 1.0f) > 1e-3f)
+                ok = fail("P01 free move should travel moveSpeed*dt");
+        }
+
+        // P02: blocked by solid furniture
+        {
+            PlayerState p{};
+            p.position = glm::vec3(0.0f, 0.0f, 1.2f);
+            p.moveSpeed = 3.0f;
+            const glm::vec3 before = p.position;
+            Collision::movePlayer(p, glm::vec3(0.0f, 0.0f, -1.0f), 1.0f, room, furniture);
+            if (p.position.z < 0.75f)
+                ok = fail("P02 should stop before desk");
+            if (p.position.z >= before.z - 1e-4f)
+                ok = fail("P02 should still move toward desk until contact");
+        }
+
+        // P03: blocked by wall slab
+        {
+            PlayerState p{};
+            p.position = glm::vec3(0.0f, 0.0f, 4.0f);
+            p.moveSpeed = 5.0f;
+            Collision::movePlayer(p, glm::vec3(0.0f, 0.0f, 1.0f), 1.0f, room, wallOnly);
+            if (p.position.z > 4.55f)
+                ok = fail("P03 wall must block +Z motion");
+        }
+
+        // P04: slide along obstacle (Z blocked, X free)
+        {
+            PlayerState p{};
+            p.position = glm::vec3(-1.2f, 0.0f, 0.0f);
+            p.moveSpeed = 2.0f;
+            // Move toward +X and into desk (+Z component into box from side)
+            Collision::movePlayer(p, glm::normalize(glm::vec3(1.0f, 0.0f, 0.0f)), 0.5f, room, furniture);
+            if (p.position.x <= -1.2f + 0.1f)
+                ok = fail("P04 slide along X should advance");
+            PlayerState into{};
+            into.position = glm::vec3(0.0f, 0.0f, 1.2f);
+            into.moveSpeed = 2.0f;
+            const float z0 = into.position.z;
+            Collision::movePlayer(into, glm::normalize(glm::vec3(1.0f, 0.0f, -1.0f)), 0.5f, room, furniture);
+            if (into.position.x <= 0.1f)
+                ok = fail("P04 diagonal: X component should slide");
+            if (into.position.z < 0.7f)
+                ok = fail("P04 diagonal: Z into desk should stay blocked");
+            (void)z0;
+        }
+
+        // P05: diagonal cannot bypass by combining axes in one step
+        {
+            PlayerState p{};
+            p.position = glm::vec3(0.0f, 0.0f, 1.2f);
+            p.moveSpeed = 10.0f;
+            Collision::movePlayer(p, glm::normalize(glm::vec3(1.0f, 0.0f, -1.0f)), 0.2f, room, furniture);
+            if (Collision::playerOverlapsSolids(Collision::playerAabbAt(p.position), furniture))
+                ok = fail("P05 diagonal must not end inside desk");
+        }
+
+        // P06: large deltaTime cannot tunnel through thin wall
+        {
+            std::vector<CollisionSolid> thin;
+            CollisionSolid w;
+            w.objectId = "thin";
+            w.world.min = glm::vec3(-2.0f, 0.0f, -0.05f);
+            w.world.max = glm::vec3(2.0f, 2.0f, 0.05f);
+            thin.push_back(w);
+            PlayerState p{};
+            p.position = glm::vec3(0.0f, 0.0f, 1.0f);
+            p.moveSpeed = 20.0f; // would jump ~4 units in one frame without subdivision
+            Collision::movePlayer(p, glm::vec3(0.0f, 0.0f, -1.0f), 0.2f, room, thin);
+            if (p.position.z < -0.2f)
+                ok = fail("P06 must not tunnel past thin obstacle");
+        }
+
+        // P07: floor / overhead boxes do not block walking (height band / classification)
+        {
+            std::vector<CollisionSolid> floorLike;
+            // Pure floor under feet — max.y below player band start after classification;
+            // here we test raw overlap helper: a floor at y<-0.05 with no vertical overlap
+            CollisionSolid floorBox;
+            floorBox.objectId = "floor";
+            floorBox.world.min = glm::vec3(-2.0f, -1.0f, -2.0f);
+            floorBox.world.max = glm::vec3(2.0f, -0.05f, 2.0f);
+            floorLike.push_back(floorBox);
+            CollisionSolid overhead;
+            overhead.objectId = "ceiling_fixture";
+            overhead.world.min = glm::vec3(-0.5f, 2.5f, -0.5f);
+            overhead.world.max = glm::vec3(0.5f, 3.0f, 0.5f);
+            floorLike.push_back(overhead);
+
+            PlayerState p{};
+            p.position = glm::vec3(0.0f, 0.0f, 0.0f);
+            p.moveSpeed = 2.0f;
+            Collision::movePlayer(p, glm::vec3(0.0f, 0.0f, -1.0f), 0.5f, room, floorLike);
+            // Floor AABB overlaps player feet (y=0..1.7 vs floor max -0.05) — NO overlap in Y.
+            // Overhead min y=2.5 > player max y=1.7 — no overlap.
+            if (std::abs(p.position.z + 1.0f) > 1e-3f)
+                ok = fail("P07 floor/overhead must not block XZ walk");
+        }
+
+        // P08: both scene spawns clear; Scene2 must include furniture (not only 4 slabs)
+        Collision::rebuildSolids(SceneSystem::scene1());
+        if (!Collision::isSpawnClear(SceneSystem::scene1().info.playerSpawn, Collision::solids()))
+            ok = fail("P08 Scene1 spawn overlaps a solid");
+        const size_t scene1SolidCount = Collision::solids().size();
+        if (Collision::countFurnitureSolids() < 1)
+            ok = fail("P08 Scene1 expected furniture solids");
+
+        Collision::rebuildSolids(SceneSystem::scene2());
+        if (!Collision::isSpawnClear(SceneSystem::scene2().info.playerSpawn, Collision::solids()))
+            ok = fail("P08 Scene2 spawn overlaps a solid");
+        const size_t scene2SolidCount = Collision::solids().size();
+        const int scene2Furniture = Collision::countFurnitureSolids();
+        if (scene2Furniture < 3)
+            ok = fail("P08 Scene2 must include major furniture collision (not slabs only)");
+        // Walkable route near spawn: short free move must advance
+        {
+            PlayerState walk{};
+            walk.position = SceneSystem::scene2().info.playerSpawn;
+            walk.moveSpeed = 2.0f;
+            const glm::vec3 before = walk.position;
+            Collision::movePlayer(walk, glm::vec3(0.0f, 0.0f, -1.0f), 0.25f,
+                                  SceneSystem::scene2().info.bounds, Collision::solids());
+            if (glm::length(glm::vec2(walk.position.x - before.x, walk.position.z - before.z)) < 0.15f)
+                ok = fail("P08 Scene2 spawn must have a walkable route");
+            // At least one furniture solid near room center (operating table / cabinets)
+            bool furnitureNearCenter = false;
+            const glm::vec3 center(
+                0.5f * (SceneSystem::scene2().info.bounds.minX + SceneSystem::scene2().info.bounds.maxX),
+                walk.position.y + 0.8f,
+                0.5f * (SceneSystem::scene2().info.bounds.minZ + SceneSystem::scene2().info.bounds.maxZ));
+            for (const CollisionSolid& s : Collision::solids()) {
+                if (s.architecture)
+                    continue;
+                const glm::vec3 c = s.world.center();
+                if (glm::length(glm::vec2(c.x - center.x, c.z - center.z)) < 2.5f) {
+                    furnitureNearCenter = true;
+                    break;
+                }
+            }
+            if (!furnitureNearCenter)
+                ok = fail("P08 Scene2 expected furniture near room center");
+        }
+
+        // P09: switching rebuild selects different / scene-specific solids
+        Collision::rebuildSolids(SceneSystem::scene1());
+        if (Collision::solids().size() != scene1SolidCount)
+            ok = fail("P09 Scene1 rebuild must restore Scene1 solids");
+        Collision::rebuildSolids(SceneSystem::scene2());
+        if (Collision::solids().size() != scene2SolidCount)
+            ok = fail("P09 Scene2 rebuild must restore Scene2 solids");
+        // At least wall slabs exist in both
+        if (Collision::solids().size() < 4)
+            ok = fail("P09 expected at least 4 wall slabs");
+
+        // P10: cutaway-hidden walls still collide (architecture slabs present regardless of camera)
+        {
+            bool foundArch = false;
+            for (const CollisionSolid& s : Collision::solids()) {
+                if (s.architecture) {
+                    foundArch = true;
+                    break;
+                }
+            }
+            if (!foundArch)
+                ok = fail("P10 architecture wall slabs missing");
+            // Simulate Top cutaway: rebuild still keeps slabs — movement blocked at +Z wall
+            Collision::rebuildSolids(SceneSystem::scene1());
+            PlayerState p{};
+            p.position = glm::vec3(0.0f, -1.0f, SceneSystem::scene1().info.bounds.maxZ - 0.5f);
+            p.moveSpeed = 8.0f;
+            const float zBefore = p.position.z;
+            Collision::movePlayer(p, glm::vec3(0.0f, 0.0f, 1.0f), 1.0f,
+                                  SceneSystem::scene1().info.bounds, Collision::solids());
+            if (p.position.z > zBefore + 0.45f)
+                ok = fail("P10 wall slab must still block even if cutaway would hide mesh");
+        }
+
+        // C01: TP retains distance in open space
+        {
+            Collision::rebuildSolids(SceneSystem::scene1());
+            // Use empty solids for open-space distance check
+            PlayerState pl{};
+            pl.position = glm::vec3(0.0f, -1.0f, 0.0f);
+            pl.yawDeg = -90.0f;
+            pl.pitchDeg = 0.0f;
+            glm::vec3 eye{}, tgt{};
+            CameraController::computeThirdPersonEyeTarget(pl, eye, tgt);
+            const float want = glm::length(eye - tgt);
+            const glm::vec3 resolved = Collision::resolveThirdPersonEye(tgt, eye, empty);
+            if (std::abs(glm::length(resolved - tgt) - want) > 1e-3f)
+                ok = fail("C01 open space should keep TP distance");
+        }
+
+        // C02 / C03: wall shortens then restores
+        {
+            glm::vec3 focus(0.0f, 1.4f, 0.0f);
+            glm::vec3 desired(0.0f, 1.4f, 3.5f);
+            glm::vec3 blocked = Collision::resolveThirdPersonEye(focus, desired, wallOnly);
+            // wall at z~5 — desired at z=3.5 may not hit; place wall between
+            std::vector<CollisionSolid> midWall;
+            CollisionSolid w;
+            w.world.min = glm::vec3(-2.0f, 0.0f, 1.5f);
+            w.world.max = glm::vec3(2.0f, 3.0f, 1.8f);
+            w.architecture = true;
+            midWall.push_back(w);
+            blocked = Collision::resolveThirdPersonEye(focus, desired, midWall);
+            const float blockedDist = glm::length(blocked - focus);
+            if (blockedDist >= 3.4f)
+                ok = fail("C02 obstructed TP must shorten");
+            const glm::vec3 restored = Collision::resolveThirdPersonEye(focus, desired, empty);
+            if (std::abs(glm::length(restored - focus) - 3.5f) > 1e-3f)
+                ok = fail("C03 clearing obstacle restores distance");
+        }
+
+        // C04: close-wall / zero-space fallback — eye must stay OUTSIDE all solids
+        {
+            auto outsideAll = [](const glm::vec3& p, const std::vector<CollisionSolid>& boxes) {
+                for (const CollisionSolid& s : boxes) {
+                    if (s.world.valid() && Collision::pointInsideAabb(p, s.world))
+                        return false;
+                }
+                return true;
+            };
+            auto eyeOk = [&](const glm::vec3& eye, const glm::vec3& focus,
+                             const std::vector<CollisionSolid>& boxes, const char* tag) {
+                if (!std::isfinite(eye.x) || !std::isfinite(eye.y) || !std::isfinite(eye.z))
+                    return fail(tag);
+                if (!outsideAll(eye, boxes))
+                    return fail(tag);
+                if (glm::length(eye - focus) < 1e-4f)
+                    return fail(tag);
+                const glm::mat4 view = glm::lookAt(eye, focus, glm::vec3(0.0f, 1.0f, 0.0f));
+                for (int c = 0; c < 4; ++c)
+                    for (int r = 0; r < 4; ++r)
+                        if (!std::isfinite(view[c][r]))
+                            return fail(tag);
+                return true;
+            };
+
+            std::vector<CollisionSolid> close;
+            CollisionSolid w;
+            w.objectId = "c04_wall";
+            w.world.min = glm::vec3(-2.0f, 0.0f, 0.2f);
+            w.world.max = glm::vec3(2.0f, 3.0f, 0.5f);
+            close.push_back(w);
+            const glm::vec3 desired(0.0f, 1.4f, 3.5f);
+
+            // A: Focus Z=0, wall Z=0.20–0.50 — normal first-hit safeMax
+            {
+                glm::vec3 focus(0.0f, 1.4f, 0.0f);
+                glm::vec3 eye = Collision::resolveThirdPersonEye(focus, desired, close);
+                if (!eyeOk(eye, focus, close, "C04A eye unsafe at focus Z=0"))
+                    ok = false;
+                const float eyeDist = glm::length(eye - focus);
+                const float safeMax = 0.2f - Collision::cameraSettings().safetyMargin;
+                if (eyeDist > std::max(0.0f, safeMax) + 1e-3f)
+                    ok = fail("C04A eye distance must not exceed collision-safe max");
+                std::cout << "C04A eye=(" << eye.x << "," << eye.y << "," << eye.z << ")\n";
+            }
+
+            // B: Focus Z=0.1995 — old 0.001 fallback put eye at 0.2005 inside wall
+            {
+                glm::vec3 focus(0.0f, 1.4f, 0.1995f);
+                glm::vec3 eye = Collision::resolveThirdPersonEye(focus, desired, close);
+                if (!eyeOk(eye, focus, close, "C04B eye unsafe at focus Z=0.1995"))
+                    ok = false;
+                std::cout << "C04B eye=(" << eye.x << "," << eye.y << "," << eye.z << ")\n";
+            }
+
+            // C: Focus Z=0.35 inside the wall
+            {
+                glm::vec3 focus(0.0f, 1.4f, 0.35f);
+                glm::vec3 eye = Collision::resolveThirdPersonEye(focus, desired, close);
+                if (!eyeOk(eye, focus, close, "C04C eye unsafe with focus inside wall"))
+                    ok = false;
+                std::cout << "C04C eye=(" << eye.x << "," << eye.y << "," << eye.z << ")\n";
+            }
+
+            // D: Identical focus and desired eye
+            {
+                glm::vec3 focus(0.0f, 1.4f, 0.0f);
+                glm::vec3 eye = Collision::resolveThirdPersonEye(focus, focus, close);
+                if (!eyeOk(eye, focus, close, "C04D coincident focus/desired must separate safely"))
+                    ok = false;
+                std::cout << "C04D eye=(" << eye.x << "," << eye.y << "," << eye.z << ")\n";
+            }
+
+            // E: Horror offset then production re-clamp near the same wall
+            {
+                glm::vec3 focus(0.0f, 1.4f, 0.0f);
+                glm::vec3 safeEye = Collision::resolveThirdPersonEye(focus, desired, close);
+                glm::vec3 shaken = safeEye + CameraController::computeHorrorOffset(2.5f, 0.088f);
+                glm::vec3 reclamped = Collision::resolveThirdPersonEye(focus, shaken, close);
+                if (!eyeOk(reclamped, focus, close, "C04E horror re-clamp eye unsafe"))
+                    ok = false;
+                std::cout << "C04E eye=(" << reclamped.x << "," << reclamped.y << "," << reclamped.z << ")\n";
+            }
+
+            // F: Extra solid blocks the simple opposite-boom fallback
+            {
+                std::vector<CollisionSolid> dual = close;
+                CollisionSolid back;
+                back.objectId = "c04_back_blocker";
+                // Hena el extra box bey2fel awwel fallback candidate 3and Z=0.1495.
+                back.world.min = glm::vec3(-2.0f, 0.0f, -0.30f);
+                back.world.max = glm::vec3(2.0f, 3.0f, 0.18f);
+                dual.push_back(back);
+                glm::vec3 focus(0.0f, 1.4f, 0.1995f);
+                const glm::vec3 preferred = focus - glm::vec3(0.0f, 0.0f, Collision::cameraSettings().lookAtEpsilon);
+                if (!Collision::pointInsideAabb(preferred, back.world))
+                    ok = fail("C04F extra box must obstruct first fallback candidate");
+                glm::vec3 eye = Collision::resolveThirdPersonEye(focus, desired, dual);
+                if (!eyeOk(eye, focus, dual, "C04F eye unsafe when opposite fallback blocked"))
+                    ok = false;
+                if (glm::length(eye - preferred) < 1e-4f)
+                    ok = fail("C04F resolver accepted the obstructed fallback candidate");
+                std::cout << "C04F eye=(" << eye.x << "," << eye.y << "," << eye.z << ")\n";
+            }
+        }
+
+        // C04G: real perspective frames must use a valid up when an inside focus exits vertically.
+        {
+            auto frameValid = [&](const CameraFrame& frame, const glm::vec3& focus,
+                                  const std::vector<CollisionSolid>& boxes, const char* tag) {
+                for (const CollisionSolid& solid : boxes)
+                    if (Collision::pointInsideAabb(frame.renderPosition, solid.world))
+                        return fail(tag);
+                const glm::vec3 viewDirection = focus - frame.renderPosition;
+                if (glm::dot(viewDirection, viewDirection) < 1e-8f)
+                    return fail(tag);
+                for (int c = 0; c < 4; ++c)
+                    for (int r = 0; r < 4; ++r)
+                        if (!std::isfinite(frame.view[c][r]) || !std::isfinite(frame.projection[c][r]))
+                            return fail(tag);
+                const glm::vec3 cameraUp = glm::vec3(glm::inverse(frame.view)[1]);
+                if (!std::isfinite(cameraUp.x) || !std::isfinite(cameraUp.y) || !std::isfinite(cameraUp.z)
+                    || !(glm::dot(cameraUp, cameraUp) > 0.5f))
+                    return fail(tag);
+                if (std::abs(glm::dot(glm::normalize(viewDirection), glm::normalize(cameraUp))) > 0.1f)
+                    return fail(tag);
+                return true;
+            };
+            AppState st{};
+            st.player.position = glm::vec3(0.0f);
+            st.player.yawDeg = -90.0f;
+            st.player.pitchDeg = 0.0f;
+            st.cameraView = CameraViewMode::PerspectiveThirdPerson;
+            st.horrorEnabled = false;
+            const glm::vec3 focus = st.player.position
+                + glm::vec3(0.0f, CameraController::thirdPersonSettings().lookAtHeight, 0.0f);
+            for (int direction = 0; direction < 2; ++direction) {
+                CollisionSolid shelf;
+                shelf.objectId = "test_horizontal_shelf";
+                shelf.world.min = glm::vec3(-2.0f, direction == 0 ? 1.20f : 1.38f, -2.0f);
+                shelf.world.max = glm::vec3(2.0f, direction == 0 ? 1.42f : 1.60f, 2.0f);
+                std::vector<CollisionSolid> shelfOnly{ shelf };
+                Collision::replaceSolidsForTest(shelfOnly);
+                CameraFrame frame = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+                if (!frameValid(frame, focus, shelfOnly, "C04G horizontal-solid perspective frame invalid"))
+                    ok = false;
+                if (direction == 0 && frame.renderPosition.y <= focus.y)
+                    ok = fail("C04G expected eye above focus");
+                if (direction == 1 && frame.renderPosition.y >= focus.y)
+                    ok = fail("C04G expected eye below focus");
+                std::cout << "C04G " << (direction == 0 ? "above" : "below")
+                          << " eyeY=" << frame.renderPosition.y << "\n";
+            }
+            // Pitch 88 degrees is nearly parallel to world up, through the real FP camera path.
+            Collision::replaceSolidsForTest(empty);
+            st.cameraView = CameraViewMode::PerspectiveFirstPerson;
+            st.player.pitchDeg = 88.0f;
+            const glm::vec3 fpTarget = Player::eyePosition(st.player) + Player::lookDirection(st.player);
+            CameraFrame nearVertical = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            if (std::abs(glm::dot(Player::lookDirection(st.player), glm::vec3(0.0f, 1.0f, 0.0f))) < 0.999f)
+                ok = fail("C04G FP fixture must be nearly parallel to world up");
+            if (!frameValid(nearVertical, fpTarget, empty, "C04G near-parallel FP view invalid"))
+                ok = false;
+            std::cout << "C04G FP pitch=" << st.player.pitchDeg << " view=finite\n";
+            Collision::rebuildSolids(SceneSystem::scene1());
+        }
+
+        // C05: FP uses collision-safe player (spawn clear + eye finite)
+        {
+            Collision::rebuildSolids(SceneSystem::scene1());
+            AppState st{};
+            st.player = {};
+            st.player.position = SceneSystem::scene1().info.playerSpawn;
+            st.cameraView = CameraViewMode::PerspectiveFirstPerson;
+            st.horrorEnabled = false;
+            CameraController::setElapsedTime(1.0f);
+            CameraFrame fp = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            if (!std::isfinite(fp.renderPosition.x))
+                ok = fail("C05 FP eye must be finite");
+        }
+
+        // C06: fixed cameras unaffected — inject a huge blocker into Collision::solids
+        {
+            Collision::rebuildSolids(SceneSystem::scene1());
+            AppState st{};
+            st.player.position = SceneSystem::scene1().info.playerSpawn;
+            st.horrorEnabled = false;
+            CameraController::setElapsedTime(0.0f);
+
+            st.cameraView = CameraViewMode::Top;
+            CameraFrame topA = CameraController::buildFrame(st, g_scene1Render.viewBounds, 1280, 720);
+            st.cameraView = CameraViewMode::Front;
+            CameraFrame frontA = CameraController::buildFrame(st, g_scene1Render.viewBounds, 1280, 720);
+            st.cameraView = CameraViewMode::Side;
+            CameraFrame sideA = CameraController::buildFrame(st, g_scene1Render.viewBounds, 1280, 720);
+
+            std::vector<CollisionSolid> blocked = Collision::solids();
+            CollisionSolid filler;
+            filler.objectId = "test_full_blocker";
+            filler.world.min = g_scene1Render.viewBounds.min - glm::vec3(1.0f);
+            filler.world.max = g_scene1Render.viewBounds.max + glm::vec3(1.0f);
+            blocked.push_back(filler);
+            Collision::replaceSolidsForTest(std::move(blocked));
+
+            st.cameraView = CameraViewMode::Top;
+            CameraFrame topB = CameraController::buildFrame(st, g_scene1Render.viewBounds, 1280, 720);
+            st.cameraView = CameraViewMode::Front;
+            CameraFrame frontB = CameraController::buildFrame(st, g_scene1Render.viewBounds, 1280, 720);
+            st.cameraView = CameraViewMode::Side;
+            CameraFrame sideB = CameraController::buildFrame(st, g_scene1Render.viewBounds, 1280, 720);
+
+            if (glm::length(topA.renderPosition - topB.renderPosition) > 1e-3f
+                || glm::length(frontA.renderPosition - frontB.renderPosition) > 1e-3f
+                || glm::length(sideA.renderPosition - sideB.renderPosition) > 1e-3f)
+                ok = fail("C06 fixed cameras must ignore perspective collision solids");
+            if (topA.renderPosition.y < g_scene1Render.viewBounds.max.y)
+                ok = fail("C06 Top camera must remain above the room");
+
+            Collision::rebuildSolids(SceneSystem::scene1());
+        }
+
+        // C07: authored Scene1 door override pose preserved when eye is valid
+        {
+            Collision::rebuildSolids(SceneSystem::scene1());
+            FocusCameraPose doorPose{};
+            bool foundDoor = false;
+            for (const SceneObject& obj : SceneSystem::scene1().info.objects) {
+                if (obj.id == "door_cube_013") {
+                    doorPose = obj.focusCamera;
+                    foundDoor = true;
+                    break;
+                }
+            }
+            if (!foundDoor)
+                ok = fail("C07 door_cube_013 focusCamera missing");
+
+            AppState st{};
+            st.player.position = SceneSystem::scene1().info.playerSpawn;
+            st.cameraView = CameraViewMode::PerspectiveThirdPerson;
+            const CameraViewMode before = st.cameraView;
+            CameraController::requestOverride(doorPose);
+            if (!CameraController::hasOverride())
+                ok = fail("C07 override missing");
+            CameraFrame framed = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            if (!std::isfinite(framed.renderPosition.x))
+                ok = fail("C07 door override frame invalid");
+            // Authored eye must be kept (target may sit on wall slab — boom resolve must NOT collapse).
+            if (glm::length(framed.renderPosition - doorPose.position) > 0.15f)
+                ok = fail("C07 door authored eye must be preserved");
+            CameraController::releaseOverride();
+            if (CameraController::hasOverride())
+                ok = fail("C07 release failed");
+            st.cameraView = before;
+            CameraFrame restored = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            if (!std::isfinite(restored.renderPosition.x))
+                ok = fail("C07 restored camera invalid");
+        }
+
+        // C08: horror shake does not accumulate; close-wall horror stays outside solid
+        {
+            AppState st{};
+            st.player.position = glm::vec3(0.0f);
+            st.player.yawDeg = -90.0f; // TP eye points toward the +Z wall behind the player
+            st.cameraView = CameraViewMode::PerspectiveThirdPerson;
+            st.horrorEnabled = false;
+            CameraController::setElapsedTime(2.5f);
+            const PlayerState playerBefore = st.player;
+
+            // First prove the complete production horror frame moves the eye in open space.
+            Collision::replaceSolidsForTest(empty);
+            CameraFrame openBase = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            st.horrorEnabled = true;
+            CameraFrame openHorror = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            if (glm::length(openHorror.renderPosition - openBase.renderPosition) < 1e-4f)
+                ok = fail("C08 production horror frame must shake in open space");
+            std::cout << "C08 open-space eye shift="
+                      << glm::length(openHorror.renderPosition - openBase.renderPosition) << "\n";
+
+            // Hena bn7ot 7eeta wara el player w bn3mel buildFrame bel horror sh8al.
+            std::vector<CollisionSolid> close;
+            CollisionSolid w;
+            w.world.min = glm::vec3(-2.0f, 0.0f, 0.2f);
+            w.world.max = glm::vec3(2.0f, 3.0f, 0.5f);
+            close.push_back(w);
+            Collision::replaceSolidsForTest(close);
+            st.horrorEnabled = false;
+            CameraFrame base = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            st.horrorEnabled = true;
+            CameraFrame h1 = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            CameraFrame h2 = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            if (Collision::pointInsideAabb(h1.renderPosition, w.world))
+                ok = fail("C08 production horror eye entered close wall");
+            std::cout << "C08 near-wall horror eye=(" << h1.renderPosition.x << ","
+                      << h1.renderPosition.y << "," << h1.renderPosition.z << ")\n";
+            for (int c = 0; c < 4; ++c)
+                for (int r = 0; r < 4; ++r) {
+                    if (!std::isfinite(h1.view[c][r]) || !std::isfinite(h1.projection[c][r]))
+                        ok = fail("C08 production horror view invalid");
+                    if (std::abs(h1.view[c][r] - h2.view[c][r]) > 1e-4f)
+                        ok = fail("C08 identical time must not accumulate shake");
+                }
+            if (glm::length(h1.renderPosition - h2.renderPosition) > 1e-4f)
+                ok = fail("C08 identical time must not accumulate eye shake");
+            if (glm::length(st.player.position - playerBefore.position) > 1e-6f
+                || st.player.yawDeg != playerBefore.yawDeg || st.player.pitchDeg != playerBefore.pitchDeg)
+                ok = fail("C08 horror camera must not move or turn the player");
+            st.horrorEnabled = false;
+            CameraFrame back = CameraController::buildFrame(st, SceneSystem::scene1().info.bounds, 1280, 720);
+            if (glm::length(back.renderPosition - base.renderPosition) > 1e-3f)
+                ok = fail("C08 horror off must restore collision-safe pose");
+            for (int c = 0; c < 4; ++c)
+                for (int r = 0; r < 4; ++r)
+                    if (std::abs(back.view[c][r] - base.view[c][r]) > 1e-4f)
+                        ok = fail("C08 horror off must restore normal view");
+            Collision::rebuildSolids(SceneSystem::scene1());
+        }
+
+        // C09: matrices finite for all modes with solids present
+        {
+            Collision::rebuildSolids(SceneSystem::scene1());
+            AppState st{};
+            st.player.position = SceneSystem::scene1().info.playerSpawn;
+            st.horrorEnabled = true;
+            CameraController::setElapsedTime(4.2f);
+            const CameraViewMode modes[] = {
+                CameraViewMode::Top, CameraViewMode::Front, CameraViewMode::Side,
+                CameraViewMode::PerspectiveFirstPerson, CameraViewMode::PerspectiveThirdPerson
+            };
+            for (CameraViewMode mode : modes) {
+                st.cameraView = mode;
+                CameraFrame f = CameraController::buildFrame(st, g_scene1Render.viewBounds, 1280, 720);
+                for (int r = 0; r < 4; ++r)
+                    for (int c = 0; c < 4; ++c)
+                        if (!std::isfinite(f.view[c][r]) || !std::isfinite(f.projection[c][r]))
+                            ok = fail("C09 non-finite camera matrix");
+            }
+            CameraController::releaseOverride();
+        }
+
+        // Restore active Scene1 solids for gameplay.
+        Collision::rebuildSolids(SceneSystem::scene1());
+        SceneSystem::setActiveScene(SceneId::Scene1);
+
+        if (!ok)
+            return -1;
+        std::cout << "Player/camera collision tests: PASS" << std::endl;
+    }
+
     if (!UI::init()) {
         std::cerr << "UI shader/resources failed — aborting\n";
         return -1;
@@ -944,7 +1542,8 @@ int main()
     if (!InteractiveProps::initScreen())
         std::cerr << "Monitor screen textures failed — screen stays black\n";
 
-    std::cout << "Ahmed Batch 3 ready. Controls: WASD, arrows, F1-F4 / buttons, 1/2 scenes, H horror shake, Esc quit."
+    Collision::rebuildSolids(SceneSystem::activeScene());
+    std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/2 scenes, H horror, Esc quit."
               << std::endl;
 
     CameraViewMode lastLoggedView = g_app.cameraView;
@@ -961,6 +1560,10 @@ int main()
         Interaction::update(g_app, SceneSystem::activeScene().info, g_app.deltaTime);
         Animation::updateHorrorAutonomous(SceneSystem::activeScene().info, currentFrame, g_app.horrorEnabled);
         InteractiveProps::updateFans(SceneSystem::scene1().info, g_app.fanOn, g_app.deltaTime);
+
+        // Rebuild after animations so moving doors/props use current transforms.
+        Collision::rebuildSolids(SceneSystem::activeScene());
+        Input::processHeldKeys(window, g_app, SceneSystem::activeScene().info.bounds);
 
         // Derive temporary horror lights; do not mutate SceneInfo::lights.
         // Animate a temporary copy so both scenes keep their authored light settings.

@@ -128,6 +128,37 @@ namespace Input {
 }
 ```
 
+`processHeldKeys` moves with `Collision::movePlayer` (AABB slide). `Player::move` remains for math tests.
+
+---
+
+## Collision — Ahmed — implemented
+
+Header: `src/Collision.h`
+
+```cpp
+struct Aabb { glm::vec3 min, max; };
+struct CollisionSolid { Aabb world; std::string objectId; bool architecture; };
+
+namespace Collision {
+    void rebuildSolids(const LoadedScene& scene);
+    const std::vector<CollisionSolid>& solids();
+    void movePlayer(PlayerState&, const glm::vec3& worldMoveDir, float dt,
+                    const SceneBounds&, const std::vector<CollisionSolid>&);
+    glm::vec3 resolveThirdPersonEye(const glm::vec3& focus, const glm::vec3& desiredEye,
+                                    const std::vector<CollisionSolid>&);
+    // helpers: playerAabbAt, aabbOverlap, segmentHitsAabb, computeObjectWorldAabb, isSpawnClear
+}
+```
+
+| Contract | Notes |
+|----------|--------|
+| Room shells | Always four wall slabs. `operating_room*` also adds **per-mesh furniture** AABBs (size/height filtered). Never one room-filling AABB |
+| Rebuild | Call after animations each frame; scene switch uses active scene |
+| Camera | TP boom uses safeMax (never force `minDistance` into a wall). Override uses `resolveInteractionEye` only |
+| Cutaway | Render-only; architecture slabs still block movement |
+
+Teaching guide: `docs/AHMED_COLLISION_GUIDE.md`.
 
 ---
 

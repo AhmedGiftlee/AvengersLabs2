@@ -20,6 +20,7 @@ Foundation branch: `setup/project-foundation`
 - `src/Player.h` / `src/Player.cpp`
 - `src/CameraController.h` / `src/CameraController.cpp`
 - `src/Input.h` / `src/Input.cpp`
+- `src/Collision.h` / `src/Collision.cpp` (AABB player + third-person camera collision)
 - `src/UI.h` / `src/UI.cpp`
 - Scene 1 model sourcing: reception desk, waiting bench, filing cabinet, wheelchair
 
