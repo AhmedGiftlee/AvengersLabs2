@@ -89,7 +89,7 @@ Team preference: **distinct** ground assets per scene when practical (conservati
 
 | Slot | ID | Scene | Owner | Filename | Textures | License | Source | Status | Notes |
 |------|----|-------|-------|----------|----------|---------|--------|--------|-------|
-| P1 | player_scene1 | Scene 1 | Mostafa (coord) | pending | pending | pending | pending | pending | Prefer distinct if practical |
+| P1 | player_scene1 | Scene 1 | Mostafa (coord) | `assets/local_downloads/player_detective/Detective.fbx` | External `Texture.png` from supplied ZIP (8×8); visual check pending | CGTrader Royalty Free (No AI); use only as an incorporated product, do not redistribute raw files | [CGTrader model #2883906](https://www.cgtrader.com/free-3d-models/character/man/low-poly-detective) | pending | Local-only test asset; each teammate must obtain it from CGTrader and place it in the ignored path. Loader uses a static bind pose scaled to 1.8 units if present. Sitting/walking clips were not supplied. |
 | P2 | player_scene2 | Scene 2 | Mostafa (coord) | pending | pending | pending | pending | pending | PDF may allow one shared player — document final choice |
 
 ## Smoke-test only (not a submission environment asset)

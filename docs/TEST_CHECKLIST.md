@@ -101,7 +101,7 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 | B19 | Scene switch clears override | `cancel` + `releaseOverride` | **pass** (Ahmed VS stub path, 2026-12-05); full Yousef interact still **pending** |
 | B20 | Player visible TP + fixed | cyan proxy / future model | **pass** (Ahmed VS cyan proxy, 2026-12-05) |
 | B21 | Player hidden in FP | `shouldDrawBody` false | **pass** (console + Ahmed VS, 2026-12-05) |
-| B22 | Real imported player model | `playerModelIndex >= 0` | **pending** — Mostafa asset not available |
+| B22 | Real imported player model | `playerModelIndex >= 0` | **pending runtime verification** — Scene 1 loads local Detective FBX when present; Scene 2 coordination pending |
 | B23 | Startup math + horror tests | still PASS | **PASS** (smoke log) |
 | B24 | Debug + Release x64 | Succeed | **PASS** (Batch 2.1 machine) |
 

@@ -376,6 +376,17 @@ inline unsigned int TextureFromFile(const char* path, const std::string& directo
                 filename = fallbackFilename;
         }
     }
+    if (!data) {
+        const std::string texturePath(path);
+        const std::size_t separator = texturePath.find_last_of("/\\");
+        if (separator != std::string::npos) {
+            const std::string fallbackFilename =
+                directory + '/' + texturePath.substr(separator + 1);
+            data = stbi_load(fallbackFilename.c_str(), &width, &height, &nrComponents, 0);
+            if (data)
+                filename = fallbackFilename;
+        }
+    }
     if (data)
     {
         GLenum format = GL_RGB;
