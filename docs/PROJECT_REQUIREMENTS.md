@@ -42,12 +42,12 @@ Owners: Ahmed | Yousef | Mostafa | Mohamed | Team
 | R27 | Buttons: Top, Front, Side, Perspective | 3 | Ahmed | Four controls | pending |
 | R28 | Each fixed view frames whole scene | 3 | Ahmed | Ortho framing | pending |
 | R29 | Player movable in every view; return to normal navigation | 3 | Ahmed | Move under Top/Front/Side | pending |
-| R30 | ≥3 light sources, each different type (dir/point/spot) | 3 | Mohamed | Visual each type | pending |
-| R31 | Lighting calculated in shaders; visible on textured models | 3 | Mohamed | Lit textures | pending |
-| R32 | Light color intensities change (keys or automatic) | 3 | Mohamed | Intensity animation | pending |
+| R30 | ≥3 light sources, each different type (dir/point/spot) | 3 | Mohamed | Visual each type | code done; Scene 2 each type captured in temporary isolated-light builds |
+| R31 | Lighting calculated in shaders; visible on textured models | 3 | Mohamed | Lit textures | code and Scene 2 textured-wall capture pass |
+| R32 | Light color intensities change (keys or automatic) | 3 | Mohamed | Intensity animation | code done; starts OFF and L toggles it; manual key check pending |
 | R33 | Horror toggle any scene/anytime | 4 | Ahmed input + all systems | H key both scenes | pending |
 | R34 | Horror: camera movement | 4 | Ahmed | Shake visible | pending |
-| R35 | Horror: light effects & animations | 4 | Mohamed | Creepy lights | pending |
+| R35 | Horror: light effects & animations | 4 | Mohamed | Creepy lights | code and startup state tests pass; manual visual check pending |
 | R36 | Horror: autonomous object animations | 4 | Yousef | Objects move alone | pending |
 | R37 | OpenGL 3.3+ core with own vertex/fragment shaders | 5 | Team | Context + GLSL | done (foundation uses 4.3) |
 | R38 | Submission: zero compile errors | 5 | Team | Clean build | in_progress |

@@ -27,7 +27,7 @@
 #include "InteractiveProps.h"
 
 static AppState g_app{};
-static bool g_lightingAnimationEnabled = false;
+static bool g_lightingAnimationEnabled = false; // Press L to animate the point light intensity.
 
 struct SceneRenderSetup {
     SceneViewBounds viewBounds{};
@@ -226,6 +226,15 @@ static bool runHorrorLightingStateTests()
         return glm::length(a - b) < 1e-5f;
     };
 
+    // Test animation without changing the saved scene lights.
+    SceneLighting animated = s1.info.lights;
+    Lighting::updateAnimatedIntensities(animated, 1.0f);
+    if (nearlyEqual(animated.point.diffuse, s1Point) ||
+        !nearlyEqual(s1.info.lights.point.diffuse, s1Point)) {
+        std::cerr << "Lighting test fail: animation must change only the frame copy\n";
+        ok = false;
+    }
+
     {
         SceneLighting f1 = Lighting::evaluateForFrame(s1.info.lights, true, 1.0f);
         if (nearlyEqual(f1.point.diffuse, s1Point)) {
@@ -271,8 +280,8 @@ static bool runHorrorLightingStateTests()
         ok = false;
     }
 
-    if (nearlyEqual(s1Point, s2Point)) {
-        std::cerr << "Horror test fail: Scene1/Scene2 baselines should differ for this smoke test\n";
+    if (!nearlyEqual(s1Point, s2Point)) {
+        std::cerr << "Horror test fail: Scene1/Scene2 baselines should match for shared lighting\n";
         ok = false;
     }
 
@@ -944,7 +953,7 @@ int main()
     if (!InteractiveProps::initScreen())
         std::cerr << "Monitor screen textures failed — screen stays black\n";
 
-    std::cout << "Ahmed Batch 3 ready. Controls: WASD, arrows, F1-F4 / buttons, 1/2 scenes, H horror shake, Esc quit."
+    std::cout << "Ahmed Batch 3 ready. Controls: WASD, arrows, F1-F4 / buttons, 1/2 scenes, L toggle lighting animation (starts OFF), H horror mode, Esc quit."
               << std::endl;
 
     CameraViewMode lastLoggedView = g_app.cameraView;
