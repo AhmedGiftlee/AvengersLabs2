@@ -93,9 +93,11 @@ void processEdgeTriggered(GLFWwindow* window, AppState& state)
     const bool lDown = glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS;
     s_lightingPressedEdge = edge(lDown, s_lWasDown);
 
-    if (edge(glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS, s_1WasDown))
+    // Law el player masek el phone (Yousef), 1/2 bykteb arqam fel phone mesh by8ayar el scene.
+    const bool phoneOpen = Interaction::isPhoneOpen(state);
+    if (edge(glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS, s_1WasDown) && !phoneOpen)
         switchScene(state, SceneId::Scene1);
-    if (edge(glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS, s_2WasDown))
+    if (edge(glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS, s_2WasDown) && !phoneOpen)
         switchScene(state, SceneId::Scene2);
 
     // Single shared flag — no separate CameraController horror mirror.

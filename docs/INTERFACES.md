@@ -155,7 +155,7 @@ namespace UI {
 
 ---
 
-## Interaction / Animation — Yousef — stub / partial
+## Interaction / Animation — Yousef — implemented (visual acceptance pending)
 
 `src/Interaction.cpp` is **Yousef-owned**. Ahmed Batch 2.1 keeps it at the Batch 1 baseline (no Ahmed edits in that file).
 
@@ -168,6 +168,29 @@ See `docs/YOUSEF_CANCEL_HANDOFF.md` for the optional `savedView` restore diff aw
 3. **Repeated `requestOverride`:** pose only; does not touch AppState camera fields.
 4. **On end (Yousef):** restore object → `releaseOverride()` → restore `cameraView = savedView`.
 5. **Scene switch (Ahmed Input):** call `Interaction::cancel` → always `releaseOverride` → if was interacting, Ahmed currently restores `savedView` in Input → activate scene → spawn + clamp. Horror flag preserved.
+
+### Scene 1 special interactions (Yousef, 2026-12-09)
+
+Additive changes to shared contracts (nothing existing was renamed or removed):
+
+| Where | Addition | Purpose |
+|-------|----------|---------|
+| `Common.h` `AnimationType` | `DoorCreak`, `PhonePickup`, `MonitorPower`, `FanSwitch` | Scene 1 interactions |
+| `Common.h` `SceneObject` | `pivotOffset` | Local pivot for rotate animations (door hinge) |
+| | `holdUntilKeyPressed` | Object stays open until E is pressed again (phone, monitor) |
+| | `spinAngleDeg` | Continuous fan spin; `Scene.cpp` `drawObject` adds it to rotation Y |
+| | `skipHorrorMotion` | Horror autonomous motion leaves this object still (phone base) |
+| `Common.h` `InteractionState` | `activeType`, `progress`, `holding`, `releasing`, `phoneDigits`, `phoneCallBlocked` | Hold/release flow and phone dialing |
+| `Common.h` `AppState` | `fanOn` | Scene 1 ceiling fans, toggled by the wall switch |
+| `Interaction.h` | `isPhoneOpen`, `processPhoneKeys` | Phone input |
+| new `InteractiveProps.*` | fan split + spin, phone-handset split, monitor screen | Yousef-owned |
+
+Integration hooks in other members' files (small, marked with comments):
+
+- `Input.cpp` (Ahmed): keys 1/2 do **not** switch scenes while `Interaction::isPhoneOpen` — the digits go to the phone.
+- `main.cpp` (Ahmed): Esc does not quit while the phone is up; calls `processPhoneKeys`, `updateFans`, `initScreen` / `drawMonitorScreen` (unlit `model` shader) / `shutdownScreen`.
+- `UI.cpp` (Ahmed): font atlas extended to full A–Z, 0–9, `- . !`; phone dial panel and monitor hint drawn while those interactions are open.
+- `Scene1.cpp` (Mostafa): loads the monitor + switch props, splits the fan part into 4 fans (all keep id `fan_cylinder_008`, so the Top-view hide still works) and the phone part into base + `reception_phone_handset`, mirrors the `door_cube_013` handle to the free edge (hinge stays on +Z), and configures the four interactives.
 
 ---
 

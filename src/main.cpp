@@ -24,6 +24,7 @@
 #include "Scene2.h"
 #include "Lighting.h"
 #include "FallbackTextures.h"
+#include "InteractiveProps.h"
 
 static AppState g_app{};
 static bool g_lightingAnimationEnabled = false;
@@ -309,7 +310,8 @@ static const char* cameraModeName(CameraViewMode mode)
 
 static void processAppInput(GLFWwindow* window, int fbW, int fbH)
 {
-    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS)
+    // Esc does not quit while the phone is up (players press it to "close" the phone; E hangs up).
+    if (glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS && !Interaction::isPhoneOpen(g_app))
         glfwSetWindowShouldClose(window, true);
 
     LoadedScene& scene = SceneSystem::activeScene();
@@ -325,6 +327,7 @@ static void processAppInput(GLFWwindow* window, int fbW, int fbH)
 
     if (Input::wasInteractPressed())
         Interaction::tryStart(g_app, SceneSystem::activeScene().info);
+    Interaction::processPhoneKeys(window, g_app);
 }
 
 int main()
@@ -938,6 +941,8 @@ int main()
     {
         std::cout << "Shader 'ui' linked=" << (UI::isReady() ? "yes" : "NO") << std::endl;
     }
+    if (!InteractiveProps::initScreen())
+        std::cerr << "Monitor screen textures failed — screen stays black\n";
 
     std::cout << "Ahmed Batch 3 ready. Controls: WASD, arrows, F1-F4 / buttons, 1/2 scenes, H horror shake, Esc quit."
               << std::endl;
@@ -955,6 +960,7 @@ int main()
         processAppInput(window, fbW, fbH);
         Interaction::update(g_app, SceneSystem::activeScene().info, g_app.deltaTime);
         Animation::updateHorrorAutonomous(SceneSystem::activeScene().info, currentFrame, g_app.horrorEnabled);
+        InteractiveProps::updateFans(SceneSystem::scene1().info, g_app.fanOn, g_app.deltaTime);
 
         // Derive temporary horror lights; do not mutate SceneInfo::lights.
         // Animate a temporary copy so both scenes keep their authored light settings.
@@ -1006,6 +1012,12 @@ int main()
         if (Player::shouldDrawBody(g_app))
             drawPlayerRepresentation(lightingShader, scene, g_app.player);
 
+        // Monitor screen glows, so it uses the unlit model shader (Yousef).
+        modelShader.use();
+        modelShader.setMat4("projection", cam.projection);
+        modelShader.setMat4("view", cam.view);
+        InteractiveProps::drawMonitorScreen(modelShader, scene.info, g_app);
+
         // UI after 3D — restores depth/blend so the next frame's 3D stays correct.
         UI::draw(g_app, fbW, fbH);
 
@@ -1015,6 +1027,7 @@ int main()
     }
 
     UI::shutdown();
+    InteractiveProps::shutdownScreen();
     shutdownPlayerProxyMesh();
     SceneSystem::shutdownScenes();
     FallbackTextures::shutdown();

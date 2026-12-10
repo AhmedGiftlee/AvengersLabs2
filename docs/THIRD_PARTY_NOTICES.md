@@ -41,6 +41,11 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 - Keep `assets/models/backpack/source_attribution.txt` whenever the backpack is extracted locally.
 - Prefer adding real LICENSE files under `third_party/licenses/` once obtained from upstream, without claiming university endorsement.
 
+### Scene 1 interaction props (assets/models/scene1/)
+
+- `computer_monitor/` ([Grab3D computer monitor](https://grab3d.com/models/electronics/computer-monitor/)) and `light_switch/` ([Grab3D light switch](https://grab3d.com/models/electronics/light-switch/)) are CC0 1.0 (public domain); each folder keeps the original `LICENSE.txt`.
+- The Windows-style monitor screen is generated in code (`InteractiveProps.cpp`); no image asset or logo file is used.
+
 ### Scene 2 operating room (assets/models/scene2/operating_room/)
 
 - Model by Chenchanchong, licensed under CC BY 4.0; preserve LICENSE.txt and source_attribution.txt.

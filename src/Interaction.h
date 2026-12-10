@@ -3,6 +3,8 @@
 
 #include "Common.h"
 
+struct GLFWwindow;
+
 // Yousef owns Interaction.* — proposed interface.
 namespace Interaction {
     // Uses logical player position/forward, not the overhead camera eye.
@@ -16,6 +18,12 @@ namespace Interaction {
     void cancel(AppState& app, SceneInfo& scene);
 
     bool isActive(const AppState& app);
+
+    // True while the phone is picked up: number keys dial instead of switching scenes.
+    bool isPhoneOpen(const AppState& app);
+
+    // Call once per frame. 0-9 add a digit, Backspace deletes, Enter calls.
+    void processPhoneKeys(GLFWwindow* window, AppState& app);
 }
 
 #endif

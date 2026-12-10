@@ -8,7 +8,9 @@ Shared keyboard mapping. Continuous = held; single-press = edge-triggered.
 | A / D | Move left / right (XZ, facing-relative) | Held | Ahmed |
 | Arrow Left / Right | Turn yaw | Held | Ahmed |
 | Arrow Up / Down | Look pitch (−89…+89°); also tilts third-person orbit | Held | Ahmed |
-| E | Interact | **Single-press (edge)** | Ahmed input → Yousef interaction |
+| E | Interact (press again to hang up the phone / turn off the monitor) | **Single-press (edge)** | Ahmed input → Yousef interaction |
+| 0–9 (and numpad) | **Phone only:** dial digits while the handset is picked up | Edge | Yousef |
+| Enter / Backspace | **Phone only:** call ("PHONE IS BLOCKED NOW") / delete last digit | Edge | Yousef |
 | 1 | Switch to Scene 1 (no-op if already Scene 1) | Edge | Ahmed |
 | 2 | Switch to Scene 2 (no-op if already Scene 2) | Edge | Ahmed |
 | H | Toggle horror flag | Edge | Ahmed (+ Mohamed lights, Yousef objects) |
@@ -40,6 +42,7 @@ While an interaction camera override is active, F1–F4 and UI buttons are **ign
 ## Conflict-resolution rules
 
 1. **E is reserved for interaction.**
+1b. **While the phone is picked up, 1/2 dial digits instead of switching scenes, and Esc does not quit.** After hanging up (E), 1/2 and Esc work normally again.
 2. Interaction eligibility uses **logical player position + forwardXZ**, not the overhead camera eye.
 3. Scene switch during an active interaction: **cancel → restore object (Yousef) → release camera override → switch → spawn**.
 4. Horror remains toggleable during interactions.
