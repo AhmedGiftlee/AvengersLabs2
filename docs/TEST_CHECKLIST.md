@@ -32,13 +32,13 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
 | M1 | 8 env models Scene 1 | Count unique files | pending |
-| M2 | 8 env models Scene 2 | Count unique imported objects | **pass locally** — the supplied local Dr Room loads 51 separate mesh-bearing nodes; clean clones use the tracked combined fallback unless the ignored GLB is supplied |
+| M2 | 8 env models Scene 2 | Count unique imported objects | **Needs team interpretation** — the Dr Room supplies 51 built-in mesh-bearing nodes from one model; confirm with Ahmed whether those nodes satisfy the brief's unique imported-model count |
 | M3 | No repeats within/between scenes | Registry audit | pending |
 | M4 | Ground textured both scenes | Not flat untextured | **pass locally** — textured floor/room surfaces visible in Scene 1 Top and Scene 2 perspective captures (2026-12-10) |
 | M5 | Player textured | Visible in 3rd person | pending |
 | M6 | Waiting-room OBJ split | 51 independent OBJ files; all 475,605 source face records retained and local indices valid | pass — splitter output checked 2026-12-06; Assimp/runtime load pending |
 | M7 | Waiting-room diffuse maps | All 12 MTL diffuse images resolve and render (not magenta) | path check pass — 30 MTL references resolve to 12 local files (2026-12-06); visual/runtime check pending |
-| M8 | Scene 2 local Dr Room GLB | C++ Assimp loader creates separate objects from mesh-bearing nodes, loads embedded textures, expands the shell, keeps desk contents grouped, and places the player inside; fixed views recognize the shell ID | **pass locally** — 51 nodes loaded; Debug/Release startup passed; room/floor/walls/furniture were visually checked. Mesh bounds now place the sink edge at Z=4.149 against the inner wall at Z=4.15, with the pipe anchored to the sink. The GLB is ignored by Git. |
+| M8 | Scene 2 Dr Room GLB | C++ Assimp loader creates separate objects from mesh-bearing nodes, loads embedded textures, expands the shell, keeps desk contents grouped, and places the player inside; fixed views recognize the shell ID | **PASS Debug + Release startup** — 51 built-in room objects load from the repository model path; room appearance in Scene 2 still needs a direct visual check. |
 
 ## Navigation / scenes
 
@@ -101,13 +101,13 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 | B19 | Scene switch clears override | `cancel` + `releaseOverride` | **pass** (Ahmed VS stub path, 2026-12-05); full Yousef interact still **pending** |
 | B20 | Player visible TP + fixed | cyan proxy / future model | **pass** (Ahmed VS cyan proxy, 2026-12-05) |
 | B21 | Player hidden in FP | `shouldDrawBody` false | **pass** (console + Ahmed VS, 2026-12-05) |
-| B22 | Real imported player model | `playerModelIndex >= 0` | **pending runtime verification** — Scene 1 loads local Detective FBX when present; Scene 2 coordination pending |
+| B22 | Real imported player model | `playerModelIndex >= 0` | **PASS Debug + Release startup** — shared Detective FBX loaded from the repository model path for Scene 1 and Scene 2 |
 | B23 | Startup math + horror tests | still PASS | **PASS** (smoke log) |
 | B24 | Debug + Release x64 | Succeed | **PASS** (Batch 2.1 machine) |
 
 ## Interactions (×8)
 
-No local Dr Room nodes are configured for interaction. The tracked fallback model also has no separate Scene 2 interactions; the four-interaction target is still pending.
+No Dr Room nodes currently have E interactions configured; the four-interaction target is still pending with Youssef under the team split.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
@@ -185,3 +185,15 @@ No local Dr Room nodes are configured for interaction. The tracked fallback mode
 | COL-FIX2 | C04F second box actually covers first fallback candidate; C08 production horror-enabled near-wall frame checks collision, player state, repeatability, restoration | **PASS** Debug + Release startup; manual visual check pending |
 | COL-v143 | Optional final Debug x64 v143 toolset override, project default stays v145 | **PASS** build and startup suites |
 | COL-V | Walk into desks/walls both scenes; TP camera pulls in near walls; H on near wall; door E framing | **pending manual Visual Studio** |
+
+## 2026-12-11 tracked asset startup repair
+
+| Check | Result |
+|-------|--------|
+| Scene 1 tracked asset path | **PASS** — manifest, split OBJs, MTL, and textures load from `assets/models/local_downloads/scene1_waiting_room/` |
+| Scene 2 room source | **PASS** — Dr Room GLB at the repository model path loads 51 built-in room objects; no alternate room fallback remains |
+| Shared Detective model | **PASS** — Debug and Release logs confirm the same tracked FBX loads for both scenes |
+| Debug x64 rebuild + startup suites | **PASS**; existing LNK4098 warning only |
+| Release x64 rebuild + startup suites | **PASS**; no warnings |
+| Scene 1 visual | **PASS** — Detective visible in the waiting room |
+| Scene 2 visual | **Pending** — automation key input did not switch the visible app; direct manual view remains to confirm framing and textures |

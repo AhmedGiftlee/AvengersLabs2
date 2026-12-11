@@ -1,6 +1,7 @@
 # Project status
 
 Last updated: 2026-12-10 (lighting integration, Scene 2 local-room visual check, and Debug/Release verification)
+Last updated: 2026-12-11 (repository model assets, shared Detective loader, single Scene 2 Dr Room, Debug/Release startup verified)
 Last updated: 2026-12-11 (Ahmed final camera basis and regression fixtures; Debug/Release startup verified)
 Last updated: 2026-12-11 (Ahmed zero-space camera fallback hotfix — validated eye candidates)
 Last updated: 2026-12-11 (Ahmed collision Codex corrections: Scene2 furniture, safe camera clamp, interaction eye)
@@ -10,7 +11,17 @@ Last updated: 2026-12-09 (Scene 2 separate props removed; targets incomplete)
 Last updated: 2026-12-09 (fixed camera cutaway implementation and startup validation)
 Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
-## Latest verified snapshot — 2026-12-10
+## Latest verified integration — 2026-12-11
+
+- Scene 1 loads its tracked split room files from `assets/models/local_downloads/scene1_waiting_room/`; clean-checkout startup no longer depends on the ignored `assets/local_downloads/` staging folder.
+- Scene 2 loads only `assets/models/scene2/dr_room/Opration_Theater.glb`. C++ loads 51 built-in room objects from that GLB; if node splitting fails, it uses the same GLB as one object. The former `assets/models/scene2/operating_room/` fallback is removed from the working copy.
+- Both scenes use `SceneSystem::loadPlayerModel` in `src/Scene.cpp`, which loads the Detective FBX and textures from `assets/models/player/detective/`. The imported character is a static bind pose; neither supplied file contains a walking animation.
+- Mohamed reports separate permission to include the supplied Detective and Dr Room files in this repository. The permission document is not stored here; see `docs/THIRD_PARTY_NOTICES.md`.
+- Debug and Release x64 rebuilds **PASS**. Both executables started with OpenGL 4.3; model, lighting, and UI shaders linked; both scenes and both Detective instances loaded; all startup suites passed. Debug shows the existing `LNK4098` warning; Release is clean.
+- The visible Scene 1 run showed the waiting room and Detective model. The automation key input did not switch to Scene 2, so Scene 2's appearance still needs a direct manual view in Visual Studio; its GLB loading is verified by the startup log.
+- No commit or push was made.
+
+## Historical verified snapshot — 2026-12-10
 
 - Mohamed's Scene 2 now uses the same normal `SceneLighting` values as Scene 1. The lighting shader applies directional, point, and spot lights to textured models and receives the camera eye calculated from the current render view, including camera overrides.
 - Lighting animation starts off; `L` toggles the point-light color animation. The startup check confirms the helper changes only a temporary copy. Horror lighting also uses a temporary copy from `AppState::horrorEnabled`, so switching scenes or toggling horror does not overwrite either scene's saved normal lights. State tests passed in both builds.
@@ -27,13 +38,10 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 - **Batch 3.1:** C13 restore vs pre-override baseline; C14 uses `Input::switchScene`; removed redundant horror setter; handoff manual steps; `docs/SUBMISSION_PACKAGING.md`.
 - **Collision (Ahmed):** `src/Collision.h` / `src/Collision.cpp` — AABB solids (wall slabs + furniture), X/Z slide player move, third-person boom pull-in, horror re-clamp. Guide: `docs/AHMED_COLLISION_GUIDE.md`.
 - Lab 4–based VS solution; C++17 / v143 / x64 Debug+Release.
-- The tracked Scene 2 fallback uses the CC BY 4.0 operating-room glTF; model transforms and base-color textures are enabled, with runtime appearance pending visual verification.
-- The C++ Assimp loader expands the local Dr Room shell across X/Z, keeps desk contents grouped with their desk, shifts the sink and its pipe 0.27 units toward the inner +Z wall, and places the player inside the room. It loads the GLB's embedded textures and makes each mesh-bearing node a scene object. The sink/wall contact is checked from mesh bounds; a direct close-up visual check remains useful.
-- Mohamed's branch prefers the local CGTrader Dr Room GLB when present and falls back to the tracked CC BY room on clean clones. The original GLB is git-ignored, so a clean clone uses the tracked fallback unless the local model is supplied.
-- The local Dr Room preparation script now doubles the previous wall/floor/ceiling shell size across X/Z and moves built-in object positions proportionally while keeping each mesh at its authored size. Scene 2 bounds were widened for the larger shell; runtime fit and door alignment still need a visual check.
-- The tracked Scene 2 fallback uses the CC BY 4.0 operating-room glTF; its runtime appearance was inspected in captured frames on 2026-12-09.
-- Mohamed's branch now prefers the locally prepared CGTrader Dr Room glTF when present and falls back to the tracked CC BY room on clean clones. The conversion and external texture paths were verified; runtime appearance is still pending.
-- Scene 2 loads 51 mesh-bearing room nodes from the local GLB, including built-in furnishings. Whether these nodes satisfy the separate imported-model count still needs coordinator confirmation. No E interactions are configured in this branch; interaction setup belongs to Youssef under the current team split.
+- The Dr Room loader expands the room across X/Z, keeps desk contents grouped with their desk, shifts the sink and pipe toward the inner +Z wall, and places the player inside the room. It loads the GLB's embedded images and makes each mesh-bearing node a scene object.
+- Scene 2 uses no alternate room fallback. If node splitting fails, it loads the same Dr Room GLB as one model.
+- The shared C++ player loader reads the same Detective FBX for Scene 1 and Scene 2; the model is a static bind pose.
+- Scene 2 loads 51 mesh-bearing room nodes from the Dr Room GLB, including built-in furnishings. No E interactions are configured in this branch; interaction setup belongs to Youssef under the current team split.
 
 ## Build / run
 
@@ -80,7 +88,7 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 | Shader link | `model`, `lighting`, and `ui` linked=yes in Debug and Release |
 | Startup suites incl. horror camera, fixed framing, cutaway dispatch | **PASS** in Debug and Release on 2026-12-09 |
 | Batch 3 horror visual | **NOT VERIFIED by agent** — see `AHMED_HANDOFF.md` manual steps |
-| Model load | Scene 1 loaded 51 objects; tracked Scene 2 room loaded 90 Assimp meshes. Local Dr Room runtime remains unverified. |
+| Model load | Latest run: Scene 1 loaded 57 objects; Dr Room loaded 51 built-in room objects; shared Detective loaded in both scenes. |
 | Horror lighting **state** | PASS |
 | Visual objectTint / lighting on models | **pending / NOT VERIFIED** |
 | Teammate assets / interact | **pending** |

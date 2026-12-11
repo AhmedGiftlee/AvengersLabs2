@@ -1,6 +1,6 @@
 # Third-party and sample-asset notices
 
-**Status (2026-12-02):** Redistribution rights for university-bundled binaries and the backpack sample are **not fully established** for a public GitHub repo. Those files are kept **local** (gitignored) and installed via `scripts/setup_deps.ps1` from the course Lab 4 ZIP in `_reference/`.
+**Status (2026-12-11):** Redistribution rights for university-bundled binaries and the backpack sample are **not fully established** for a public GitHub repo. Those files are kept **local** (gitignored) and installed via `scripts/setup_deps.ps1` from the course Lab 4 ZIP in `_reference/`.
 
 Do **not** invent licenses. Do **not** assume course materials may be republished.
 
@@ -46,20 +46,17 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 - `computer_monitor/` ([Grab3D computer monitor](https://grab3d.com/models/electronics/computer-monitor/)) and `light_switch/` ([Grab3D light switch](https://grab3d.com/models/electronics/light-switch/)) are CC0 1.0 (public domain); each folder keeps the original `LICENSE.txt`.
 - The Windows-style monitor screen is generated in code (`InteractiveProps.cpp`); no image asset or logo file is used.
 
-### Scene 1 player model (local-only)
+### Shared Detective player model (`assets/models/player/detective/`)
 
 - Detective model #2883906 is listed on [CGTrader](https://www.cgtrader.com/free-3d-models/character/man/low-poly-detective) as free under its Royalty Free License (No AI).
-- CGTrader's [Royalty Free License guidance](https://help.cgtrader.com/hc/en-us/articles/360015124437-Royalty-Free-License) limits use to an incorporated product and requires that others cannot retrieve the model as a standalone asset. Do not commit or distribute the raw FBX, OBJ, or texture files.
-- The project looks for `assets/local_downloads/player_detective/Detective.fbx`, which is gitignored. Teammates must obtain the asset themselves from CGTrader and put the FBX and `Texture.png` in that folder. The project does not download assets at runtime.
-- The supplied FBX contains a rig but no sitting/walking clips; the current model path renders a static bind pose.
+- CGTrader's [Royalty Free License guidance](https://help.cgtrader.com/hc/en-us/articles/360015124437-Royalty-Free-License) limits use to an incorporated product and requires that others cannot retrieve the model as a standalone asset. Those standard terms do not authorize publishing raw model files; the separate permission reported below is the basis for including them here.
+- Mohamed reports that permission was granted to include the supplied Detective files in this project repository. This is a user-reported permission statement; a separate permission document is not stored here, and the CGTrader standard license alone does not grant raw-model redistribution.
+- The C++ loader reads `Detective.fbx` and texture files from `assets/models/player/detective/`. No download or Python step is required to build or run the application.
+- The supplied FBX contains a rig but no sitting/walking clips; the current shared player loader renders a static bind pose in both scenes.
 
-### Scene 2 operating room (assets/models/scene2/operating_room/)
-
-- Model by Chenchanchong, licensed under CC BY 4.0; preserve LICENSE.txt and source_attribution.txt.
-- The project samples base-color textures with its Phong shader; normal, metallic-roughness, and transmission maps are not sampled.
-
-### Dr Room model (assets/local_downloads/scene2_dr_room/)
+### Scene 2 Dr Room (`assets/models/scene2/dr_room/`)
 
 - Model by CraftedIn3D from [CGTrader](https://www.cgtrader.com/free-3d-models/interior/office-interior/dr-room); the listing identifies the license as Royalty Free (no AI).
-- CGTrader's Royalty Free terms allow use as an incorporated product and prohibit redistribution of the model as a standalone file. Software projects must also take reasonable steps to prevent users from retrieving the model. Keep the original GLB gitignored, and do not include it in a public repository or distributable build without written permission.
-- The GLB contains embedded PNG images. The C++ Assimp loader reads those embedded images at runtime; this does not grant redistribution rights.
+- CGTrader's Royalty Free terms allow use as an incorporated product and prohibit redistribution of the model as a standalone file. The model file is included in this branch based on Mohamed's report that permission was granted for inclusion in this project repository. This is a user-reported permission statement; a separate permission document is not stored here, and the standard license alone does not grant raw-model redistribution.
+- The repository copy of the GLB contains embedded PNG images. The C++ Assimp loader reads those images at runtime.
+- `assets/models/scene2/operating_room/` was the previous room fallback and has been removed. Scene 2 now loads only the Dr Room asset.
