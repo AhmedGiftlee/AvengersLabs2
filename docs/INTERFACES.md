@@ -143,6 +143,7 @@ struct CollisionSolid { Aabb world; std::string objectId; bool architecture; };
 namespace Collision {
     void rebuildSolids(const LoadedScene& scene);
     const std::vector<CollisionSolid>& solids();
+    void setDiagnosticsEnabled(bool enabled); // Ahmed-only development logging; default false
     void movePlayer(PlayerState&, const glm::vec3& worldMoveDir, float dt,
                     const SceneBounds&, const std::vector<CollisionSolid>&);
     glm::vec3 resolveThirdPersonEye(const glm::vec3& focus, const glm::vec3& desiredEye,
@@ -155,6 +156,7 @@ namespace Collision {
 |----------|--------|
 | Room shells | Always four wall slabs. `operating_room*` also adds **per-mesh furniture** AABBs (size/height filtered). Never one room-filling AABB |
 | Rebuild | Call after animations each frame; scene switch uses active scene |
+| Named sections | Scene 1 reception uses seven local boxes: the intended south-back opening stays clear, and `south_front_bridge` blocks the front gap Ahmed identified as nonwalkable. Chair rows use local boxes. All use the draw matrix. Dr Room node 11 uses both mesh bounds, including its overhead camera box. `objectId` may include `#section` or `_mesh_N` for diagnostics |
 | Camera | TP boom uses safeMax (never force `minDistance` into a wall). Override uses `resolveInteractionEye` only |
 | Cutaway | Render-only; architecture slabs still block movement |
 

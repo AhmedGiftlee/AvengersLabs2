@@ -3,12 +3,16 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <iostream>
 #include <glm/gtc/matrix_transform.hpp>
 
 namespace {
     Collision::PlayerSettings s_player{};
     Collision::CameraSettings s_camera{};
     std::vector<CollisionSolid> s_solids;
+    bool s_diagnosticsEnabled = false;
+    SceneId s_sceneId = SceneId::Scene1;
+    std::string s_lastRejectedCollider;
 
     bool isFloorLike(const std::string& id)
     {
@@ -226,7 +230,8 @@ namespace {
     }
 
     void appendPerMeshFurniture(const LoadedScene& scene, const SceneObject& object,
-                                float feetY, std::vector<CollisionSolid>& out)
+                                float feetY, std::vector<CollisionSolid>& out,
+                                bool keepOverheadForCamera = false)
     {
         if (object.modelIndex < 0 || object.modelIndex >= static_cast<int>(scene.models.size()))
             return;
@@ -240,7 +245,8 @@ namespace {
             const Aabb local = meshLocalAabb(mesh);
             const Aabb world = aabbFromLocalCorners(local.min, local.max, M);
             ++meshIndex;
-            if (!isFurnitureSizedMesh(world, scene.info.bounds, feetY))
+            if (!world.valid() || (!keepOverheadForCamera
+                && !isFurnitureSizedMesh(world, scene.info.bounds, feetY)))
                 continue;
 
             CollisionSolid solid;
@@ -249,6 +255,81 @@ namespace {
             solid.architecture = false;
             out.push_back(solid);
         }
+    }
+
+    void appendReceptionSections(const LoadedScene& scene, const SceneObject& object,
+                                 std::vector<CollisionSolid>& out)
+    {
+        if (object.modelIndex < 0 || object.modelIndex >= static_cast<int>(scene.models.size())
+            || !scene.models[object.modelIndex] || scene.models[object.modelIndex]->meshes.empty())
+            return;
+
+        // El reception mesh U-shaped; box wa7ed kan bey2fel el fat7atein.
+        // El arkam local men reception_cube_001.obj; nafs model matrix lel render w animation.
+        struct Section { const char* name; glm::vec3 min; glm::vec3 max; };
+        const Section sections[] = {
+            {"center", {1.004775f, -0.754112f, -0.921892f}, {3.004775f, 0.754112f, 1.078108f}},
+            {"north_front", {0.612904f, -0.754112f, 2.235382f}, {3.004775f, 0.754112f, 4.176397f}},
+            {"north_back", {-3.004775f, -0.754112f, 2.627253f}, {0.612904f, 0.754112f, 4.176397f}},
+            {"south_front", {0.612904f, -0.754112f, -4.176397f}, {3.004775f, 0.754112f, -2.575833f}},
+            // El front counter bayban continuous gamb el phone; ma-nseebsh fat7a hena.
+            {"south_front_bridge", {1.004775f, -0.754112f, -2.575833f}, {3.004775f, 0.754112f, -0.921892f}},
+            // El south back feeh fat7a ben x=-2.640270 w x=-1.052072.
+            {"south_back_west", {-3.004775f, -0.754112f, -4.176397f}, {-2.640270f, 0.754112f, -2.967704f}},
+            {"south_back_east", {-1.052072f, -0.754112f, -4.176397f}, {0.612904f, 0.754112f, -2.967704f}},
+        };
+        const glm::mat4 world = objectWorldMatrix(object);
+        for (const Section& section : sections) {
+            CollisionSolid solid;
+            solid.world = aabbFromLocalCorners(section.min, section.max, world);
+            solid.objectId = object.id + "#" + section.name;
+            out.push_back(solid);
+        }
+    }
+
+    void appendWaitingChairRows(const SceneObject& object, std::vector<CollisionSolid>& out)
+    {
+        // El chairs OBJ feeh rowen beinolhom mamarr; el box el kbeer kan bey2felo.
+        const float rowMinZ[] = {-2.3571455f, 1.2669785f};
+        const float rowMaxZ[] = {-1.2669775f, 2.3571455f};
+        const glm::mat4 world = objectWorldMatrix(object);
+        for (int i = 0; i < 2; ++i) {
+            CollisionSolid solid;
+            solid.world = aabbFromLocalCorners(
+                glm::vec3(-2.386152f, -0.747266f, rowMinZ[i]),
+                glm::vec3(2.386152f, 0.747266f, rowMaxZ[i]), world);
+            solid.objectId = object.id + "#row_" + std::to_string(i);
+            out.push_back(solid);
+        }
+    }
+
+    const CollisionSolid* firstOverlappingSolid(const Aabb& playerBox,
+                                               const std::vector<CollisionSolid>& boxes)
+    {
+        const Aabb test = shrinkPlayerBox(playerBox);
+        for (const CollisionSolid& solid : boxes) {
+            if (solid.world.valid() && Collision::aabbOverlap(test, solid.world))
+                return &solid;
+        }
+        return nullptr;
+    }
+
+    void logRejectedMove(const char* axis, const glm::vec3& playerPosition,
+                         const glm::vec3& step, const CollisionSolid* solid)
+    {
+        if (!s_diagnosticsEnabled || !solid)
+            return;
+        const std::string key = std::to_string(static_cast<int>(s_sceneId)) + solid->objectId + axis;
+        if (key == s_lastRejectedCollider)
+            return;
+        s_lastRejectedCollider = key;
+        const Aabb& b = solid->world;
+        std::cout << "Collision reject scene=" << (s_sceneId == SceneId::Scene1 ? 1 : 2)
+                  << " object=" << solid->objectId << " axis=" << axis
+                  << " min=(" << b.min.x << ',' << b.min.y << ',' << b.min.z << ')'
+                  << " max=(" << b.max.x << ',' << b.max.y << ',' << b.max.z << ')'
+                  << " player=(" << playerPosition.x << ',' << playerPosition.y << ',' << playerPosition.z << ')'
+                  << " move=(" << step.x << ',' << step.y << ',' << step.z << ")\n";
     }
 
     glm::vec3 pushPointOutsideAabb(const glm::vec3& p, const Aabb& box, float margin)
@@ -435,6 +516,12 @@ CameraSettings& cameraSettings() { return s_camera; }
 
 const std::vector<CollisionSolid>& solids() { return s_solids; }
 
+void setDiagnosticsEnabled(bool enabled)
+{
+    s_diagnosticsEnabled = enabled;
+    s_lastRejectedCollider.clear();
+}
+
 void replaceSolidsForTest(std::vector<CollisionSolid> boxes)
 {
     s_solids = std::move(boxes);
@@ -537,12 +624,26 @@ Aabb computeObjectWorldAabb(const LoadedScene& scene, const SceneObject& object)
 void rebuildSolids(const LoadedScene& scene)
 {
     s_solids.clear();
+    s_sceneId = scene.info.id;
     appendWallSlabs(scene.info.bounds, s_solids);
 
     const float feetY = scene.info.playerSpawn.y;
 
     for (const SceneObject& object : scene.info.objects) {
-        // Combined operating_room / wall shell: per-mesh furniture, never one room AABB.
+        if (object.id == "reception_cube_001") {
+            appendReceptionSections(scene, object, s_solids);
+            continue;
+        }
+        if (object.id == "chairs1_cube_003" || object.id == "chairs2_cube_005") {
+            appendWaitingChairRows(object, s_solids);
+            continue;
+        }
+        // Dr Room node 11: keep BOTH mesh boxes. The high part misses the player
+        // vertically, but the third-person camera must still stop at it.
+        if (object.id == "dr_room_node_11") {
+            appendPerMeshFurniture(scene, object, feetY, s_solids, true);
+            continue;
+        }
         if (object.id == "operating_room" || object.id == "operating_room_shell") {
             appendPerMeshFurniture(scene, object, feetY, s_solids);
             continue;
@@ -610,13 +711,20 @@ void movePlayer(PlayerState& player, const glm::vec3& worldMoveDir, float deltaT
 
         tryPos.x += sub.x;
         if (!acceptAxis(tryPos)) {
+            if (s_diagnosticsEnabled)
+                logRejectedMove("X", player.position, sub,
+                                firstOverlappingSolid(playerAabbAt(tryPos), boxes));
             // Law el player hy5bat fe object, bnman3 el movement fel direction di.
             tryPos.x = player.position.x;
         }
 
         tryPos.z += sub.z;
-        if (!acceptAxis(tryPos))
+        if (!acceptAxis(tryPos)) {
+            if (s_diagnosticsEnabled)
+                logRejectedMove("Z", player.position, sub,
+                                firstOverlappingSolid(playerAabbAt(tryPos), boxes));
             tryPos.z = player.position.z;
+        }
 
         player.position = tryPos;
         player.position.x = std::clamp(player.position.x, bounds.minX, bounds.maxX);
