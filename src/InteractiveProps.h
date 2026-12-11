@@ -46,7 +46,7 @@ namespace InteractiveProps {
     // Scene 2 green phone keeps vibrating (ringing) until the player picks it up.
     void updateRingingPhone(SceneInfo& scene, const AppState& app, float timeSec);
 
-    // Text written on the cart paper (shown on screen while the paper is held).
+    // Text written on the cart paper (drawn onto the paper's own texture, with blood stains).
     const std::vector<std::string>& doctorNoteLines();
 
     // Spins every fan part while fanOn is true (speeds up / slows down smoothly).

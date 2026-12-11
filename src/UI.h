@@ -38,6 +38,10 @@ namespace UI {
 
     // True if all four buttons lie fully inside [0,fbW] x [0,fbH].
     bool layoutFitsFramebuffer(int framebufferWidth, int framebufferHeight);
+
+    // 5x7 pixel rows of one font character (bit 4 = left pixel). Used by Yousef's
+    // monitor screen so it can write text with the same font. False if not in the font.
+    bool glyphRows(char c, unsigned char rows[7]);
 }
 
 #endif
