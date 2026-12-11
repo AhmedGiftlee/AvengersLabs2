@@ -249,6 +249,17 @@ Hooks in other members' files:
 - `Interaction::updatePrompt(app, scene, time)` runs every frame in `main.cpp` after `Interaction::update`. It uses the same range + facing test as E (`findNearestEligible`), fills `prompt` with `"PRESS E TO INTERACT WITH <NAME>"`, and makes that object glow softly (`animColor` pulse). While an interaction is active it does nothing.
 - `UI.cpp` draws the prompt in the bottom panel when no interaction is active.
 
+### Scene 1 "call 911" scare (Yousef, 2026-12-11)
+
+- `Common.h`: new `ScareState` (stage 0 none / 1 calling / 2 monitor message / 3 timed horror) stored as `AppState::scare`.
+- Dialing **911** + Enter on the Scene 1 phone starts it (any other number still shows "PHONE IS BLOCKED NOW").
+- `Interaction::updateScare(app, scene1, dt)` runs every frame in `main.cpp`:
+  1. 4 s call ("CALLING..." panel; E is ignored). **Sound hook:** `// TODO (sound)` in `Interaction::processPhoneKeys`, timing `SCARE_CALL_SEC`.
+  2. Phone hangs up, camera override to the monitor; screen shows "YOU SHOULDN'T HAVE DONE THAT" (glitching) and the monitor shakes for 3.5 s.
+  3. `horrorEnabled = true` for 5 s, then restored to its value before the scare.
+- Switching scenes during steps 1–2 cancels the scare. `Interaction::isScareRunning` pauses E and the prompt during steps 1–2.
+- `UI.h/.cpp` (Ahmed): new read-only `UI::glyphRows(char, rows)` so the monitor texture uses the same pixel font; phone panel shows "CALLING..." during step 1.
+
 ## Player model handoff (Ahmed ↔ Mostafa)
 
 | Item | Who | Notes |

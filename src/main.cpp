@@ -319,6 +319,7 @@ static const char* cameraModeName(CameraViewMode mode)
     return "?";
 }
 
+#include "zz_debug_shots.inl"
 static void processAppInput(GLFWwindow* window, int fbW, int fbH)
 {
     // Esc does not quit while the phone is up (players press it to "close" the phone; E hangs up).
@@ -1843,6 +1844,7 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
         glfwGetFramebufferSize(window, &fbW, &fbH);
         processAppInput(window, fbW, fbH);
         Interaction::update(g_app, SceneSystem::activeScene().info, g_app.deltaTime);
+        Interaction::updateScare(g_app, SceneSystem::scene1().info, g_app.deltaTime);
         Interaction::updatePrompt(g_app, SceneSystem::activeScene().info, currentFrame);
         Animation::updateHorrorAutonomous(SceneSystem::activeScene().info, currentFrame, g_app.horrorEnabled);
         InteractiveProps::updateFans(SceneSystem::scene1().info, g_app.fanOn, g_app.deltaTime);
@@ -1910,6 +1912,7 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
 
         // UI after 3D — restores depth/blend so the next frame's 3D stays correct.
         UI::draw(g_app, fbW, fbH);
+        dbgScript(window, fbW, fbH);
 
 
         glfwSwapBuffers(window);

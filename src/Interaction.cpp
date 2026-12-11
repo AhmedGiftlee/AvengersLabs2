@@ -2,6 +2,7 @@
 #include "Animation.h"
 #include "CameraController.h"
 #include "Player.h"
+#include "InteractiveProps.h"
 
 #include <cmath>
 #include <glm/glm.hpp>
@@ -71,6 +72,22 @@ const size_t MAX_PHONE_DIGITS = 12;
 // How far behind the focus camera the player body waits during a close-up.
 const float BODY_BEHIND_CAMERA = 0.9f;
 
+// 911 scare timings (seconds)
+const float SCARE_CALL_SEC = 4.0f;     // room for the 911 call sound
+const float SCARE_MESSAGE_SEC = 3.5f;  // monitor message + violent shake
+const float SCARE_HORROR_SEC = 5.0f;   // horror mode turns itself off after this
+
+// El body beta3 el player kan bey2af odam el focus camera: ne2a3do wara el camera
+// (bara el view). El caller by7afez 3ala el PlayerState w byerga3o ba3d keda.
+void hideBodyBehindCamera(PlayerState& player, const FocusCameraPose& pose)
+{
+    glm::vec3 back = pose.position - pose.target;
+    back.y = 0.0f;
+    back = (glm::length(back) > 0.001f) ? glm::normalize(back) : -Player::forwardXZ(player);
+    player.position = glm::vec3(pose.position.x, player.position.y, pose.position.z)
+                    + back * BODY_BEHIND_CAMERA;
+}
+
 } // namespace
 
 namespace Interaction {
@@ -115,6 +132,10 @@ int findNearestEligible(const SceneInfo& scene, const PlayerState& player)
 
 void tryStart(AppState& app, SceneInfo& scene)
 {
+    // Wa2t el 911 call / el message, E ma7sabsh (mayenfa3sh ye2fel el phone)
+    if (isScareRunning(app))
+        return;
+
     if (app.interaction.active) {
         // Phone/monitor: law el object maftoo7 w mestanny, E tany beyrag3o (hang up / turn off)
         if (app.interaction.holding) {
@@ -154,13 +175,8 @@ void tryStart(AppState& app, SceneInfo& scene)
     const FocusCameraPose pose = focusPoseFor(object);
     CameraController::requestOverride(pose);
 
-    // El body beta3 el player kan bey2af odam el focus camera: ne2a3do wara el camera
-    // (bara el view). savedPlayer byerga3o makano bel zabt lama el interaction te5las.
-    glm::vec3 back = pose.position - pose.target;
-    back.y = 0.0f;
-    back = (glm::length(back) > 0.001f) ? glm::normalize(back) : -Player::forwardXZ(app.player);
-    app.player.position = glm::vec3(pose.position.x, app.player.position.y, pose.position.z)
-                        + back * BODY_BEHIND_CAMERA;
+    // savedPlayer byerga3 el player makano bel zabt lama el interaction te5las.
+    hideBodyBehindCamera(app.player, pose);
 }
 
 void update(AppState& app, SceneInfo& scene, float deltaTime)
@@ -224,6 +240,8 @@ bool isActive(const AppState& app)
 void updatePrompt(AppState& app, SceneInfo& scene, float timeSec)
 {
     app.interaction.prompt.clear();
+    if (isScareRunning(app))
+        return;
 
     // Wa2t el interaction el animation hya elly bet7aded el lon — mane-lmesh 7aga
     if (app.interaction.active)
@@ -269,8 +287,9 @@ void processPhoneKeys(GLFWwindow* window, AppState& app)
         keyEdge(glfwGetKey(window, GLFW_KEY_ENTER) == GLFW_PRESS
                 || glfwGetKey(window, GLFW_KEY_KP_ENTER) == GLFW_PRESS, s_enterWasDown);
 
-    // Law el phone mesh f eed el player (aw byet2fel), el arqam malhash lazma hena
-    if (!isPhoneOpen(app) || app.interaction.releasing)
+    // Law el phone mesh f eed el player (aw byet2fel), el arqam malhash lazma hena.
+    // Wa2t el 911 call kaman el keyboard mat2samsh.
+    if (!isPhoneOpen(app) || app.interaction.releasing || isScareRunning(app))
         return;
 
     InteractionState& phone = app.interaction;
@@ -291,9 +310,94 @@ void processPhoneKeys(GLFWwindow* window, AppState& app)
         phone.phoneCallBlocked = false;
     }
 
-    // Enter = call. Ay rakam yetkatab, el phone blocked (horror touch)
-    if (enterPressed && !phone.phoneDigits.empty())
-        phone.phoneCallBlocked = true;
+    // Enter = call. 911 bybda2 el scare; ay rakam tany el phone blocked (horror touch)
+    if (enterPressed && !phone.phoneDigits.empty()) {
+        if (phone.phoneDigits == "911" && app.scare.stage == 0) {
+            app.scare.stage = 1;
+            app.scare.timer = 0.0f;
+            // TODO (sound): play the 911 call sound here — the scare waits SCARE_CALL_SEC for it.
+        } else {
+            phone.phoneCallBlocked = true;
+        }
+    }
+}
+
+bool isScareRunning(const AppState& app)
+{
+    return app.scare.stage == 1 || app.scare.stage == 2;
+}
+
+void updateScare(AppState& app, SceneInfo& scene1, float deltaTime)
+{
+    ScareState& scare = app.scare;
+    if (scare.stage == 0)
+        return;
+    scare.timer += deltaTime;
+
+    int monitorIndex = -1;
+    for (int i = 0; i < static_cast<int>(scene1.objects.size()); ++i)
+        if (scene1.objects[i].id == InteractiveProps::MONITOR_ID)
+            monitorIndex = i;
+
+    // Law el player 8ayar el scene fe nos el call / el message, ne-lghy el scare
+    if (isScareRunning(app) && app.activeScene != SceneId::Scene1) {
+        if (scare.stage == 2 && monitorIndex >= 0)
+            Animation::restoreObject(scene1.objects[monitorIndex]);
+        scare.stage = 0;
+        return;
+    }
+
+    if (scare.stage == 1) {
+        // Stage 1: "CALLING..." — el phone fel eed lehad ma el sound ye5las
+        if (scare.timer < SCARE_CALL_SEC)
+            return;
+        if (app.interaction.active)
+            finishInteraction(app, scene1); // el phone yet2fel lewa7do
+        if (monitorIndex < 0) {
+            scare.stage = 0;
+            return;
+        }
+        // El camera troo7 lel computer elly gambak, w el body yestakhabba wara el camera
+        const FocusCameraPose pose = focusPoseFor(scene1.objects[monitorIndex]);
+        CameraController::requestOverride(pose);
+        scare.savedPlayer = app.player;
+        hideBodyBehindCamera(app.player, pose);
+        scare.stage = 2;
+        scare.timer = 0.0f;
+        return;
+    }
+
+    if (scare.stage == 2) {
+        // Stage 2: el monitor byetraza3 gamed (violent shake) w 3aleh el message
+        SceneObject& monitor = scene1.objects[monitorIndex];
+        const float t = scare.timer;
+        monitor.animPositionOffset = glm::vec3(0.03f * std::sin(t * 53.0f),
+                                               0.02f * std::sin(t * 71.0f + 1.0f),
+                                               0.03f * std::cos(t * 61.0f));
+        monitor.animRotationOffsetDeg = glm::vec3(3.0f * std::sin(t * 67.0f),
+                                                  4.0f * std::sin(t * 43.0f),
+                                                  5.0f * std::cos(t * 59.0f));
+        if (scare.timer < SCARE_MESSAGE_SEC)
+            return;
+
+        Animation::restoreObject(monitor);
+        CameraController::releaseOverride();
+        app.player = scare.savedPlayer;
+
+        // Ba3d ma el player shaf el message: horror mode yeshta3'al le wa2t mo7added
+        scare.horrorBefore = app.horrorEnabled;
+        app.horrorEnabled = true;
+        scare.stage = 3;
+        scare.timer = 0.0f;
+        return;
+    }
+
+    // Stage 3: horror for SCARE_HORROR_SEC, then back to how it was before the scare
+    if (scare.timer >= SCARE_HORROR_SEC) {
+        app.horrorEnabled = scare.horrorBefore;
+        scare.stage = 0;
+        scare.timer = 0.0f;
+    }
 }
 
 } // namespace Interaction

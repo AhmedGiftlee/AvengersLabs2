@@ -27,7 +27,15 @@ namespace Interaction {
     bool isPhoneOpen(const AppState& app);
 
     // Call once per frame. 0-9 add a digit, Backspace deletes, Enter calls.
+    // Calling 911 starts the scare event instead of "PHONE IS BLOCKED NOW".
     void processPhoneKeys(GLFWwindow* window, AppState& app);
+
+    // Call once per frame with Scene 1: runs the 911 scare
+    // (4 s call -> monitor message + shake -> 5 s horror mode -> back to normal).
+    void updateScare(AppState& app, SceneInfo& scene1, float deltaTime);
+
+    // True while the call or the monitor message is playing (E and prompts are paused).
+    bool isScareRunning(const AppState& app);
 }
 
 #endif

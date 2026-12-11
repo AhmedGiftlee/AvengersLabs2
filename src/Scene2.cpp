@@ -204,8 +204,10 @@ void configureInteractions(LoadedScene& scene)
             object.interactName = "THE PAPER";
             object.animationDurationSec = 1.0f;
             object.holdUntilKeyPressed = true;
-            object.focusCamera.position = object.basePosition + glm::vec3(0.0f, 0.75f, -0.95f);
-            object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.4f, -0.3f);
+            // The held paper ends 0.45 up and 0.35 toward the camera, tilted to face it.
+            // Camera sits 0.4 in front of the paper face so the notes fill the screen.
+            object.focusCamera.position = object.basePosition + glm::vec3(0.0f, 0.62f, -0.71f);
+            object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.45f, -0.35f);
         } else if (object.id == InteractiveProps::CHAIR_ID) {
             ++found;
             object.interactive = true;

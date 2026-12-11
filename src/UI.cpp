@@ -13,7 +13,6 @@
 #include <vector>
 
 #include "shader.h"
-#include "InteractiveProps.h"
 
 namespace {
     std::unique_ptr<Shader> s_shader;
@@ -248,10 +247,15 @@ namespace {
             const std::string number = interaction.phoneDigits.empty()
                 ? "DIAL A NUMBER" : interaction.phoneDigits;
             lines.push_back({ number, 4.0f, 1.0f, 1.0f, 1.0f });
-            if (interaction.phoneCallBlocked)
-                lines.push_back({ "PHONE IS BLOCKED NOW", 3.0f, 1.0f, 0.25f, 0.25f });
-            lines.push_back({ "0-9 DIAL | ENTER CALL | BACKSPACE DELETE | E HANG UP",
-                              2.0f, 0.70f, 0.80f, 0.90f });
+            if (state.scare.stage == 1) {
+                // 911 call (Yousef scare): el player mayenfa3sh ye2fel wa2t el call
+                lines.push_back({ "CALLING...", 3.0f, 0.85f, 0.85f, 0.85f });
+            } else {
+                if (interaction.phoneCallBlocked)
+                    lines.push_back({ "PHONE IS BLOCKED NOW", 3.0f, 1.0f, 0.25f, 0.25f });
+                lines.push_back({ "0-9 DIAL | ENTER CALL | BACKSPACE DELETE | E HANG UP",
+                                  2.0f, 0.70f, 0.80f, 0.90f });
+            }
         } else if (interaction.activeType == AnimationType::MonitorPower && interaction.holding) {
             lines.push_back({ "PRESS E TO TURN THE MONITOR OFF", 2.0f, 0.85f, 0.90f, 0.95f });
         } else if (interaction.activeType == AnimationType::HauntedPhone && !interaction.releasing) {
@@ -261,15 +265,9 @@ namespace {
             lines.push_back({ "PRESS E TO HANG UP", 2.0f, 0.70f, 0.70f, 0.75f });
         } else if (interaction.activeType == AnimationType::DrawerOpen && interaction.holding) {
             lines.push_back({ "PRESS E TO CLOSE THE DRAWER", 2.0f, 0.85f, 0.90f, 0.95f });
-        }
-
-        // The cart paper is shown as a paper sheet: cream background, dark ink, left-aligned.
-        const bool paperStyle = interaction.activeType == AnimationType::PaperPickup && interaction.holding;
-        if (paperStyle) {
-            for (const std::string& text : InteractiveProps::doctorNoteLines())
-                lines.push_back({ text, 2.0f, 0.18f, 0.10f, 0.08f });
-            lines.push_back({ "", 2.0f, 0.0f, 0.0f, 0.0f });
-            lines.push_back({ "PRESS E TO PUT THE PAPER BACK", 1.5f, 0.45f, 0.35f, 0.30f });
+        } else if (interaction.activeType == AnimationType::PaperPickup && interaction.holding) {
+            // El notes maktooba 3ala el wara2a nafsaha (texture) — hena bas el hint
+            lines.push_back({ "PRESS E TO PUT THE PAPER BACK", 2.0f, 0.85f, 0.90f, 0.95f });
         }
         if (lines.empty())
             return;
@@ -289,12 +287,8 @@ namespace {
 
         const float x0 = (static_cast<float>(framebufferWidth) - panelW) * 0.5f;
         const float y0 = 50.0f;
-        if (paperStyle) {
-            pushSolid(solids, x0, y0, x0 + panelW, y0 + panelH, 0.90f, 0.86f, 0.76f, 0.97f);
-        } else {
-            pushSolid(solids, x0, y0, x0 + panelW, y0 + panelH, 0.03f, 0.03f, 0.05f, 0.85f);
-            pushSolid(solids, x0, y0 + panelH - 2.0f, x0 + panelW, y0 + panelH, 0.6f, 0.1f, 0.1f, 1.0f);
-        }
+        pushSolid(solids, x0, y0, x0 + panelW, y0 + panelH, 0.03f, 0.03f, 0.05f, 0.85f);
+        pushSolid(solids, x0, y0 + panelH - 2.0f, x0 + panelW, y0 + panelH, 0.6f, 0.1f, 0.1f, 1.0f);
 
         // First line at the top of the panel, each line centered.
         float y = y0 + panelH - 12.0f;
@@ -302,7 +296,7 @@ namespace {
             const float h = static_cast<float>(kGlyphH) * line.scale;
             y -= h;
             const float w = textWidth(line.text.c_str(), line.scale);
-            const float lineX = paperStyle ? x0 + 16.0f : x0 + (panelW - w) * 0.5f;
+            const float lineX = x0 + (panelW - w) * 0.5f;
             pushText(glyphs, lineX, y, line.scale, line.text.c_str(),
                      line.r, line.g, line.b, 1.0f);
             y -= 10.0f;
@@ -386,6 +380,15 @@ void computeCameraButtonLayout(int framebufferWidth, int framebufferHeight,
         out[2] = { margin, botRowY, btnW, btnH, ids[2], labels[2] };
         out[3] = { margin + btnW + gap, botRowY, btnW, btnH, ids[3], labels[3] };
     }
+}
+
+bool glyphRows(char c, unsigned char rows[7])
+{
+    Glyph glyph{};
+    const bool found = lookupGlyph(c, glyph);
+    for (int i = 0; i < 7; ++i)
+        rows[i] = glyph[i];
+    return found;
 }
 
 bool layoutFitsFramebuffer(int framebufferWidth, int framebufferHeight)

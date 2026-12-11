@@ -1,9 +1,11 @@
 #include "InteractiveProps.h"
+#include "UI.h"
 
 #include <glad/glad.h>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
+#include <cstring>
 #include <cmath>
 #include <functional>
 #include <iostream>
@@ -171,17 +173,21 @@ namespace {
     unsigned int s_blackTexture = 0;
     unsigned int s_bootTexture = 0;
     unsigned int s_desktopTexture = 0;
+    unsigned int s_scareTexture[2] = { 0, 0 }; // 911 scare message (normal + glitched)
 
     // Simple RGB image where row 0 is the BOTTOM (same as OpenGL texture rows).
     struct Image {
+        int width;
+        int height;
         std::vector<unsigned char> pixels;
-        Image() : pixels(static_cast<size_t>(SCREEN_W * SCREEN_H * 3), 0) {}
+        Image(int w = SCREEN_W, int h = SCREEN_H)
+            : width(w), height(h), pixels(static_cast<size_t>(w * h * 3), 0) {}
 
         void put(int x, int y, int r, int g, int b)
         {
-            if (x < 0 || y < 0 || x >= SCREEN_W || y >= SCREEN_H)
+            if (x < 0 || y < 0 || x >= width || y >= height)
                 return;
-            const size_t i = static_cast<size_t>((y * SCREEN_W + x) * 3);
+            const size_t i = static_cast<size_t>((y * width + x) * 3);
             pixels[i] = static_cast<unsigned char>(r);
             pixels[i + 1] = static_cast<unsigned char>(g);
             pixels[i + 2] = static_cast<unsigned char>(b);
@@ -215,6 +221,61 @@ namespace {
             const int dy = static_cast<int>(std::sin(angle) * 18.0f);
             image.fillRect(SCREEN_W / 2 + dx - 3, 110 + dy - 3, SCREEN_W / 2 + dx + 3, 110 + dy + 3,
                            230, 230, 230);
+        }
+        return image;
+    }
+
+    // Writes text with the UI pixel font. (x, top) = top-left corner, scale = image pixels per font pixel.
+    void drawText(Image& image, const char* text, int x, int top, int scale, int r, int g, int b)
+    {
+        for (const char* p = text; *p; ++p, x += 6 * scale) {
+            unsigned char rows[7];
+            UI::glyphRows(*p, rows);
+            for (int gy = 0; gy < 7; ++gy)
+                for (int gx = 0; gx < 5; ++gx)
+                    if (rows[gy] & (1 << (4 - gx)))
+                        image.fillRect(x + gx * scale, top - (gy + 1) * scale,
+                                       x + (gx + 1) * scale, top - gy * scale, r, g, b);
+        }
+    }
+
+    int textWidthPixels(const char* text, int scale)
+    {
+        return static_cast<int>(std::strlen(text)) * 6 * scale - scale;
+    }
+
+    // 911 scare: red noise + scanlines and "YOU SHOULDN'T HAVE DONE THAT".
+    // glitch = 1 shifts the text and adds broken bars; the screen flips between both.
+    Image makeScareImage(int glitch)
+    {
+        Image image;
+        unsigned int seed = 1234u + static_cast<unsigned int>(glitch) * 77u;
+        for (int y = 0; y < SCREEN_H; ++y) {
+            for (int x = 0; x < SCREEN_W; ++x) {
+                seed = seed * 1664525u + 1013904223u;
+                const int noise = static_cast<int>((seed >> 24) & 0xFF);
+                const int scanline = (y % 4 == 0) ? 0 : 1; // dark line every 4 rows
+                image.put(x, y, (15 + noise / 5) * scanline, 0, 0);
+            }
+        }
+
+        const char* line1 = "YOU SHOULDN'T";
+        const char* line2 = "HAVE DONE THAT";
+        const int scale = 6;
+        const int shift = glitch ? 7 : 0;
+        const int x1 = (SCREEN_W - textWidthPixels(line1, scale)) / 2 + shift;
+        const int x2 = (SCREEN_W - textWidthPixels(line2, scale)) / 2 - shift;
+        // Dark red "shadow" copy offset a bit, then the bright red text on top
+        drawText(image, line1, x1 + 5, 248, scale, 90, 0, 0);
+        drawText(image, line2, x2 + 5, 158, scale, 90, 0, 0);
+        drawText(image, line1, x1, 252, scale, 255, 25, 25);
+        drawText(image, line2, x2, 162, scale, 255, 25, 25);
+
+        if (glitch) {
+            // Kam 5at mekasar 3ashan el screen yeban "glitched"
+            image.fillRect(0, 200, SCREEN_W, 204, 200, 20, 20);
+            image.fillRect(60, 110, SCREEN_W - 120, 113, 160, 0, 0);
+            image.fillRect(0, 290, SCREEN_W / 2, 292, 230, 40, 40);
         }
         return image;
     }
@@ -493,6 +554,146 @@ namespace {
         std::vector<unsigned char> rgba = { r, g, b, 255 };
         return uploadRgbaTexture(rgba, 1, 1);
     }
+
+    // One round blood stain (wobbly edge, optional drip) blended onto an RGBA image.
+    void paintStain(std::vector<unsigned char>& rgba, int width, int height, float cx, float cy,
+                    float radius, float strength, bool drip, float wobble, float red, float aspect = 1.0f)
+    {
+        // aspect > 1 stretches the stain sideways (a smear across the text line)
+        const float radiusX = radius * aspect;
+        const int x0 = static_cast<int>(cx - radiusX * 1.3f), x1 = static_cast<int>(cx + radiusX * 1.3f) + 1;
+        const int y0 = static_cast<int>(cy - radius * (drip ? 3.5f : 1.3f));
+        const int y1 = static_cast<int>(cy + radius * 1.3f) + 1;
+        for (int y = std::max(0, y0); y < std::min(height, y1); ++y) {
+            for (int x = std::max(0, x0); x < std::min(width, x1); ++x) {
+                const float dx = (x - cx) / radiusX;
+                const float dy = (y - cy) / radius;
+                // Two mixed waves on the edge = irregular blob (not a neat star shape)
+                const float angle = std::atan2(dy, dx);
+                const float edge = 1.0f + 0.16f * std::sin(angle * 3.0f + wobble)
+                                        + 0.09f * std::sin(angle * 7.0f + wobble * 2.3f);
+                const float d = std::sqrt(dx * dx + dy * dy);
+                float alpha = (d < edge) ? strength * std::fmin(1.0f, (edge - d) * 3.0f) : 0.0f;
+                // Drip runs DOWN the paper (image row 0 = bottom, so toward smaller y)
+                if (drip && dy < 0.0f && dy > -3.5f && std::fabs(dx) < 0.15f)
+                    alpha = std::fmax(alpha, strength * (1.0f + dy / 3.5f));
+                if (alpha <= 0.0f)
+                    continue;
+                unsigned char* p = &rgba[static_cast<size_t>((y * width + x) * 4)];
+                p[0] = static_cast<unsigned char>(p[0] * (1.0f - alpha) + red * alpha);
+                p[1] = static_cast<unsigned char>(p[1] * (1.0f - alpha) + 6.0f * alpha);
+                p[2] = static_cast<unsigned char>(p[2] * (1.0f - alpha) + 6.0f * alpha);
+            }
+        }
+    }
+
+    // The doctor's notes written on lined paper, with blood scattered over the whole sheet
+    // and a few bigger stains over the text. coveredOut = share of the ink hidden by blood.
+    unsigned int makeBloodyNotesTexture(float* coveredOut)
+    {
+        const int width = 768, height = 960; // same 4:5 shape as the paper sheet
+        const int scale = 3;                 // one font pixel = 3x3 image pixels
+        const int lineHeight = 7 * scale + 9;
+        const int margin = 48;
+        const int inkR = 30, inkG = 28, inkB = 70; // dark blue-black pen
+
+        Image page(width, height);
+        Random random{ 31u };
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                const float n = 0.9f + 0.1f * random.next(); // paper grain
+                page.put(x, y, static_cast<int>(232 * n), static_cast<int>(224 * n), static_cast<int>(200 * n));
+            }
+        }
+
+        // Ruled lines under every line, then the text (top line at the top of the page)
+        const std::vector<std::string>& lines = doctorNoteLines();
+        const int top = height - margin;
+        for (size_t i = 0; i < lines.size(); ++i) {
+            const int lineTop = top - static_cast<int>(i) * lineHeight;
+            page.fillRect(margin - 12, lineTop - 7 * scale - 4, width - margin + 12, lineTop - 7 * scale - 2,
+                          170, 185, 215);
+        }
+        for (size_t i = 0; i < lines.size(); ++i)
+            drawText(page, lines[i].c_str(), margin, top - static_cast<int>(i) * lineHeight,
+                     scale, inkR, inkG, inkB);
+
+        // Remember where the ink is, so we can measure how much the blood hides
+        std::vector<unsigned char> rgba(static_cast<size_t>(width * height * 4));
+        std::vector<char> ink(static_cast<size_t>(width * height), 0);
+        for (int i = 0; i < width * height; ++i) {
+            const unsigned char* src = &page.pixels[static_cast<size_t>(i * 3)];
+            ink[i] = (src[0] == inkR && src[1] == inkG && src[2] == inkB) ? 1 : 0;
+            rgba[i * 4] = src[0];
+            rgba[i * 4 + 1] = src[1];
+            rgba[i * 4 + 2] = src[2];
+            rgba[i * 4 + 3] = 255;
+        }
+
+        // 1) Tiny droplets all over the sheet
+        for (int s = 0; s < 70; ++s)
+            paintStain(rgba, width, height, random.next() * width, random.next() * height,
+                       2.0f + 5.0f * random.next(), 0.85f, false, random.next() * 6.0f, 110.0f + 40.0f * random.next());
+        // 2) Medium splatters, also anywhere (some drip)
+        for (int s = 0; s < 14; ++s)
+            paintStain(rgba, width, height, random.next() * width, random.next() * height,
+                       9.0f + 13.0f * random.next(), 0.8f, s % 3 == 0, random.next() * 6.0f, 100.0f + 40.0f * random.next());
+        // 3) Bigger stains + smears spread over the text: x, y, radius, sideways stretch.
+        //    Tuned so roughly 20% of the writing is hidden and 80% stays readable.
+        const float big[6][4] = {
+            { 560.0f, 840.0f, 70.0f, 1.3f }, { 170.0f, 655.0f, 64.0f, 1.6f }, { 590.0f, 520.0f, 75.0f, 1.2f },
+            { 330.0f, 385.0f, 60.0f, 1.8f }, { 150.0f, 275.0f, 56.0f, 1.4f }, { 420.0f, 730.0f, 43.0f, 2.3f } };
+        for (int s = 0; s < 6; ++s) {
+            paintStain(rgba, width, height, big[s][0], big[s][1], big[s][2], 0.93f, s % 2 == 0,
+                       random.next() * 6.0f, 105.0f + 30.0f * random.next(), big[s][3]);
+            // A few drops flicked around each big stain
+            for (int k = 0; k < 6; ++k) {
+                const float angle = random.next() * 6.2831853f;
+                const float dist = big[s][2] * big[s][3] * (1.3f + 1.0f * random.next());
+                paintStain(rgba, width, height, big[s][0] + std::cos(angle) * dist, big[s][1] + std::sin(angle) * dist,
+                           2.0f + 4.0f * random.next(), 0.9f, false, random.next() * 6.0f, 120.0f);
+            }
+        }
+
+        // How much ink is now under blood (red clearly above the ink and paper colors)
+        int inkPixels = 0, coveredPixels = 0;
+        for (int i = 0; i < width * height; ++i) {
+            if (!ink[i])
+                continue;
+            ++inkPixels;
+            if (rgba[i * 4] > 75 && rgba[i * 4 + 1] < 45)
+                ++coveredPixels;
+        }
+        if (coveredOut)
+            *coveredOut = inkPixels > 0 ? static_cast<float>(coveredPixels) / inkPixels : 0.0f;
+        return uploadRgbaTexture(rgba, width, height);
+    }
+
+    // Puts the notes texture on the split paper quad. UVs are rebuilt from the sheet's
+    // corners: text top = far edge (+z, toward the wall), text left = +x (the camera looks +z).
+    void applyNotesToPaper(LoadedScene& scene, int paperIndex)
+    {
+        Model& paper = *scene.models[scene.info.objects[paperIndex].modelIndex];
+        glm::vec3 minP(1e9f), maxP(-1e9f);
+        for (const Mesh& mesh : paper.meshes)
+            for (const Vertex& v : mesh.vertices) {
+                minP = glm::min(minP, v.Position);
+                maxP = glm::max(maxP, v.Position);
+            }
+        const float sizeX = std::fmax(maxP.x - minP.x, 0.0001f);
+        const float sizeZ = std::fmax(maxP.z - minP.z, 0.0001f);
+
+        float covered = 0.0f;
+        const unsigned int notes = makeBloodyNotesTexture(&covered);
+        for (Mesh& mesh : paper.meshes) {
+            for (Vertex& v : mesh.vertices)
+                v.TexCoords = glm::vec2((maxP.x - v.Position.x) / sizeX, (v.Position.z - minP.z) / sizeZ);
+            mesh.updateVertexData();
+            mesh.textures = { Texture{ notes, "texture_diffuse", "<doctor-notes>" } };
+        }
+        std::cout << "Scene2: doctor's notes on the cart paper, blood covers "
+                  << static_cast<int>(covered * 100.0f + 0.5f) << "% of the text\n";
+    }
 }
 
 void splitCeilingFans(LoadedScene& scene)
@@ -722,12 +923,16 @@ int prepareScene2Props(LoadedScene& scene)
         ++ready;
 
     // The top-shelf paper of the rolling cart: a flat sheet above 0.7 that is smaller than the shelf
-    if (splitByBounds(scene, CART_ID, PAPER_ID, [](const glm::vec3& mn, const glm::vec3& mx) {
+    const int paperIndex = splitByBounds(scene, CART_ID, PAPER_ID, [](const glm::vec3& mn, const glm::vec3& mx) {
             return mx.y - mn.y < 0.01f && mn.y > 0.7f && mx.x - mn.x < 0.4f && mx.z - mn.z < 0.4f;
-        }, nullptr) >= 0)
+        }, nullptr);
+    if (paperIndex >= 0) {
+        // El kalam beta3 el doctor byetkteb 3ala el wara2a nafsaha (ma3 dam)
+        applyNotesToPaper(scene, paperIndex);
         ++ready;
-    else
+    } else {
         std::cerr << "InteractiveProps: cart top paper not found\n";
+    }
 
     if (buildBloodyDrawer(scene))
         ++ready;
@@ -771,22 +976,31 @@ void updateRingingPhone(SceneInfo& scene, const AppState& app, float timeSec)
 
 const std::vector<std::string>& doctorNoteLines()
 {
-    // Uppercase only: the UI pixel font has A-Z, 0-9 and simple punctuation.
+    // Uppercase only (UI pixel font). Max 36 characters per line so it fits the paper sheet.
     static const std::vector<std::string> lines = {
-        "DR. HALIM - NIGHT NOTES - WARD 2",
-        "OCT 13, 03:40",
+        "DR. HALIM - NIGHT NOTES",
+        "WARD 2 - OCT 13, 03:40",
         "",
-        "PATIENT IN BED 4 STILL REFUSES TO SLEEP. SHE SAYS",
-        "SOMEONE STANDS AT THE FOOT OF HER BED EVERY NIGHT",
-        "AND WHISPERS HER NAME. NO ONE ELSE IS ON THE WARD.",
-        "PULSE 140, PUPILS DILATED, SCRATCH MARKS ON BOTH",
-        "ARMS. SEDATED HER AGAIN. THE PHONE IN THE OFFICE",
-        "KEEPS RINGING, BUT THE LINE WAS CUT WEEKS AGO.",
+        "PATIENT IN BED 4 STILL REFUSES TO",
+        "SLEEP. SHE SAYS SOMEONE STANDS AT",
+        "THE FOOT OF HER BED EVERY NIGHT",
+        "AND WHISPERS HER NAME. NO ONE ELSE",
+        "IS ON THE WARD. PULSE 140, PUPILS",
+        "DILATED, SCRATCH MARKS ON BOTH",
+        "ARMS. SEDATED HER AGAIN.",
         "",
-        "03:55 - THE TOOLS IN MY DESK DRAWER ARE COVERED IN",
-        "BLOOD. I DID NOT USE THEM. MY CHAIR TURNS ON ITS",
-        "OWN WHEN I LOOK AWAY. IF ANYONE FINDS THIS NOTE,",
-        "DO NOT ANSWER THE PHONE. DO NOT LET IT SAY YOUR NAME.",
+        "THE PHONE IN THE OFFICE KEEPS",
+        "RINGING, BUT THE LINE WAS CUT",
+        "WEEKS AGO.",
+        "",
+        "03:55 - THE TOOLS IN MY DESK",
+        "DRAWER ARE COVERED IN BLOOD. I DID",
+        "NOT USE THEM. MY CHAIR TURNS ON",
+        "ITS OWN WHEN I LOOK AWAY.",
+        "",
+        "IF ANYONE FINDS THIS NOTE, DO NOT",
+        "ANSWER THE PHONE. DO NOT LET IT",
+        "SAY YOUR NAME.",
     };
     return lines;
 }
@@ -815,6 +1029,10 @@ bool initScreen()
     s_bootTexture = uploadTexture(boot.pixels.data(), SCREEN_W, SCREEN_H);
     const Image desktop = makeDesktopImage();
     s_desktopTexture = uploadTexture(desktop.pixels.data(), SCREEN_W, SCREEN_H);
+    for (int i = 0; i < 2; ++i) {
+        const Image scare = makeScareImage(i);
+        s_scareTexture[i] = uploadTexture(scare.pixels.data(), SCREEN_W, SCREEN_H);
+    }
 
     // Quad on the screen glass, facing +Z in monitor space. UV (0,0) = bottom-left.
     std::vector<Vertex> vertices(4);
@@ -832,11 +1050,13 @@ bool initScreen()
 
 void shutdownScreen()
 {
-    const unsigned int textures[3] = { s_blackTexture, s_bootTexture, s_desktopTexture };
+    const unsigned int textures[5] = { s_blackTexture, s_bootTexture, s_desktopTexture,
+                                       s_scareTexture[0], s_scareTexture[1] };
     for (unsigned int texture : textures)
         if (texture != 0)
             glDeleteTextures(1, &texture);
     s_blackTexture = s_bootTexture = s_desktopTexture = 0;
+    s_scareTexture[0] = s_scareTexture[1] = 0;
     s_screenMesh.reset();
 }
 
@@ -864,6 +1084,11 @@ void drawMonitorScreen(Shader& shader, const SceneInfo& scene, const AppState& a
         } else if (progress >= 0.25f) {
             screenTexture = s_bootTexture;
             brightness = std::fmin(1.0f, (progress - 0.25f) / 0.1f);
+        }
+        // 911 scare: el message byenbed w byet3'ayar ben normal w glitched besor3a
+        if (app.scare.stage == 2) {
+            screenTexture = s_scareTexture[static_cast<int>(app.scare.timer * 12.0f) % 2];
+            brightness = 0.75f + 0.5f * std::fabs(std::sin(app.scare.timer * 37.0f));
         }
         s_screenMesh->textures[0].id = screenTexture;
 

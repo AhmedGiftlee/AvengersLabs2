@@ -163,6 +163,14 @@ struct InteractionState {
     std::string prompt;
 };
 
+// Scene 1 "call 911" scare (Yousef): calling -> monitor message -> timed horror.
+struct ScareState {
+    int stage = 0;            // 0 = none, 1 = calling, 2 = monitor message, 3 = timed horror
+    float timer = 0.0f;       // seconds spent in the current stage
+    bool horrorBefore = false; // horror flag to restore when the timed horror ends
+    PlayerState savedPlayer{}; // player body hides behind the camera during the message
+};
+
 // Y-up world. Player moves primarily on XZ. Default forward is -Z.
 struct AppState {
     SceneId activeScene = SceneId::Scene1;
@@ -174,6 +182,7 @@ struct AppState {
     float deltaTime = 0.0f;
     InteractionState interaction{};
     bool fanOn = false; // Scene 1 ceiling fans, toggled by the wall switch
+    ScareState scare{}; // Scene 1 911 call event
 };
 
 #endif

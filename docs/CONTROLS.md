@@ -10,7 +10,7 @@ Shared keyboard mapping. Continuous = held; single-press = edge-triggered.
 | Arrow Up / Down | Look pitch (−89…+89°); also tilts third-person orbit | Held | Ahmed |
 | E | Interact (press again to hang up the phone / turn off the monitor / close the drawer / put the paper back). When E would work, the screen shows "PRESS E TO INTERACT WITH ..." and the object glows | **Single-press (edge)** | Ahmed input → Yousef interaction |
 | 0–9 (and numpad) | **Phone only:** dial digits while the handset is picked up | Edge | Yousef |
-| Enter / Backspace | **Phone only:** call ("PHONE IS BLOCKED NOW") / delete last digit | Edge | Yousef |
+| Enter / Backspace | **Phone only:** call ("PHONE IS BLOCKED NOW"; **911** starts the scare: 4 s call, monitor message, 5 s horror) / delete last digit | Edge | Yousef |
 | 1 | Switch to Scene 1 (no-op if already Scene 1) | Edge | Ahmed |
 | 2 | Switch to Scene 2 (no-op if already Scene 2) | Edge | Ahmed |
 | H | Toggle horror flag | Edge | Ahmed (+ Mohamed lights, Yousef objects) |
