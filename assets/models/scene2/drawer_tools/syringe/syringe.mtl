@@ -1,0 +1,48 @@
+# Blender 5.2.0 LTS MTL File: 'None'
+# www.blender.org
+
+newmtl syringe_body_pbr
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 1.000000
+illum 2
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+map_Kd syringe_body_basecolor.jpg
+map_Pm syringe_body_metallic-syringe_body_roughness_metallic.jpg
+map_Pr syringe_body_metallic-syringe_body_roughness_roughness.jpg
+map_Bump -bm 1.000000 syringe_body_normal.jpg
+
+newmtl syringe_fluid_blau_x
+Kd 0.270498 0.533276 0.806952
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.550000
+illum 9
+Pr 0.080000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000
+
+newmtl syringe_glass_x
+Kd 0.723055 0.879622 0.904661
+Ks 0.500000 0.500000 0.500000
+Ke 0.000000 0.000000 0.000000
+Ni 1.500000
+d 0.220000
+illum 9
+Pr 0.050000
+Pm 0.000000
+Ps 0.000000
+Pc 0.000000
+Pcr 0.030000
+aniso 0.000000
+anisor 0.000000

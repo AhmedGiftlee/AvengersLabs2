@@ -1,4 +1,5 @@
 #include "Scene2.h"
+#include "InteractiveProps.h"
 
 #include <iostream>
 #include <filesystem>
@@ -177,7 +178,67 @@ bool load(LoadedScene& out)
     return true;
 }
 
-void configureInteractions(LoadedScene&) {}
+void configureInteractions(LoadedScene& scene)
+{
+    // Yousef: the four Scene 2 interactions (green phone, cart paper, office chair, desk drawer).
+    const int ready = InteractiveProps::prepareScene2Props(scene);
+
+    int found = 0;
+    for (SceneObject& object : scene.info.objects) {
+        if (object.id == InteractiveProps::PHONE2_HANDSET_ID) {
+            ++found;
+            object.interactive = true;
+            object.interactionRange = 2.0f;
+            object.animationType = AnimationType::HauntedPhone;
+            object.interactName = "THE GREEN PHONE";
+            object.animationDurationSec = 1.6f; // move toward you, then turn to face you
+            object.holdUntilKeyPressed = true;
+            // Camera in front of the desk (-Z side), the handset comes toward it
+            object.focusCamera.position = object.basePosition + glm::vec3(0.15f, 0.6f, -1.05f);
+            object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.3f, -0.25f);
+        } else if (object.id == InteractiveProps::PAPER_ID) {
+            ++found;
+            object.interactive = true;
+            object.interactionRange = 2.0f;
+            object.animationType = AnimationType::PaperPickup;
+            object.interactName = "THE PAPER";
+            object.animationDurationSec = 1.0f;
+            object.holdUntilKeyPressed = true;
+            object.focusCamera.position = object.basePosition + glm::vec3(0.0f, 0.75f, -0.95f);
+            object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.4f, -0.3f);
+        } else if (object.id == InteractiveProps::CHAIR_ID) {
+            ++found;
+            object.interactive = true;
+            object.interactionRange = 2.0f;
+            object.animationType = AnimationType::ChairSpin;
+            object.interactName = "THE CHAIR";
+            object.animationDurationSec = 3.0f;
+            object.focusCamera.position = object.basePosition + glm::vec3(1.4f, 0.9f, -1.2f);
+            object.focusCamera.target = object.basePosition + glm::vec3(0.0f, -0.1f, 0.0f);
+        } else if (object.id == InteractiveProps::DRAWER_ID) {
+            ++found;
+            object.interactive = true;
+            object.interactionRange = 1.8f;
+            object.animationType = AnimationType::DrawerOpen;
+            object.interactName = "THE DRAWER";
+            object.animationDurationSec = 1.4f; // time to slide open
+            object.holdUntilKeyPressed = true;
+            // Looking down into the open drawer from the front (-Z)
+            object.focusCamera.position = object.basePosition + glm::vec3(0.0f, 0.75f, -0.85f);
+            object.focusCamera.target = object.basePosition + glm::vec3(0.0f, -0.06f, -0.15f);
+        } else if (object.id == InteractiveProps::PHONE2_BASE_ID
+                   || object.id == InteractiveProps::DESK_ID
+                   || object.id == InteractiveProps::CART_ID) {
+            // These hold an interactive piece (handset / drawer / paper), so horror mode
+            // must not shake them apart from it. The phone base vibrates in updateRingingPhone.
+            object.skipHorrorMotion = true;
+        }
+    }
+
+    if (ready != 4 || found != 4)
+        std::cerr << "Scene2: expected 4 interactive objects, prepared " << ready
+                  << ", configured " << found << '\n';
+}
 
 void configureLighting(LoadedScene& scene)
 {

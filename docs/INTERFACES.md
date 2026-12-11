@@ -227,6 +227,28 @@ Integration hooks in other members' files (small, marked with comments):
 
 ---
 
+### Scene 2 interactions (Yousef, 2026-12-11)
+
+Additive changes:
+
+| Where | Addition | Purpose |
+|-------|----------|---------|
+| `Common.h` `AnimationType` | `HauntedPhone`, `PaperPickup`, `ChairSpin`, `DrawerOpen` | Scene 2 interactions |
+| `InteractiveProps.h` | `prepareScene2Props`, `updateRingingPhone`, `doctorNoteLines`, Scene 2 ids; `splitPhoneHandset(scene, baseId, handsetId)` now takes ids (used by both scenes) | Yousef-owned |
+| `Interaction.cpp` | During a close-up the player body is placed 0.9 behind the focus camera and `savedPlayer` is restored when the interaction ends | Keeps the Detective body out of the close-up view without changing `Player::shouldDrawBody` |
+
+Hooks in other members' files:
+
+- `Scene2.cpp` (Mohamed): `configureInteractions` now calls `InteractiveProps::prepareScene2Props` and sets up the 4 interactives; phone base, desk and cart get `skipHorrorMotion` so horror shake does not separate them from their interactive pieces.
+- `main.cpp` (Ahmed): calls `InteractiveProps::updateRingingPhone` each frame.
+- `UI.cpp` (Ahmed): panels for the phone ("HELP ME PLEASE"), paper notes (paper-styled, left-aligned) and drawer hint; font gains `, ? '`; UI vertex buffer raised from 4096 to 16384 vertices (`kMaxUiVertices`) so the notes fit.
+
+### Interaction prompt + highlight (Yousef, 2026-12-11)
+
+- `SceneObject::interactName` (e.g. `"THE DOOR"`) and `InteractionState::prompt` added to `Common.h`.
+- `Interaction::updatePrompt(app, scene, time)` runs every frame in `main.cpp` after `Interaction::update`. It uses the same range + facing test as E (`findNearestEligible`), fills `prompt` with `"PRESS E TO INTERACT WITH <NAME>"`, and makes that object glow softly (`animColor` pulse). While an interaction is active it does nothing.
+- `UI.cpp` draws the prompt in the bottom panel when no interaction is active.
+
 ## Player model handoff (Ahmed ↔ Mostafa)
 
 | Item | Who | Notes |

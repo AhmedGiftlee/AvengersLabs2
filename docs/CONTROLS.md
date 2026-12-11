@@ -8,7 +8,7 @@ Shared keyboard mapping. Continuous = held; single-press = edge-triggered.
 | A / D | Move left / right (XZ, facing-relative) | Held | Ahmed |
 | Arrow Left / Right | Turn yaw | Held | Ahmed |
 | Arrow Up / Down | Look pitch (−89…+89°); also tilts third-person orbit | Held | Ahmed |
-| E | Interact (press again to hang up the phone / turn off the monitor) | **Single-press (edge)** | Ahmed input → Yousef interaction |
+| E | Interact (press again to hang up the phone / turn off the monitor / close the drawer / put the paper back). When E would work, the screen shows "PRESS E TO INTERACT WITH ..." and the object glows | **Single-press (edge)** | Ahmed input → Yousef interaction |
 | 0–9 (and numpad) | **Phone only:** dial digits while the handset is picked up | Edge | Yousef |
 | Enter / Backspace | **Phone only:** call ("PHONE IS BLOCKED NOW") / delete last digit | Edge | Yousef |
 | 1 | Switch to Scene 1 (no-op if already Scene 1) | Edge | Ahmed |

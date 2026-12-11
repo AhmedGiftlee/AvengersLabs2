@@ -31,7 +31,12 @@ enum class AnimationType {
     DoorCreak,     // slow scary hinge opening, then slams shut
     PhonePickup,   // lift the phone and dial numbers until E is pressed again
     MonitorPower,  // monitor screen boots to a desktop until E is pressed again
-    FanSwitch      // wall switch that toggles the ceiling fans
+    FanSwitch,     // wall switch that toggles the ceiling fans
+    // Yousef: Scene 2 interactions
+    HauntedPhone,  // ringing phone; lift the handset, "HELP ME PLEASE" until E again
+    PaperPickup,   // lift a paper toward the camera and read the notes until E again
+    ChairSpin,     // office chair turns one full circle
+    DrawerOpen     // drawer slides open (bloody tools inside) until E again
 };
 
 struct SceneBounds {
@@ -78,6 +83,8 @@ struct SceneObject {
     float spinAngleDeg = 0.0f;
     // true = horror mode does not shake this object (phone base, so the handset still fits).
     bool skipHorrorMotion = false;
+    // Name shown in "PRESS E TO INTERACT WITH ..." (uppercase, e.g. "THE DOOR").
+    std::string interactName;
 };
 
 struct DirLightData {
@@ -151,6 +158,9 @@ struct InteractionState {
     // Phone dialing (only used while activeType == PhonePickup)
     std::string phoneDigits;
     bool phoneCallBlocked = false;
+
+    // "PRESS E TO INTERACT WITH ..." for the object E would use right now ("" = none).
+    std::string prompt;
 };
 
 // Y-up world. Player moves primarily on XZ. Default forward is -Z.
