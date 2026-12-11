@@ -1,4 +1,5 @@
 #include "CameraController.h"
+#include "Collision.h"
 #include "Player.h"
 
 #include <algorithm>
@@ -61,7 +62,22 @@ namespace {
     {
         CameraFrame f;
         f.renderPosition = eye;
-        f.view = glm::lookAt(eye, target, up);
+        glm::vec3 safeTarget = target;
+        glm::vec3 direction = safeTarget - eye;
+        // Lazem el eye wel target mayeb2osh nafs el makan.
+        if (glm::dot(direction, direction) < 1e-8f) {
+            direction = glm::vec3(0.0f, 0.0f, -1.0f);
+            safeTarget = eye + direction;
+        }
+        direction = glm::normalize(direction);
+        glm::vec3 safeUp = glm::dot(up, up) < 1e-8f
+            ? glm::vec3(0.0f, 1.0f, 0.0f) : up;
+        // Law el camera basel fo2 aw ta7t 3alatool, el direction momken yeb2a parallel lel up.
+        // Sa3etha bnesta5dem up tany 3ashan lookAt mayetla3sh matrix ghalat.
+        if (std::abs(glm::dot(direction, glm::normalize(safeUp))) > 0.999f)
+            safeUp = std::abs(direction.z) < 0.9f
+                ? glm::vec3(0.0f, 0.0f, -1.0f) : glm::vec3(1.0f, 0.0f, 0.0f);
+        f.view = glm::lookAt(eye, safeTarget, safeUp);
         f.projection = glm::perspective(glm::radians(45.0f), aspect, 0.1f, 200.0f);
         return f;
     }
@@ -281,12 +297,16 @@ CameraFrame buildFrame(const AppState& state,
 
     // --- Interaction override (Yousef): temporary pose + optional subtle shake ---
     if (s_hasOverride) {
+        // El interaction camera leha makan mo7adad — keep authored eye/target.
+        // Do NOT run third-person boom resolution (door target sits on a wall slab).
         glm::vec3 eye = s_override.position;
         glm::vec3 target = s_override.target;
         glm::vec3 up(0.0f, 1.0f, 0.0f);
         // Does not mutate stored s_override — shake is render-only.
         if (horrorOn)
             applyHorrorToPose(eye, target, up, s_horror.amplitudeOverride);
+        // Only a small push-out if the eye itself ends inside solid geometry.
+        eye = Collision::resolveInteractionEye(eye, Collision::solids());
         return makePerspective(eye, target, up, aspect);
     }
 
@@ -294,6 +314,8 @@ CameraFrame buildFrame(const AppState& state,
     glm::vec3 target(0.0f);
     glm::vec3 up(0.0f, 1.0f, 0.0f);
     bool useOrtho = false;
+    bool useTpCollision = false;
+    bool useFpCollision = false;
 
     switch (state.cameraView) {
     case CameraViewMode::Top: {
@@ -319,14 +341,20 @@ CameraFrame buildFrame(const AppState& state,
         eye = Player::eyePosition(state.player);
         const glm::vec3 front = Player::lookDirection(state.player);
         target = eye + front;
+        useFpCollision = true;
         break;
     }
     case CameraViewMode::PerspectiveThirdPerson:
     default: {
         computeThirdPersonEyeTarget(state.player, eye, target);
+        useTpCollision = true;
         break;
     }
     }
+
+    // Fixed Top/Front/Side stay outside the room — no boom-arm collision.
+    if (useTpCollision)
+        eye = Collision::resolveThirdPersonEye(target, eye, Collision::solids());
 
     if (horrorOn) {
         const float amp = useOrtho ? s_horror.amplitudeFixed : s_horror.amplitudePersp;
@@ -339,6 +367,16 @@ CameraFrame buildFrame(const AppState& state,
                 if (std::abs(glm::dot(viewDir, up)) > 0.98f)
                     up = glm::vec3(0.0f, 0.0f, -1.0f);
             }
+        }
+        // Perspective: re-apply boom clamp so shake never accumulates into a wall.
+        if (useTpCollision)
+            eye = Collision::resolveThirdPersonEye(target, eye, Collision::solids());
+        if (useFpCollision) {
+            // FP eye sits on the collision-safe player; pull toward chest if shake enters a solid.
+            const glm::vec3 focus = state.player.position
+                + glm::vec3(0.0f, state.player.eyeHeight * 0.5f, 0.0f);
+            eye = Collision::resolveThirdPersonEye(focus, eye, Collision::solids());
+            target = eye + Player::lookDirection(state.player);
         }
     }
 

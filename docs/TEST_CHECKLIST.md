@@ -101,7 +101,7 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 | B19 | Scene switch clears override | `cancel` + `releaseOverride` | **pass** (Ahmed VS stub path, 2026-12-05); full Yousef interact still **pending** |
 | B20 | Player visible TP + fixed | cyan proxy / future model | **pass** (Ahmed VS cyan proxy, 2026-12-05) |
 | B21 | Player hidden in FP | `shouldDrawBody` false | **pass** (console + Ahmed VS, 2026-12-05) |
-| B22 | Real imported player model | `playerModelIndex >= 0` | **pending** — Mostafa asset not available |
+| B22 | Real imported player model | `playerModelIndex >= 0` | **pending runtime verification** — Scene 1 loads local Detective FBX when present; Scene 2 coordination pending |
 | B23 | Startup math + horror tests | still PASS | **PASS** (smoke log) |
 | B24 | Debug + Release x64 | Succeed | **PASS** (Batch 2.1 machine) |
 
@@ -171,4 +171,17 @@ No local Dr Room nodes are configured for interaction. The tracked fallback mode
 | FC8 | FP/TP restore full architecture | **PASS captured-frame inspection** in both scenes; Scene 1 TP spawn faces a wall |
 | FC8b | F4/UI button activation and resize in integrated rooms | **pending manual Visual Studio** |
 | FC9 | WASD/arrows, scene switching, interaction animation/override restoration, H on/off in all views | **pending manual Visual Studio** |
-| FC10 | Hidden wall remains movement boundary at all four bounds | **pending manual Visual Studio**; code still clamps using `SceneBounds` |
+| FC10 | Hidden wall remains movement boundary at all four bounds | automated P10 **PASS** (architecture slabs); **pending manual** feel in VS |
+
+## Player / camera collision — Ahmed, 2026-12-11
+
+| ID | Test | Result |
+|----|------|--------|
+| COL-B | Debug + Release x64 rebuild | **PASS** (MSBuild 18.11; Debug LNK4098) |
+| P01–P10 | Player AABB move / slide / anti-tunnel / spawns / scene solids / cutaway walls | **PASS** startup (Debug + Release) |
+| C01–C09 | TP boom pull-in / restore / FP / fixed / override / horror / finite matrices | **PASS** startup (Debug + Release) |
+| COL-FIX | Codex corrections 2026-12-11: Scene2 furniture meshes, safeMax camera, door override, strengthened P08/C04/C06/C07/C08 | **PASS** Debug + Release startup (tracked operating_room fallback) |
+| COL-BASIS | C04G production TP frames: focus inside thin horizontal solid, eye above/below; near-parallel FP pitch 88°; finite view and valid up | **PASS** Debug + Release startup; manual visual check pending |
+| COL-FIX2 | C04F second box actually covers first fallback candidate; C08 production horror-enabled near-wall frame checks collision, player state, repeatability, restoration | **PASS** Debug + Release startup; manual visual check pending |
+| COL-v143 | Optional final Debug x64 v143 toolset override, project default stays v145 | **PASS** build and startup suites |
+| COL-V | Walk into desks/walls both scenes; TP camera pulls in near walls; H on near wall; door E framing | **pending manual Visual Studio** |

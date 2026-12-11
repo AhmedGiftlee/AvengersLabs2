@@ -1,6 +1,7 @@
 #include "Input.h"
 #include "Player.h"
 #include "CameraController.h"
+#include "Collision.h"
 #include "Interaction.h"
 #include "Scene.h"
 
@@ -63,8 +64,14 @@ void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bou
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) move += right;
 
     const float len2 = glm::dot(move, move);
-    if (len2 > 1e-12f)
-        Player::move(state.player, move / std::sqrt(len2), state.deltaTime);
+    // Collision::movePlayer = free move + AABB slide on X/Z + scene bounds.
+    // Player::move still exists for Batch 1 math tests (no solids).
+    if (len2 > 1e-12f) {
+        Collision::movePlayer(state.player, move / std::sqrt(len2), state.deltaTime,
+                              bounds, Collision::solids());
+    } else {
+        Player::clampToBounds(state.player, bounds);
+    }
 
     const float turnSpeedDeg = 90.0f;
     float yawDelta = 0.0f;

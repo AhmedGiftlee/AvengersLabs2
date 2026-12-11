@@ -28,6 +28,7 @@
     <ClCompile Include="src\Lighting.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\InteractiveProps.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\FallbackTextures.cpp"><Filter>Source Files</Filter></ClCompile>
+    <ClCompile Include="src\Collision.cpp"><Filter>Source Files</Filter></ClCompile>
     <ClCompile Include="src\stb_image_impl.cpp"><Filter>University Template</Filter></ClCompile>
     <ClCompile Include="src\glad.c"><Filter>University Template</Filter></ClCompile>
   </ItemGroup>
@@ -45,6 +46,7 @@
     <ClInclude Include="src\Lighting.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\InteractiveProps.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\FallbackTextures.h"><Filter>Header Files</Filter></ClInclude>
+    <ClInclude Include="src\Collision.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\camera.h"><Filter>University Template</Filter></ClInclude>
     <ClInclude Include="src\shader.h"><Filter>University Template</Filter></ClInclude>
     <ClInclude Include="src\mesh.h"><Filter>University Template</Filter></ClInclude>

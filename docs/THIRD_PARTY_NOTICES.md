@@ -46,6 +46,13 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 - `computer_monitor/` ([Grab3D computer monitor](https://grab3d.com/models/electronics/computer-monitor/)) and `light_switch/` ([Grab3D light switch](https://grab3d.com/models/electronics/light-switch/)) are CC0 1.0 (public domain); each folder keeps the original `LICENSE.txt`.
 - The Windows-style monitor screen is generated in code (`InteractiveProps.cpp`); no image asset or logo file is used.
 
+### Scene 1 player model (local-only)
+
+- Detective model #2883906 is listed on [CGTrader](https://www.cgtrader.com/free-3d-models/character/man/low-poly-detective) as free under its Royalty Free License (No AI).
+- CGTrader's [Royalty Free License guidance](https://help.cgtrader.com/hc/en-us/articles/360015124437-Royalty-Free-License) limits use to an incorporated product and requires that others cannot retrieve the model as a standalone asset. Do not commit or distribute the raw FBX, OBJ, or texture files.
+- The project looks for `assets/local_downloads/player_detective/Detective.fbx`, which is gitignored. Teammates must obtain the asset themselves from CGTrader and put the FBX and `Texture.png` in that folder. The project does not download assets at runtime.
+- The supplied FBX contains a rig but no sitting/walking clips; the current model path renders a static bind pose.
+
 ### Scene 2 operating room (assets/models/scene2/operating_room/)
 
 - Model by Chenchanchong, licensed under CC BY 4.0; preserve LICENSE.txt and source_attribution.txt.

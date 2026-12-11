@@ -112,6 +112,7 @@
     <ClCompile Include="src\Lighting.cpp" />
     <ClCompile Include="src\InteractiveProps.cpp" />
     <ClCompile Include="src\FallbackTextures.cpp" />
+    <ClCompile Include="src\Collision.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="src\Common.h" />
@@ -132,6 +133,7 @@
     <ClInclude Include="src\Scene2.h" />
     <ClInclude Include="src\Lighting.h" />
     <ClInclude Include="src\InteractiveProps.h" />
+    <ClInclude Include="src\Collision.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="shaders\model.vert" />
