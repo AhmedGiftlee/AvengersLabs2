@@ -1,7 +1,10 @@
 #include "Scene.h"
 
 #include <glm/gtc/matrix_transform.hpp>
+#include <fstream>
 #include <iostream>
+#include <limits>
+#include <string>
 
 namespace {
     // Single storage for both scenes. Callers MUST pass scene1()/scene2() into init*.
@@ -48,6 +51,62 @@ void setActiveScene(SceneId id)
     g_active = id;
 }
 
+void loadPlayerModel(LoadedScene& scene)
+{
+    const std::string modelPath =
+        "assets/models/player/detective/Detective.fbx";
+    const char* sceneName = scene.info.id == SceneId::Scene1 ? "Scene1" : "Scene2";
+    std::ifstream modelFile(modelPath, std::ios::binary);
+    if (!modelFile) {
+        std::cerr << sceneName << ": Detective model is missing; using player proxy.\n";
+        return;
+    }
+
+    std::unique_ptr<Model> playerModel = std::make_unique<Model>(modelPath);
+    if (playerModel->meshes.empty()) {
+        std::cerr << sceneName << ": Detective model failed to load; using player proxy.\n";
+        return;
+    }
+
+    glm::vec3 minimum(std::numeric_limits<float>::max());
+    glm::vec3 maximum(std::numeric_limits<float>::lowest());
+    for (const Mesh& mesh : playerModel->meshes) {
+        for (const Vertex& vertex : mesh.vertices) {
+            minimum = glm::min(minimum, vertex.Position);
+            maximum = glm::max(maximum, vertex.Position);
+        }
+    }
+
+    const float modelHeight = maximum.y - minimum.y;
+    if (modelHeight <= 0.0001f) {
+        std::cerr << sceneName << ": Detective model has invalid height; using player proxy.\n";
+        return;
+    }
+
+    const float scale = 1.8f / modelHeight;
+    const glm::vec3 modelCenter(
+        (minimum.x + maximum.x) * 0.5f,
+        minimum.y,
+        (minimum.z + maximum.z) * 0.5f);
+    // Center the model, put its feet at the player origin, and scale it to human height.
+    for (Mesh& mesh : playerModel->meshes) {
+        for (Vertex& vertex : mesh.vertices) {
+            const glm::vec3 centeredPosition = vertex.Position - modelCenter;
+            const glm::vec3 centeredNormal = vertex.Normal;
+            // Flip X and Z so the character faces the same direction as the player.
+            vertex.Position = glm::vec3(
+                -centeredPosition.x, centeredPosition.y, -centeredPosition.z) * scale;
+            vertex.Normal = glm::vec3(
+                -centeredNormal.x, centeredNormal.y, -centeredNormal.z);
+        }
+        mesh.updateVertexData();
+    }
+
+    scene.playerModelIndex = static_cast<int>(scene.models.size());
+    scene.models.push_back(std::move(playerModel));
+    std::cout << sceneName << ": loaded Detective as a static player model.\n";
+}
+
 bool initScene1(LoadedScene& out)
 {
     // Fill the caller's LoadedScene (must be scene1()). No second hidden copy.
@@ -70,20 +129,7 @@ bool initScene2(LoadedScene& out)
     out.info.bounds = SceneBounds{-10.0f, 10.0f, -10.0f, 10.0f};
     out.info.lights = SceneLighting{};
     out.info.lights.point.diffuse = glm::vec3(0.4f, 0.6f, 0.9f); // different from Scene 1
-
-    out.models.push_back(std::make_unique<Model>("assets/models/backpack/backpack.obj"));
-    if (out.models.back()->meshes.empty()) {
-        std::cerr << "Scene2: backpack model has no meshes — check working directory and asset path\n";
-        return false;
-    }
-
-    SceneObject backpack;
-    backpack.id = "smoke_backpack_scene2";
-    backpack.modelIndex = 0;
-    backpack.basePosition = glm::vec3(0.0f, 0.0f, -1.0f);
-    backpack.baseScale = glm::vec3(0.75f);
-    backpack.animColor = glm::vec3(1.0f);
-    out.info.objects.push_back(backpack);
+    // Scene2.cpp loads the selected room after this shared scene setup.
     return true;
 }
 

@@ -1,7 +1,7 @@
 # Publication safety and candidate commit inventory
 
 Repository is **public**. Do not publish materials without clear redistribution rights.  
-No licenses were invented. Status as of Phase 1.3.
+No licenses were invented. Mohamed reports separate permission to include the supplied Detective and Dr Room files in this repository; the source CGTrader Royalty-Free terms alone do not grant raw-file redistribution. A permission document is not stored here.
 
 ## Must NOT be publicly committed (gitignored)
 
@@ -14,7 +14,7 @@ No licenses were invented. Status as of Phase 1.3.
 | `third_party/bin/**` | `assimp-vc143-mt.dll` |
 | `assets/models/backpack/**` | LearnOpenGL/Sketchfab sample; no clear public grant in-tree |
 | `x64/**`, build logs, `.vs/**` | Generated outputs |
-| `assets/local_downloads/**` | Local third-party downloads; the CGTrader Dr Room files are royalty-free but must not be redistributed as raw assets |
+| `assets/local_downloads/**` | Local staging copies of third-party downloads; final project assets belong in the non-ignored `assets/models/` paths below |
 
 **Local install:** `scripts/setup_deps.ps1` after placing the Lab 4 ZIP in `_reference/`.
 
@@ -29,7 +29,9 @@ No licenses were invented. Status as of Phase 1.3.
 | `scripts/setup_deps.ps1` | |
 | `docs/**` | Including this file |
 | `shaders/**` | Team/adapted GLSL |
-| assets/models/scene2/operating_room/** | CC BY 4.0 model with license and attribution files included |
+| `assets/models/local_downloads/scene1_waiting_room/**` | Split OBJ scene, manifest, materials, and textures used by the C++ Scene 1 loader |
+| `assets/models/player/detective/**` | Detective FBX and textures; included based on Mohamed's report of separate permission for this repository |
+| `assets/models/scene2/dr_room/**` | Dr Room GLB with embedded textures; included based on Mohamed's report of separate permission for this repository |
 | `third_party/README.md` | Setup only (no binaries) |
 | `src/main.cpp`, `Common.h`, `Player.*`, `Input.*`, `CameraController.*`, `UI.*`, `Interaction.*`, `Animation.*`, `Scene*.`, `Lighting.*`, `FallbackTextures.*`, `stb_image_impl.cpp` | Team-authored foundation |
 

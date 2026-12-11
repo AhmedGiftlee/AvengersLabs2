@@ -52,7 +52,7 @@ From the **repo root**:
 powershell -ExecutionPolicy Bypass -File scripts\setup_deps.ps1
 ```
 
-This extracts Assimp/GLFW/GLAD/GLM headers and libs into `third_party/`, the Assimp DLL into `third_party/bin/`, and the backpack smoke model into `assets/models/backpack/`.
+This extracts Assimp/GLFW/GLAD/GLM headers and libs into `third_party/` and the Assimp DLL into `third_party/bin/`. It may also extract the optional Lab 4 backpack sample; the current scenes do not load that sample. Scene 1, the Dr Room, and Detective model files are present under `assets/models/` in this branch's working copy.
 
 Licensing notes: [`docs/THIRD_PARTY_NOTICES.md`](docs/THIRD_PARTY_NOTICES.md).
 
@@ -86,7 +86,11 @@ Or **Debug → Start Without Debugging**.
 Working directory is the **project root** (`$(ProjectDir)`), so these relative paths work:
 
 - `shaders/model.vert`, `shaders/model.frag`, …
-- `assets/models/backpack/backpack.obj`
+- `assets/models/local_downloads/scene1_waiting_room/scene1_parts.tsv`
+- `assets/models/scene2/dr_room/Opration_Theater.glb`
+- `assets/models/player/detective/Detective.fbx`
+
+The current scene models and textures are included under repository asset paths; no Python asset-generation step is needed for this checkout.
 
 Console should print OpenGL version, shader link status, mesh counts, and horror state PASS.
 

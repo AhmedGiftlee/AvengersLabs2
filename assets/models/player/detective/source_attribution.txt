@@ -1,0 +1,8 @@
+Source record for the shared Detective player model
+
+Model: Low Poly Detective, CGTrader model #2883906
+Source: https://www.cgtrader.com/free-3d-models/character/man/low-poly-detective
+Listed license: Royalty Free (No AI)
+Files: Detective.fbx and the accompanying Texture.png files
+
+Mohamed reports separate permission to include these supplied files in the project repository. The permission document is not stored in this repository. The CGTrader standard license alone does not grant raw-model redistribution.

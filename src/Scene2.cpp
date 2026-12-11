@@ -143,49 +143,37 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 bool load(LoadedScene& out)
 {
     if (!SceneSystem::initScene2(out))
-        out = LoadedScene{};
-    out.models.clear();
+        return false;
 
-    const std::string localRoomPath =
-        "assets/local_downloads/scene2_dr_room/Opration_Theater.glb";
-    const std::string sharedRoomPath =
-        "assets/models/scene2/operating_room/scene.gltf";
-    const bool useLocalRoom = std::filesystem::exists(localRoomPath);
-    const float roomFloorY = useLocalRoom ? 0.0f : 0.5f;
+    const std::string roomPath =
+        "assets/models/scene2/dr_room/Opration_Theater.glb";
+    const float roomFloorY = 0.0f;
+    if (!std::filesystem::exists(roomPath)) {
+        std::cerr << "Scene2: required Dr Room model is missing at " << roomPath << '\n';
+        return false;
+    }
 
     out.info.id = SceneId::Scene2;
-    // Start inside the room so the perspective camera stays within its bounds.
-    out.info.playerSpawn = useLocalRoom
-        ? glm::vec3(0.32f, roomFloorY, 0.0f)
-        : glm::vec3(0.0f, roomFloorY, 1.0f);
-    out.info.bounds = useLocalRoom
-        ? SceneBounds{-7.05f, 6.65f, -3.85f, 4.15f}
-        : SceneBounds{-3.3f, 3.3f, -1.8f, 1.8f};
+    // Start inside the Dr Room so the perspective camera stays within its bounds.
+    out.info.playerSpawn = glm::vec3(0.32f, roomFloorY, 0.0f);
+    out.info.bounds = SceneBounds{-7.05f, 6.65f, -3.85f, 4.15f};
     out.info.objects.clear();
     out.info.groundModelIndex = -1;
 
-    std::cout << (useLocalRoom
-        ? "Scene2: using the local Dr Room model\n"
-        : "Scene2: using the tracked operating-room fallback\n");
-
-    if (useLocalRoom) {
-        if (!loadLocalDrRoom(out, localRoomPath)) {
-            out.info.objects.clear();
-            out.models.clear();
-            std::cout << "Scene2: could not split GLTF nodes in C++; loading the combined Dr Room model\n";
-            if (!addModelObject(out, "operating_room", localRoomPath,
-                                glm::vec3(0.0f, roomFloorY, 0.0f), glm::vec3(0.0f),
-                                glm::vec3(1.0f)))
-                return false;
-        }
-    } else if (!addModelObject(out, "operating_room", sharedRoomPath,
-                               glm::vec3(0.0f, roomFloorY, 0.0f), glm::vec3(0.0f),
-                               glm::vec3(1.0f))) {
-        return false;
+    std::cout << "Scene2: using the Dr Room model from repository assets\n";
+    if (!loadLocalDrRoom(out, roomPath)) {
+        out.info.objects.clear();
+        out.models.clear();
+        std::cout << "Scene2: could not split the Dr Room nodes; loading the same room as one model\n";
+        if (!addModelObject(out, "operating_room", roomPath,
+                            glm::vec3(0.0f, roomFloorY, 0.0f), glm::vec3(0.0f),
+                            glm::vec3(1.0f)))
+            return false;
     }
 
     configureLighting(out);
     configureInteractions(out);
+    SceneSystem::loadPlayerModel(out);
     return true;
 }
 

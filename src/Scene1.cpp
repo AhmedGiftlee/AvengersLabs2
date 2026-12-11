@@ -3,7 +3,6 @@
 
 #include <fstream>
 #include <iostream>
-#include <limits>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -23,12 +22,12 @@ bool parseFloat(const std::string& text, float& value)
 bool loadParts(LoadedScene& scene)
 {
     const std::string assetDirectory =
-        "assets/local_downloads/scene1_waiting_room/";
+        "assets/models/local_downloads/scene1_waiting_room/";
     std::ifstream manifest(assetDirectory + "scene1_parts.tsv");
     if (!manifest) {
-        std::cerr << "Scene1: missing split-object manifest at "
+        std::cerr << "Scene1: missing tracked split-object manifest at "
                   << assetDirectory << "scene1_parts.tsv\n"
-                  << "Run scripts\\split_obj_objects.py with the supplied waiting-room OBJ.\n";
+                  << "Restore the Scene 1 model files from the repository.\n";
         return false;
     }
 
@@ -129,61 +128,6 @@ bool loadInteractionProps(LoadedScene& scene)
     return true;
 }
 
-void loadPlayerModel(LoadedScene& scene)
-{
-    const std::string modelPath =
-        "assets/local_downloads/player_detective/Detective.fbx";
-    std::ifstream modelFile(modelPath, std::ios::binary);
-    if (!modelFile) {
-        std::cerr << "Scene1: Detective player asset not found; using player proxy.\n";
-        return;
-    }
-
-    std::unique_ptr<Model> playerModel = std::make_unique<Model>(modelPath);
-    if (playerModel->meshes.empty()) {
-        std::cerr << "Scene1: Detective player model failed to load; using player proxy.\n";
-        return;
-    }
-
-    glm::vec3 minimum(std::numeric_limits<float>::max());
-    glm::vec3 maximum(std::numeric_limits<float>::lowest());
-    for (const Mesh& mesh : playerModel->meshes) {
-        for (const Vertex& vertex : mesh.vertices) {
-            minimum = glm::min(minimum, vertex.Position);
-            maximum = glm::max(maximum, vertex.Position);
-        }
-    }
-
-    const float modelHeight = maximum.y - minimum.y;
-    if (modelHeight <= 0.0001f) {
-        std::cerr << "Scene1: Detective player model has invalid height; using player proxy.\n";
-        return;
-    }
-
-    const float scale = 1.8f / modelHeight;
-    const glm::vec3 modelCenter(
-        (minimum.x + maximum.x) * 0.5f,
-        minimum.y,
-        (minimum.z + maximum.z) * 0.5f);
-    for (Mesh& mesh : playerModel->meshes) {
-        for (Vertex& vertex : mesh.vertices) {
-            const glm::vec3 centeredPosition = vertex.Position - modelCenter;
-            const glm::vec3 centeredNormal = vertex.Normal;
-            // Hena bn3aks etgah el model 3ashan yebos nafs etgah el player.
-            vertex.Position = glm::vec3(
-                -centeredPosition.x, centeredPosition.y, -centeredPosition.z) * scale;
-            vertex.Normal = glm::vec3(
-                -centeredNormal.x, centeredNormal.y, -centeredNormal.z);
-        }
-        mesh.updateVertexData();
-    }
-
-    scene.playerModelIndex = static_cast<int>(scene.models.size());
-    scene.models.push_back(std::move(playerModel));
-    std::cout << "Scene1: loaded Detective as a static player model; "
-                 "sitting/walking animations are not included.\n";
-}
-
 } // namespace
 
 bool load(LoadedScene& out)
@@ -193,7 +137,7 @@ bool load(LoadedScene& out)
         return false;
     if (!loadParts(out))
         return false;
-    loadPlayerModel(out);
+    SceneSystem::loadPlayerModel(out);
     InteractiveProps::splitCeilingFans(out);
     InteractiveProps::splitPhoneHandset(out);
     InteractiveProps::moveDoorHandleToFreeEdge(out);

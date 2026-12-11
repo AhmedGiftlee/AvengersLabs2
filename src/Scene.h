@@ -31,6 +31,7 @@ namespace SceneSystem {
     // Writes into `out`. Callers must pass scene1() / scene2().
     bool initScene1(LoadedScene& out);
     bool initScene2(LoadedScene& out);
+    void loadPlayerModel(LoadedScene& scene);
     void shutdownScenes();
 }
 

@@ -1,0 +1,8 @@
+Source record for the Scene 2 Dr Room model
+
+Model: Dr Room by CraftedIn3D
+Source: https://www.cgtrader.com/free-3d-models/interior/office-interior/dr-room
+Listed license: Royalty Free (No AI)
+File: Opration_Theater.glb, including embedded images
+
+Mohamed reports separate permission to include this supplied file in the project repository. The permission document is not stored in this repository. The CGTrader standard license alone does not grant raw-model redistribution.
