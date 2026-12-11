@@ -1,5 +1,12 @@
 # Project status
 
+Last updated: 2026-12-11 (Ahmed final screenshot automation cleanup; Debug/Release rebuild and startup verified)
+
+## Final screenshot cleanup — 2026-12-11
+
+- Removed the development-only `AVENGERS_SHOTS` script, its include, and its render-loop call. No gameplay, collision, camera, interaction, or lighting paths changed.
+- Debug and Release x64 full rebuilds pass with v143. Debug retains the pre-existing `LNK4098` warning; Release has no warnings. Both hidden-window startups reached ready with OpenGL 4.3, linked model/lighting/UI shaders, both scenes and Detective loaded, and all nine printed startup suites passing. Manual visual acceptance remains separate.
+
 Last updated: 2026-12-11 (Ahmed front-side reception counter boundary verified both directions, P26)
 Last updated: 2026-12-11 (Ahmed screenshot south-back reception opening; exact logged route verified in Debug/Release)
 Last updated: 2026-12-11 (Ahmed reception/waiting-row/Dr Room collision routes; Debug and Release startup verified)
