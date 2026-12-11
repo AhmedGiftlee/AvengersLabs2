@@ -175,6 +175,27 @@ No Dr Room nodes currently have E interactions configured; the four-interaction 
 
 ## Player / camera collision — Ahmed, 2026-12-11
 
+### Final passage regression (current integrated Dr Room)
+
+| Check | Result |
+|-------|--------|
+| Fresh Debug x64 / Release x64 v143 rebuild | **PASS** both; Debug existing LNK4098, Release clean |
+| Current startup OpenGL and shaders | **PASS** both: OpenGL 4.3; model, lighting, UI linked |
+| P01–P10 and C01–C09 | **PASS** both; camera safety and original movement checks preserved |
+| P11–P15 synthetic compound, widths, diagonal, no coarse reception | **PASS** both |
+| P16–P17 loaded Scene 1 north-front entry/exit and solid counter | **PASS** both |
+| P18–P19 loaded Scene 2 Dr Room route and solid operating furniture | **PASS** both; tracked 51-node GLB |
+| P20 all four Scene 1 production interactions from reachable positions | **PASS** both; Scene 2 has no configured E interactions |
+| P21 both waiting chair/table strips | **PASS** both |
+| P22 floor under Dr Room node 11 overhead mesh | **PASS** both |
+| P23 real Scene 1 spawn to receptionist chair via front entrance | **PASS** isolated Debug and Release |
+| P24 Ahmed's logged position through south-back opening to chair and return | **PASS** isolated Debug and Release |
+| P25 solid counter section beside that opening | **PASS** isolated Debug and Release |
+| P26 front-side gap between south-front and center blocks both directions | **PASS** isolated Debug and Release |
+| C10 Dr Room overhead mesh misses player but remains in TP camera collision | **PASS** both |
+| FP/TP walking, wall sliding feel, horror, fixed views, UI buttons, doorways, scene switching | **Pending manual Visual Studio**; startup tests do not prove rendered interaction feel |
+
+
 | ID | Test | Result |
 |----|------|--------|
 | COL-B | Debug + Release x64 rebuild | **PASS** (MSBuild 18.11; Debug LNK4098) |

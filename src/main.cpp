@@ -2,6 +2,7 @@
 #include <GLFW/glfw3.h>
 
 #include <cmath>
+#include <cstdlib>
 #include <iostream>
 #include <limits>
 #include <string>
@@ -386,6 +387,24 @@ int main()
     if (!Scene1::load(SceneSystem::scene1()) || !Scene2::load(SceneSystem::scene2())) {
         std::cerr << "Failed to load foundation smoke-test scenes\n";
         return -1;
+    }
+
+    // El player mesh feeh dera3 w lebsa; el collision width byemassel el body mesh kol el silhouette.
+    const LoadedScene& playerScene = SceneSystem::scene1();
+    if (playerScene.playerModelIndex >= 0) {
+        glm::vec3 playerMin(std::numeric_limits<float>::max());
+        glm::vec3 playerMax(std::numeric_limits<float>::lowest());
+        for (const Mesh& mesh : playerScene.models[playerScene.playerModelIndex]->meshes) {
+            for (const Vertex& vertex : mesh.vertices) {
+                playerMin = glm::min(playerMin, vertex.Position);
+                playerMax = glm::max(playerMax, vertex.Position);
+            }
+        }
+        const glm::vec3 span = playerMax - playerMin;
+        std::cout << "Detective visual bounds: X=" << span.x << " Y=" << span.y
+                  << " Z=" << span.z << "; collision XZ width="
+                  << 2.0f * (Collision::playerSettings().radius - Collision::playerSettings().skin)
+                  << std::endl;
     }
 
     if (&SceneSystem::activeScene() != &SceneSystem::scene1()) {
@@ -1156,6 +1175,251 @@ int main()
                 ok = fail("P10 wall slab must still block even if cutaway would hide mesh");
         }
 
+        // Hena bnemshi waypoint be nafs movePlayer beta3 el game, mesh teleport lel target.
+        auto walkTo = [](PlayerState& p, const glm::vec3& destination,
+                         const SceneBounds& bounds, const std::vector<CollisionSolid>& boxes) {
+            glm::vec3 delta = destination - p.position;
+            delta.y = 0.0f;
+            const float distance = glm::length(delta);
+            if (distance > 0.001f)
+                Collision::movePlayer(p, delta / distance, distance / p.moveSpeed, bounds, boxes);
+            return glm::length(glm::vec2(p.position.x - destination.x,
+                                          p.position.z - destination.z)) < 0.10f;
+        };
+
+        // P11-P14: compound U, valid/narrow passages, and diagonal entry.
+        {
+            SceneBounds testRoom{-4.0f, 4.0f, -4.0f, 4.0f};
+            auto box = [](const char* id, float x0, float x1, float z0, float z1) {
+                CollisionSolid s;
+                s.objectId = id;
+                s.world.min = glm::vec3(x0, -0.1f, z0);
+                s.world.max = glm::vec3(x1, 2.0f, z1);
+                return s;
+            };
+            std::vector<CollisionSolid> u = {
+                box("u_left", -1.0f, -0.5f, -1.0f, 1.0f),
+                box("u_right", 0.5f, 1.0f, -1.0f, 1.0f),
+                box("u_back", -1.0f, 1.0f, -1.0f, -0.5f),
+            };
+            PlayerState p{};
+            p.position = glm::vec3(0.0f, 0.0f, 2.0f);
+            p.moveSpeed = 2.0f;
+            if (!walkTo(p, glm::vec3(0.0f, 0.0f, 0.0f), testRoom, u))
+                ok = fail("P11 U opening should admit player");
+            Collision::movePlayer(p, glm::vec3(0, 0, -1), 1.0f, testRoom, u);
+            if (p.position.z < -0.3f)
+                ok = fail("P11 solid U back should block player");
+            p.position = glm::vec3(2.0f, 0.0f, 0.0f);
+            Collision::movePlayer(p, glm::vec3(-1, 0, 0), 1.0f, testRoom, u);
+            if (p.position.x < 1.2f)
+                ok = fail("P11 solid U side should block player");
+
+            std::vector<CollisionSolid> wide = {
+                box("left", -1.0f, -0.4f, -1.0f, 1.0f),
+                box("right", 0.4f, 1.0f, -1.0f, 1.0f),
+            };
+            p.position = glm::vec3(0.0f, 0.0f, 2.0f);
+            if (!walkTo(p, glm::vec3(0.0f, 0.0f, -2.0f), testRoom, wide))
+                ok = fail("P12 measured 0.8-wide passage should be traversable");
+            std::vector<CollisionSolid> narrow = {
+                box("left", -1.0f, -0.22f, -1.0f, 1.0f),
+                box("right", 0.22f, 1.0f, -1.0f, 1.0f),
+            };
+            p.position = glm::vec3(0.0f, 0.0f, 2.0f);
+            Collision::movePlayer(p, glm::vec3(0, 0, -1), 2.0f, testRoom, narrow);
+            if (p.position.z < 1.0f || Collision::playerOverlapsSolids(Collision::playerAabbAt(p.position), narrow))
+                ok = fail("P13 0.44-wide passage must remain blocked");
+            p.position = glm::vec3(0.5f, 0.0f, 2.0f);
+            Collision::movePlayer(p, glm::normalize(glm::vec3(-1, 0, -1)), 0.3f, testRoom, wide);
+            if (!walkTo(p, glm::vec3(p.position.x, 0.0f, -2.0f), testRoom, wide))
+                ok = fail("P14 diagonal entry must slide into valid passage");
+        }
+
+        // P15-P17: production Scene 1 solids. North reception opening is at Z 1.00..2.157.
+        Collision::rebuildSolids(SceneSystem::scene1());
+        const std::vector<CollisionSolid> scene1Boxes = Collision::solids();
+        int receptionParts = 0;
+        for (const CollisionSolid& s : scene1Boxes) {
+            if (s.objectId == "reception_cube_001")
+                ok = fail("P15 coarse reception collider must be absent");
+            if (s.objectId.find("reception_cube_001#") == 0)
+                ++receptionParts;
+        }
+        if (receptionParts != 7)
+            ok = fail("P15 expected seven reception sections");
+        // Recreate the former one-box result from the actual loaded reception mesh.
+        for (const SceneObject& object : SceneSystem::scene1().info.objects) {
+            if (object.id != "reception_cube_001")
+                continue;
+            CollisionSolid oldReception;
+            oldReception.objectId = object.id;
+            oldReception.world = Collision::computeObjectWorldAabb(SceneSystem::scene1(), object);
+            PlayerState oldRoute{};
+            oldRoute.position = glm::vec3(-3.0f, -1.0f, 1.70f);
+            oldRoute.moveSpeed = 2.0f;
+            Collision::movePlayer(oldRoute, glm::vec3(-1, 0, 0), 1.5f,
+                                  SceneSystem::scene1().info.bounds, {oldReception});
+            if (oldRoute.position.x < -3.3f)
+                ok = fail("P15 former reception object AABB should reproduce blocked opening");
+            break;
+        }
+        {
+            const SceneBounds& bounds = SceneSystem::scene1().info.bounds;
+            PlayerState p{};
+            p.position = glm::vec3(-3.0f, -1.0f, 1.70f);
+            p.moveSpeed = 2.0f;
+            if (!Collision::isSpawnClear(p.position, scene1Boxes)
+                || !walkTo(p, glm::vec3(-6.0f, -1.0f, 1.70f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-6.0f, -1.0f, 0.0f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-6.0f, -1.0f, -1.7f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-6.0f, -1.0f, 0.0f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-6.0f, -1.0f, 1.70f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-3.0f, -1.0f, 1.70f), bounds, scene1Boxes))
+                ok = fail("P16 reception entry, interior, and return route");
+            p.position = glm::vec3(-3.0f, -1.0f, 0.0f);
+            Collision::movePlayer(p, glm::vec3(-1, 0, 0), 1.0f, bounds, scene1Boxes);
+            if (p.position.x < -3.3f)
+                ok = fail("P17 solid reception center must block player");
+            p.position = glm::vec3(-3.0f, -1.0f, 3.0f);
+            Collision::movePlayer(p, glm::vec3(-1, 0, 0), 1.0f, bounds, scene1Boxes);
+            if (p.position.x < -3.3f)
+                ok = fail("P17 solid reception wing must block player");
+            // P26: the apparent front-side gap in Ahmed's second screenshot is counter.
+            p.position = glm::vec3(-3.0f, -1.0f, -2.0f);
+            Collision::movePlayer(p, glm::vec3(-1, 0, 0), 1.0f, bounds, scene1Boxes);
+            if (p.position.x < -3.3f)
+                ok = fail("P26 front counter bridge must block outside-to-inside");
+            p.position = glm::vec3(-6.0f, -1.0f, -2.0f);
+            Collision::movePlayer(p, glm::vec3(1, 0, 0), 1.0f, bounds, scene1Boxes);
+            if (p.position.x > -5.75f)
+                ok = fail("P26 front counter bridge must block inside-to-outside");
+        }
+
+        // P23: enter from the real spawn, then walk past the counter to the receptionist chair.
+        {
+            const SceneBounds& bounds = SceneSystem::scene1().info.bounds;
+            PlayerState p{};
+            p.position = SceneSystem::scene1().info.playerSpawn;
+            p.moveSpeed = 2.0f;
+            if (!walkTo(p, glm::vec3(-3.0f, -1.0f, 7.0f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-3.0f, -1.0f, 1.70f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-6.0f, -1.0f, 1.70f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-6.0f, -1.0f, 0.0f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-8.0f, -1.0f, 0.0f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-8.0f, -1.0f, 1.13f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-7.6f, -1.0f, 1.13f), bounds, scene1Boxes))
+                ok = fail("P23 spawn-to-receptionist-chair route");
+        }
+        // P24: Ahmed's logged position faces the south-back opening in the OBJ.
+        {
+            const SceneBounds& bounds = SceneSystem::scene1().info.bounds;
+            PlayerState p{};
+            p.position = glm::vec3(-8.25859f, -1.0f, -4.54974f);
+            p.moveSpeed = 2.0f;
+            if (!Collision::isSpawnClear(p.position, scene1Boxes)
+                || !walkTo(p, glm::vec3(-8.25859f, -1.0f, -2.5f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-8.25859f, -1.0f, -1.3f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-7.6f, -1.0f, -1.3f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-8.25859f, -1.0f, -1.3f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(-8.25859f, -1.0f, -4.54974f), bounds, scene1Boxes))
+                ok = fail("P24 logged south reception opening and chair route");
+            p.position = glm::vec3(-7.0f, -1.0f, -4.55f);
+            Collision::movePlayer(p, glm::vec3(0, 0, 1), 1.0f, bounds, scene1Boxes);
+            if (p.position.z > -4.45f)
+                ok = fail("P25 solid east section beside south opening");
+        }
+
+        // P18-P19: actual loaded Dr Room node solids, beside and into the operating furniture.
+        Collision::rebuildSolids(SceneSystem::scene2());
+        const std::vector<CollisionSolid> scene2Boxes = Collision::solids();
+        // C10: vertical separation lets the player pass beneath node 11 while
+        // its overhead mesh remains a third-person camera blocker.
+        const CollisionSolid* node11Overhead = nullptr;
+        for (const CollisionSolid& s : scene2Boxes) {
+            if (s.objectId == "dr_room_node_11_mesh_0") {
+                node11Overhead = &s;
+                break;
+            }
+        }
+        if (!node11Overhead) {
+            ok = fail("C10 Dr Room overhead camera solid missing");
+        } else {
+            const glm::vec3 focus(2.7f, 1.4f, -2.1f);
+            const glm::vec3 desiredEye(2.7f, 3.5f, -3.0f);
+            float tHit = 1.0f;
+            if (Collision::playerOverlapsSolids(Collision::playerAabbAt(glm::vec3(2.7f, 0.0f, -2.1f)),
+                                                {*node11Overhead})
+                || !Collision::segmentHitsAabb(focus, desiredEye, node11Overhead->world, tHit)
+                || Collision::pointInsideAabb(
+                    Collision::resolveThirdPersonEye(focus, desiredEye, scene2Boxes),
+                    node11Overhead->world))
+                ok = fail("C10 overhead must spare player but block camera");
+        }
+        {
+            const SceneBounds& bounds = SceneSystem::scene2().info.bounds;
+            PlayerState p{};
+            p.position = SceneSystem::scene2().info.playerSpawn;
+            p.moveSpeed = 2.0f;
+            if (!walkTo(p, glm::vec3(-2.7f, 0.0f, 0.0f), bounds, scene2Boxes)
+                || !walkTo(p, glm::vec3(-2.7f, 0.0f, 1.7f), bounds, scene2Boxes)
+                || !walkTo(p, glm::vec3(-2.7f, 0.0f, 0.0f), bounds, scene2Boxes))
+                ok = fail("P18 Dr Room route beside furniture should stay open");
+            p.position = SceneSystem::scene2().info.playerSpawn;
+            if (!walkTo(p, glm::vec3(2.7f, 0.0f, 0.0f), bounds, scene2Boxes))
+                ok = fail("P19 setup route to operating furniture");
+            if (!walkTo(p, glm::vec3(2.7f, 0.0f, -2.10f), bounds, scene2Boxes))
+                ok = fail("P22 clear floor beneath Dr Room overhead mesh");
+            Collision::movePlayer(p, glm::vec3(0, 0, -1), 1.5f, bounds, scene2Boxes);
+            if (p.position.z < -2.25f)
+                ok = fail("P19 operating furniture must block movement");
+        }
+
+        // P20: the reachable inner reception positions satisfy production interaction distance/angle.
+        {
+            PlayerState p{};
+            p.position = glm::vec3(-6.0f, -1.0f, -1.7f);
+            p.yawDeg = 0.0f;
+            const int phone = Interaction::findNearestEligible(SceneSystem::scene1().info, p);
+            if (phone < 0 || SceneSystem::scene1().info.objects[phone].id != InteractiveProps::PHONE_HANDSET_ID)
+                ok = fail("P20 phone should be accessible inside reception");
+            p.position = glm::vec3(-6.0f, -1.0f, 0.0f);
+            const int monitor = Interaction::findNearestEligible(SceneSystem::scene1().info, p);
+            if (monitor < 0 || SceneSystem::scene1().info.objects[monitor].id != InteractiveProps::MONITOR_ID)
+                ok = fail("P20 monitor should be accessible inside reception");
+
+            p.position = SceneSystem::scene1().info.playerSpawn;
+            p.moveSpeed = 2.0f;
+            p.yawDeg = 180.0f; // face the west wall after walking to the doorway
+            if (!walkTo(p, glm::vec3(-8.0f, -1.0f, 7.0f),
+                        SceneSystem::scene1().info.bounds, scene1Boxes))
+                ok = fail("P20 route to west door");
+            const int door = Interaction::findNearestEligible(SceneSystem::scene1().info, p);
+            if (door < 0 || SceneSystem::scene1().info.objects[door].id != "door_cube_013")
+                ok = fail("P20 west door interaction should be reachable");
+            if (!walkTo(p, glm::vec3(-8.0f, -1.0f, 5.8f),
+                        SceneSystem::scene1().info.bounds, scene1Boxes))
+                ok = fail("P20 route to fan switch");
+            const int fanSwitch = Interaction::findNearestEligible(SceneSystem::scene1().info, p);
+            if (fanSwitch < 0 || SceneSystem::scene1().info.objects[fanSwitch].id != "fan_switch")
+                ok = fail("P20 fan switch interaction should be reachable");
+        }
+        // P21: both waiting-room chair rows leave a walkable strip beside their tables.
+        {
+            const SceneBounds& bounds = SceneSystem::scene1().info.bounds;
+            PlayerState p{};
+            p.moveSpeed = 2.0f;
+            p.position = glm::vec3(6.0f, -1.0f, 0.64f);
+            if (!walkTo(p, glm::vec3(2.0f, -1.0f, 0.64f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(6.0f, -1.0f, 0.64f), bounds, scene1Boxes))
+                ok = fail("P21 first waiting chair/table strip");
+            p.position = glm::vec3(6.0f, -1.0f, 6.78f);
+            if (!walkTo(p, glm::vec3(2.0f, -1.0f, 6.78f), bounds, scene1Boxes)
+                || !walkTo(p, glm::vec3(6.0f, -1.0f, 6.78f), bounds, scene1Boxes))
+                ok = fail("P21 second waiting chair/table strip");
+        }
+        std::cout << "Collision route tests P11-P26: " << (ok ? "PASS" : "FAIL") << std::endl;
+
         // C01: TP retains distance in open space
         {
             Collision::rebuildSolids(SceneSystem::scene1());
@@ -1557,6 +1821,17 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
           << std::endl;
 
     CameraViewMode lastLoggedView = g_app.cameraView;
+    // Set AVENGERS_COLLISION_DEBUG=1 in the VS debugger environment to name blocked boxes.
+#ifdef _MSC_VER
+    char collisionDebug[2] = {};
+    size_t collisionDebugLength = 0;
+    getenv_s(&collisionDebugLength, collisionDebug, sizeof(collisionDebug),
+             "AVENGERS_COLLISION_DEBUG");
+    Collision::setDiagnosticsEnabled(collisionDebugLength == 2 && collisionDebug[0] == '1');
+#else
+    const char* collisionDebug = std::getenv("AVENGERS_COLLISION_DEBUG");
+    Collision::setDiagnosticsEnabled(collisionDebug && collisionDebug[0] == '1');
+#endif
     float lastFrame = 0.0f;
     while (!glfwWindowShouldClose(window)) {
         const float currentFrame = static_cast<float>(glfwGetTime());

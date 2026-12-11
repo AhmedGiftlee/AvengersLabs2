@@ -50,6 +50,10 @@ namespace Collision {
 
     const std::vector<CollisionSolid>& solids();
 
+    // Development diagnostic: log when the rejected collider or axis changes.
+    // Disabled by default; call setDiagnosticsEnabled(true) while investigating.
+    void setDiagnosticsEnabled(bool enabled);
+
     // Test-only: replace the active solid list (C06 injects a blocker without rebuild).
     void replaceSolidsForTest(std::vector<CollisionSolid> boxes);
 

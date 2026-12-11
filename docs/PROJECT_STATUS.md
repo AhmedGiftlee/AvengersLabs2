@@ -1,5 +1,8 @@
 # Project status
 
+Last updated: 2026-12-11 (Ahmed front-side reception counter boundary verified both directions, P26)
+Last updated: 2026-12-11 (Ahmed screenshot south-back reception opening; exact logged route verified in Debug/Release)
+Last updated: 2026-12-11 (Ahmed reception/waiting-row/Dr Room collision routes; Debug and Release startup verified)
 Last updated: 2026-12-10 (lighting integration, Scene 2 local-room visual check, and Debug/Release verification)
 Last updated: 2026-12-11 (repository model assets, shared Detective loader, single Scene 2 Dr Room, Debug/Release startup verified)
 Last updated: 2026-12-11 (Ahmed final camera basis and regression fixtures; Debug/Release startup verified)
@@ -10,6 +13,15 @@ Last updated: 2026-12-10 (Scene 2 sink wall alignment adjusted; visual run pendi
 Last updated: 2026-12-09 (Scene 2 separate props removed; targets incomplete)
 Last updated: 2026-12-09 (fixed camera cutaway implementation and startup validation)
 Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
+
+## Latest collision verification — 2026-12-11
+
+- `reception_cube_001` now has seven transformed counter-section AABBs instead of one room-filling object AABB. Ahmed's follow-up log identified `reception_cube_001#south_back` as a second overbroad box at player `(-8.25859,-1,-4.54974)`. The OBJ has no faces across local X `-2.640270..-1.052072` there; two separate south-back boxes leave a 1.588-unit opening. Production P24 walks from Ahmed's exact logged position through it, beside the chair, and back; P25 still blocks the adjacent solid section. Ahmed's next screenshot identified the front-side gap between `south_front` and `center` as nonwalkable. A front bridge now blocks that gap from both directions (P26). The intended south-back route and interior phone/monitor approach remain passable.
+- The two imported Scene 1 waiting-chair groups now use one box per physical row. Their measured strips beside the tables pass production route tests. Scene 2 uses the tracked Dr Room GLB with 51 split nodes; `dr_room_node_11` now uses its two mesh bounds. Vertical overlap lets the player walk beneath the overhead part while the box remains for camera collision. A route beside the furniture and floor under that overhead part pass; the operating furniture still blocks forward movement.
+- Player settings remain radius `0.28`, height `1.70`, skin `0.02`, maximum substep `0.12`; effective XZ collision width is `0.52`. The loaded Detective is X `1.225` (including arms/clothing), Y `1.800`, Z `0.442`, so the body collision footprint is reasonable without shrinking it. No camera collision code or scene layout was changed.
+- Debug x64 and Release x64 **builds PASS** with the vcxproj's v143 toolset, both in isolated probe outputs and the normal Visual Studio outputs. Debug reports the existing `LNK4098`; Release has no warnings. Both isolated executables started with OpenGL 4.3; model, lighting and UI shaders linked; all startup suites including P01–P26 and camera C01–C10 passed. Scene 1 and the tracked Dr Room both loaded.
+- Interactive visual walking, camera feel, doorway approach, and scene switching are **pending Ahmed's Visual Studio acceptance**. The current hidden-window startup tests verify geometry and routes but do not establish visual acceptance. Scene 2 has no configured E interactions in this branch.
+- No commit or push was made.
 
 ## Latest verified integration — 2026-12-11
 

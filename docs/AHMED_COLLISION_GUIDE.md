@@ -210,3 +210,93 @@ Camera (`Collision::cameraSettings`):
 
 - `safetyMargin = 0.18`
 - `minDistance = 0.35`
+
+## Final passage correction (December 11)
+
+One AABB covers every vertex of an object, including the *empty* region between
+its solid parts. `reception_cube_001` is a concave counter. Its old world box
+covered X `-9.621..-3.612`, Z `-4.255..4.098`, so the visible entrances
+looked open but collided. A **compound collider** is a short list of AABBs for
+one model. `Collision::appendReceptionSections` now uses seven local boxes:
+the middle counter, north front/back, south front, an authored front bridge,
+and the two *separate* south-back pieces. It transforms
+all eight corners of each box with the same translated/rotated/scaled model
+matrix used for rendering. The original one-box collider is omitted.
+
+The north entrance between the middle and front wing measures `1.157` world
+units in the OBJ (Z `1.000..2.157`). The player radius is still `0.28`, with
+`0.02` skin on each side, so its effective collision width is
+`2 * (0.28 - 0.02) = 0.52`. A centered player therefore has about `0.637`
+units of available center travel across that entrance. The nearby chair
+narrows the approach further, so the tested route crosses at Z `1.70` and
+X `-3.0` to `-6.0`; it then travels inside to the phone and back out.
+The south-back entrance is the intended route to the receptionist chairs.
+Ahmed's second screenshot showed that the apparent front-side gap between
+`south_front` and `center` (world Z `-2.654..-1.000`) should remain a solid
+counter boundary. `south_front_bridge` spans that gap only on the front
+counter side (world X `-5.612..-3.612`), so the player cannot cross it from
+either direction. The interior walking strip at X around `-6.0` remains open.
+
+Ahmed's follow-up screenshot and movement log exposed another opening in the
+south-back piece. The rejected position was `(-8.25859, -1, -4.54974)`;
+the old `reception_cube_001#south_back` box covered world X
+`-9.621..-6.003`, Z `-4.255..-3.046`. The OBJ has **no faces across**
+local X `-2.640270..-1.052072` at that south edge. In world space, this
+is a `1.588`-unit opening at X `-9.257..-7.668`. Two smaller south-back
+boxes leave the opening clear. The effective player width `0.52` leaves
+`1.068` units of center travel. P24 walks from Ahmed's exact logged
+position through the opening to beside the receptionist chair and back;
+P25 still blocks movement through the adjacent solid section.
+
+The loaded Detective mesh measures X `1.225`, Y `1.800`, Z `0.442` in its
+unrotated pose. X includes outstretched arms and clothing. The `0.52`
+effective collision width is a body-footprint approximation: it is slightly
+wider than the mesh's depth and intentionally narrower than the full arm
+span. No radius, height, skin, or step constant was changed.
+
+`chairs1_cube_003` and `chairs2_cube_005` each contain two rows in a single
+OBJ. Their old box filled the walking strip beside the matching table.
+`appendWaitingChairRows` uses one local AABB per actual row. In the Dr Room,
+`dr_room_node_11` mixes an overhead span with a narrow support. Its two
+per-mesh boxes replace the one object box. Vertical overlap lets the player
+walk below the overhead box, while that box still stops the camera. Other Dr Room furnishings retain their
+existing collision boxes.
+
+### How to inspect a rejected movement
+
+Set `AVENGERS_COLLISION_DEBUG=1` in the Visual Studio project's Debugging
+Environment, then run the game. The console names the scene, object and
+section/mesh, world min/max, player feet position, and attempted X/Z step.
+It prints only when the rejected collider or axis changes. Remove the variable
+for normal play. `Collision::setDiagnosticsEnabled` controls this diagnostic;
+`Collision::movePlayer` remains independent of camera mode.
+
+### Tests and TA explanation
+
+P11-P14 use production `Collision::movePlayer` for a U-shaped counter,
+valid/invalid passage widths, and diagonal entry. P15 checks the coarse
+reception box is gone and recomputes the former object AABB to reproduce the
+blocked entrance. P16 walks into the actual loaded Scene 1 reception through
+the north front opening, visits its interior, and returns. P17 checks solid
+counter sections. P18-P19 walk beside and into actual loaded Dr Room
+furniture. P20 uses production interaction range/angle selection for the
+phone and monitor from the reachable interior, plus the door and fan switch
+after walking to the west wall. P21 crosses the two waiting
+chair/table strips. P22 checks floor space beneath the Dr Room overhead
+mesh. P23 starts at the real Scene 1 spawn and reaches the receptionist
+chair through the front entrance. P24 walks through the south-back opening
+from Ahmed's logged position; P25 checks the neighboring solid section.
+P26 checks that the front-side gap in Ahmed's second screenshot rejects
+movement from both outside and inside the counter.
+C10 checks that the same overhead box misses the player's body but
+remains in the camera's segment test. These routes use `movePlayer`, so they also cover subdivision and
+X/Z wall sliding. Visual Studio manual movement is still needed to judge
+the final appearance and feel.
+
+For the TA: understand `playerSettings` (radius, skin, height, step),
+`rebuildSolids` (classifies loaded scene objects),
+`appendReceptionSections`/`appendWaitingChairRows` (local boxes),
+`objectWorldMatrix` and `aabbFromLocalCorners` (match rendered transforms),
+and `movePlayer` (separate X/Z and escape when already overlapping).
+The camera uses the resulting world boxes to pull its eye in, while the
+player's movement only uses its body box.
