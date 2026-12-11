@@ -1,5 +1,15 @@
 # Test checklist
 
+## 2026-12-11 final screenshot cleanup
+
+| Check | Result |
+|-------|--------|
+| Debug x64 v143 full rebuild | **PASS**; pre-existing `LNK4098` only |
+| Release x64 v143 full rebuild | **PASS**; no warnings |
+| Debug and Release hidden-window startup | **PASS**; OpenGL 4.3, three shader links, both scenes and Detective loaded, nine printed startup suites passed in each configuration |
+| `AVENGERS_SHOTS` production references | **PASS**; screenshot include, call, and development file removed; `AVENGERS_COLLISION_DEBUG` preserved |
+| Interactive visual gameplay after cleanup | **Pending Ahmed manual acceptance** |
+
 Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 
 ## Build / environment
