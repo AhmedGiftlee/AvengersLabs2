@@ -107,7 +107,7 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 
 ## Interactions (×8)
 
-No Dr Room nodes currently have E interactions configured; the four-interaction target is still pending with Youssef under the team split.
+Scene 1 and Scene 2 each have four E-interaction targets configured in source. Scene 2 targets are the phone handset, cart paper, office chair, and desk drawer, registered by `Scene2::configureInteractions` after `InteractiveProps::prepareScene2Props`. The Scene 2 E interactions still need manual acceptance in the integrated Visual Studio build; Yousef owns their behavior.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
@@ -185,7 +185,7 @@ No Dr Room nodes currently have E interactions configured; the four-interaction 
 | P11–P15 synthetic compound, widths, diagonal, no coarse reception | **PASS** both |
 | P16–P17 loaded Scene 1 north-front entry/exit and solid counter | **PASS** both |
 | P18–P19 loaded Scene 2 Dr Room route and solid operating furniture | **PASS** both; tracked 51-node GLB |
-| P20 all four Scene 1 production interactions from reachable positions | **PASS** both; Scene 2 has no configured E interactions |
+| P20 all four Scene 1 production interactions from reachable positions | **PASS** both; Scene 2 has four interactions configured in source, but manual E acceptance is pending |
 | P21 both waiting chair/table strips | **PASS** both |
 | P22 floor under Dr Room node 11 overhead mesh | **PASS** both |
 | P23 real Scene 1 spawn to receptionist chair via front entrance | **PASS** isolated Debug and Release |
