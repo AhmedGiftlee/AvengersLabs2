@@ -46,6 +46,11 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 - `computer_monitor/` ([Grab3D computer monitor](https://grab3d.com/models/electronics/computer-monitor/)) and `light_switch/` ([Grab3D light switch](https://grab3d.com/models/electronics/light-switch/)) are CC0 1.0 (public domain); each folder keeps the original `LICENSE.txt`.
 - The Windows-style monitor screen is generated in code (`InteractiveProps.cpp`); no image asset or logo file is used.
 
+### Scene 2 drawer tools (assets/models/scene2/drawer_tools/)
+
+- `syringe/`, `scissors/` and `stethoscope/` are Grab3D models ([syringe](https://grab3d.com/models/props/syringe/), [scissors](https://grab3d.com/models/props/scissors/), [stethoscope](https://grab3d.com/models/props/stethoscope/)), CC0 1.0 (public domain); each folder keeps the original `LICENSE.txt`.
+- The blood stains are painted onto copies of their textures in code (`InteractiveProps.cpp`); the files on disk are unchanged.
+
 ### Shared Detective player model (`assets/models/player/detective/`)
 
 - Detective model #2883906 is listed on [CGTrader](https://www.cgtrader.com/free-3d-models/character/man/low-poly-detective) as free under its Royalty Free License (No AI).

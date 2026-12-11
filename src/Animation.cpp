@@ -13,12 +13,38 @@ namespace {
     const float DOOR_OPEN_DEG = 80.0f;
     const float PHONE_LIFT_HEIGHT = 0.3f;
     const float PHONE_TILT_DEG = 25.0f;
+    const float PHONE_FACE_DEG = 105.0f;  // Scene 2 handset turns its cups toward the player
     const glm::vec3 SWITCH_GLOW(1.0f, 0.85f, 0.4f); // warm flash when pressed
+
+    // Scene 2 sizes.
+    const float PAPER_LIFT_HEIGHT = 0.45f;
+    const float PAPER_TILT_DEG = -65.0f;   // negative = far edge up, so the paper faces you
+    const float DRAWER_SLIDE = 0.38f;      // how far the drawer comes out
 
     // Smooth 0 -> 1 curve (slow start, slow end).
     float easeInOut(float k)
     {
         return k * k * (3.0f - 2.0f * k);
+    }
+
+    // Direction (XZ only) from the object toward its focus camera = toward the player.
+    glm::vec3 towardCamera(const SceneObject& object)
+    {
+        glm::vec3 dir = object.focusCamera.position - object.basePosition;
+        dir.y = 0.0f;
+        const float len = glm::length(dir);
+        return (len > 0.001f) ? dir / len : glm::vec3(1.0f, 0.0f, 0.0f);
+    }
+
+    // Pick-up motion shared by both phones and the paper: up, toward the camera, tilted.
+    // tiltDeg > 0 lifts the near end (handset to the ear), < 0 lifts the far end (paper faces you).
+    void liftTowardCamera(SceneObject& object, float t, float height, float forward, float tiltDeg)
+    {
+        const float lift = easeInOut(t);
+        const glm::vec3 dir = towardCamera(object);
+        object.animPositionOffset = dir * (forward * lift) + glm::vec3(0.0f, height * lift, 0.0f);
+        // Tilt around the axis that is sideways to the player (X or Z part of the direction)
+        object.animRotationOffsetDeg = glm::vec3(-tiltDeg * dir.z * lift, 0.0f, tiltDeg * dir.x * lift);
     }
 
     // Door angle over normalized time t (0..1). Positive = more open.
@@ -104,12 +130,47 @@ void updateObjectAnimation(SceneObject& object, float elapsedSec, float duration
         object.animPositionOffset = pivot - turnedPivot;
         break;
     }
-    case AnimationType::PhonePickup: {
+    case AnimationType::PhonePickup:
         // t = progress: 0 = el handset 3al phone, 1 = fel eed.
-        // Bnerfa3o w ngebo na7yet el player (+X) w nmayelo zay ma 7ad masko.
-        const float lift = easeInOut(t);
-        object.animPositionOffset = glm::vec3(0.2f * lift, PHONE_LIFT_HEIGHT * lift, 0.0f);
-        object.animRotationOffsetDeg = glm::vec3(0.0f, 0.0f, PHONE_TILT_DEG * lift);
+        // Bnerfa3o w ngebo na7yet el player w nmayelo zay ma 7ad masko.
+        liftTowardCamera(object, t, PHONE_LIFT_HEIGHT, 0.2f, PHONE_TILT_DEG);
+        break;
+    case AnimationType::HauntedPhone: {
+        // Scene 2 phone: translation el awel, ba3d keda rotation.
+        // 1) awel 55%: el sama3a tetla3 w tegy na7yetak (mafeesh rotation)
+        // 2) el ba2y: telef 7awalen nafsaha lehad ma wesh-ha (el sama3a) yeboslak
+        // Lama el player ye2fel (progress byenzel) byelef el awel w ba3d keda yenzel.
+        const float moveT = std::fmin(t / 0.55f, 1.0f);
+        const float turnT = std::fmax(0.0f, (t - 0.55f) / 0.45f);
+        liftTowardCamera(object, moveT, PHONE_LIFT_HEIGHT, 0.2f, 0.0f);
+        const glm::vec3 dir = towardCamera(object);
+        const float turn = PHONE_FACE_DEG * easeInOut(turnT);
+        // The ear/mouth cups point down on the cradle; turning around the axis sideways
+        // to the player swings them up to face the camera.
+        object.animRotationOffsetDeg = glm::vec3(-turn * dir.z, 0.0f, turn * dir.x);
+        break;
+    }
+    case AnimationType::PaperPickup:
+        // El wara2a tetla3 2odam el camera w tetmayel 3ashan el player ye2raha
+        liftTowardCamera(object, t, PAPER_LIFT_HEIGHT, 0.35f, PAPER_TILT_DEG);
+        break;
+    case AnimationType::ChairSpin: {
+        // Lafa kamla (360) — el geometry centered fa el korsy byelef 7awalen nafso.
+        // 360 = 0 fa mafeesh "jump" lama el animation tedrab reset.
+        object.animRotationOffsetDeg = glm::vec3(0.0f, 360.0f * easeInOut(t), 0.0f);
+        break;
+    }
+    case AnimationType::DrawerOpen: {
+        // El dorg byetla3 na7yet el player; awel 15% fe "zan2a" so8ayara (stuck drawer)
+        float slide = easeInOut(t);
+        if (t < 0.15f)
+            slide = 0.08f * std::fabs(std::sin(t / 0.15f * PI * 3.0f));
+        // Snap to the nearest axis so the drawer always slides straight out of the desk
+        glm::vec3 out = towardCamera(object);
+        out = (std::fabs(out.x) > std::fabs(out.z))
+            ? glm::vec3(out.x > 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f)
+            : glm::vec3(0.0f, 0.0f, out.z > 0.0f ? 1.0f : -1.0f);
+        object.animPositionOffset = out * (DRAWER_SLIDE * slide);
         break;
     }
     case AnimationType::FanSwitch:

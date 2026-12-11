@@ -19,6 +19,10 @@ namespace Interaction {
 
     bool isActive(const AppState& app);
 
+    // Call once per frame: finds the object E would use (same range + facing test as
+    // tryStart), sets app.interaction.prompt and makes that object glow softly.
+    void updatePrompt(AppState& app, SceneInfo& scene, float timeSec);
+
     // True while the phone is picked up: number keys dial instead of switching scenes.
     bool isPhoneOpen(const AppState& app);
 

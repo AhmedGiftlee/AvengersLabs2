@@ -5,6 +5,7 @@
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <memory>
@@ -12,6 +13,7 @@
 #include <vector>
 
 #include "shader.h"
+#include "InteractiveProps.h"
 
 namespace {
     std::unique_ptr<Shader> s_shader;
@@ -20,6 +22,9 @@ namespace {
     unsigned int s_fontTex = 0;
     bool s_ready = false;
     bool s_mouseWasDown = false;
+
+    // Vertex buffer size (Yousef: raised from 4096 so the cart paper notes fit).
+    const int kMaxUiVertices = 16384;
 
     // Narrow threshold: below this, use 2x2 so all four buttons stay on-screen.
     const float kNarrowWidth = 520.0f;
@@ -73,7 +78,7 @@ namespace {
     const int kAtlasRows = 3;
     const int kCell = 8;
     // Full A-Z / 0-9 so interaction messages (phone, monitor) can be written.
-    const char* kAtlasChars = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ|:/-.!";
+    const char* kAtlasChars = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ|:/-.!,?'";
 
     using Glyph = unsigned char[7];
 
@@ -127,6 +132,9 @@ namespace {
         case '-': set(0x00,0x00,0x00,0x1F,0x00,0x00,0x00); return true;
         case '.': set(0x00,0x00,0x00,0x00,0x00,0x0C,0x0C); return true;
         case '!': set(0x04,0x04,0x04,0x04,0x04,0x00,0x04); return true;
+        case ',': set(0x00,0x00,0x00,0x00,0x0C,0x04,0x08); return true;
+        case '?': set(0x0E,0x11,0x01,0x02,0x04,0x00,0x04); return true;
+        case '\'': set(0x04,0x04,0x08,0x00,0x00,0x00,0x00); return true;
         default: set(0,0,0,0,0,0,0); return false;
         }
     }
@@ -231,6 +239,9 @@ namespace {
     {
         const InteractionState& interaction = state.interaction;
         std::vector<PanelLine> lines;
+        // Lama el player odam object yenfa3 yet3amal ma3ah: "PRESS E TO INTERACT WITH ..."
+        if (!interaction.active && !interaction.prompt.empty())
+            lines.push_back({ interaction.prompt, 2.5f, 1.0f, 0.95f, 0.75f });
         if (interaction.activeType == AnimationType::PhonePickup && !interaction.releasing) {
             lines.push_back({ "PHONE", 2.0f, 0.75f, 0.75f, 0.80f });
             // Law lessa mafeesh arqam, bn2ool lel player yekteb rakam
@@ -243,6 +254,22 @@ namespace {
                               2.0f, 0.70f, 0.80f, 0.90f });
         } else if (interaction.activeType == AnimationType::MonitorPower && interaction.holding) {
             lines.push_back({ "PRESS E TO TURN THE MONITOR OFF", 2.0f, 0.85f, 0.90f, 0.95f });
+        } else if (interaction.activeType == AnimationType::HauntedPhone && !interaction.releasing) {
+            // El kalam el a7mar byenbed (flicker) 3ashan yeb2a mor3eb aktar
+            const float flicker = 0.6f + 0.4f * static_cast<float>(std::fabs(std::sin(glfwGetTime() * 7.0)));
+            lines.push_back({ "HELP ME PLEASE", 5.0f, flicker, 0.05f, 0.05f });
+            lines.push_back({ "PRESS E TO HANG UP", 2.0f, 0.70f, 0.70f, 0.75f });
+        } else if (interaction.activeType == AnimationType::DrawerOpen && interaction.holding) {
+            lines.push_back({ "PRESS E TO CLOSE THE DRAWER", 2.0f, 0.85f, 0.90f, 0.95f });
+        }
+
+        // The cart paper is shown as a paper sheet: cream background, dark ink, left-aligned.
+        const bool paperStyle = interaction.activeType == AnimationType::PaperPickup && interaction.holding;
+        if (paperStyle) {
+            for (const std::string& text : InteractiveProps::doctorNoteLines())
+                lines.push_back({ text, 2.0f, 0.18f, 0.10f, 0.08f });
+            lines.push_back({ "", 2.0f, 0.0f, 0.0f, 0.0f });
+            lines.push_back({ "PRESS E TO PUT THE PAPER BACK", 1.5f, 0.45f, 0.35f, 0.30f });
         }
         if (lines.empty())
             return;
@@ -262,8 +289,12 @@ namespace {
 
         const float x0 = (static_cast<float>(framebufferWidth) - panelW) * 0.5f;
         const float y0 = 50.0f;
-        pushSolid(solids, x0, y0, x0 + panelW, y0 + panelH, 0.03f, 0.03f, 0.05f, 0.85f);
-        pushSolid(solids, x0, y0 + panelH - 2.0f, x0 + panelW, y0 + panelH, 0.6f, 0.1f, 0.1f, 1.0f);
+        if (paperStyle) {
+            pushSolid(solids, x0, y0, x0 + panelW, y0 + panelH, 0.90f, 0.86f, 0.76f, 0.97f);
+        } else {
+            pushSolid(solids, x0, y0, x0 + panelW, y0 + panelH, 0.03f, 0.03f, 0.05f, 0.85f);
+            pushSolid(solids, x0, y0 + panelH - 2.0f, x0 + panelW, y0 + panelH, 0.6f, 0.1f, 0.1f, 1.0f);
+        }
 
         // First line at the top of the panel, each line centered.
         float y = y0 + panelH - 12.0f;
@@ -271,7 +302,8 @@ namespace {
             const float h = static_cast<float>(kGlyphH) * line.scale;
             y -= h;
             const float w = textWidth(line.text.c_str(), line.scale);
-            pushText(glyphs, x0 + (panelW - w) * 0.5f, y, line.scale, line.text.c_str(),
+            const float lineX = paperStyle ? x0 + 16.0f : x0 + (panelW - w) * 0.5f;
+            pushText(glyphs, lineX, y, line.scale, line.text.c_str(),
                      line.r, line.g, line.b, 1.0f);
             y -= 10.0f;
         }
@@ -400,7 +432,7 @@ bool init()
 
     glBindVertexArray(s_vao);
     glBindBuffer(GL_ARRAY_BUFFER, s_vbo);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(UiVertex) * 4096, nullptr, GL_DYNAMIC_DRAW);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(UiVertex) * kMaxUiVertices, nullptr, GL_DYNAMIC_DRAW);
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(UiVertex), (void*)offsetof(UiVertex, x));
     glEnableVertexAttribArray(1);
@@ -520,7 +552,7 @@ void draw(const AppState& state, int framebufferWidth, int framebufferHeight)
         pushText(glyphs, 20.0f, 14.0f, stScale, line.c_str(), 0.85f, 0.90f, 0.95f, 1.0f);
     }
 
-    if (state.interaction.active && framebufferHeight >= 200)
+    if ((state.interaction.active || !state.interaction.prompt.empty()) && framebufferHeight >= 200)
         pushInteractionPanel(solids, glyphs, state, framebufferWidth);
 
     // ---- Save every GL state the overlay changes ----
@@ -558,7 +590,7 @@ void draw(const AppState& state, int framebufferWidth, int framebufferHeight)
     glBindBuffer(GL_ARRAY_BUFFER, s_vbo);
 
     auto uploadDraw = [&](const std::vector<UiVertex>& verts, int useTex) {
-        if (verts.empty()) return;
+        if (verts.empty() || verts.size() > static_cast<size_t>(kMaxUiVertices)) return;
         glBufferSubData(GL_ARRAY_BUFFER, 0,
                         static_cast<GLsizeiptr>(verts.size() * sizeof(UiVertex)), verts.data());
         s_shader->setInt("uUseTexture", useTex);

@@ -20,6 +20,14 @@ const char* const MONITOR_ID = "computer_monitor";
 const char* const PHONE_BASE_ID = "reception_phone_cube_020";
 const char* const PHONE_HANDSET_ID = "reception_phone_handset";
 const char* const DOOR_ID = "door_cube_013";
+// Scene 2 (Dr Room node ids from Scene2.cpp; numbers follow the GLB node order)
+const char* const PHONE2_BASE_ID = "dr_room_node_17";
+const char* const PHONE2_HANDSET_ID = "scene2_phone_handset";
+const char* const CART_ID = "dr_room_node_14";
+const char* const PAPER_ID = "cart_top_paper";
+const char* const DESK_ID = "dr_room_node_19";
+const char* const DRAWER_ID = "desk_top_drawer";
+const char* const CHAIR_ID = "dr_room_node_36";
 
 namespace {
     // ---- Fans ----
@@ -282,6 +290,211 @@ namespace {
     }
 }
 
+namespace {
+    glm::vec3 modelMin(const Model& model)
+    {
+        glm::vec3 minP(1e9f);
+        for (const Mesh& mesh : model.meshes)
+            for (const Vertex& v : mesh.vertices)
+                minP = glm::min(minP, v.Position);
+        return minP;
+    }
+
+    // Moves the chosen triangles of an object into a NEW object, centered on them.
+    // The source object keeps the rest. Returns the new object index (-1 if nothing chosen).
+    int splitOff(LoadedScene& scene, int sourceIndex, const std::string& newId,
+                 const std::function<bool(size_t, size_t)>& isPart, glm::vec3* localCenterOut)
+    {
+        const SceneObject source = scene.info.objects[sourceIndex];
+        const Model& sourceModel = *scene.models[source.modelIndex];
+
+        std::vector<MeshPiece> partPieces = collectTriangles(sourceModel, isPart);
+        if (partPieces.empty())
+            return -1;
+        std::vector<MeshPiece> restPieces = collectTriangles(sourceModel, [&](size_t m, size_t t) {
+            return !isPart(m, t);
+        });
+
+        // El part el gdeed yelef / yet7arak 7awalen el center beta3o
+        glm::vec3 minP(1e9f), maxP(-1e9f);
+        for (const MeshPiece& piece : partPieces) {
+            for (const Vertex& v : piece.vertices) {
+                minP = glm::min(minP, v.Position);
+                maxP = glm::max(maxP, v.Position);
+            }
+        }
+        const glm::vec3 center = (minP + maxP) * 0.5f;
+        recenterPieces(partPieces, center);
+        if (localCenterOut)
+            *localCenterOut = center;
+
+        SceneObject part = source;
+        part.id = newId;
+        part.modelIndex = static_cast<int>(scene.models.size());
+        part.basePosition = source.basePosition + center;
+        scene.models.push_back(modelFromPieces(sourceModel, partPieces));
+
+        scene.info.objects[sourceIndex].modelIndex = static_cast<int>(scene.models.size());
+        scene.models.push_back(modelFromPieces(sourceModel, restPieces));
+
+        scene.info.objects.push_back(part);
+        return static_cast<int>(scene.info.objects.size()) - 1;
+    }
+
+    // Splits off every connected piece whose bounding box passes the test. The test gets
+    // the box measured from the source model's minimum corner (same numbers as the GLB file).
+    int splitByBounds(LoadedScene& scene, const std::string& sourceId, const std::string& newId,
+                      const std::function<bool(const glm::vec3&, const glm::vec3&)>& test,
+                      glm::vec3* localCenterOut)
+    {
+        const int sourceIndex = findObject(scene.info, sourceId);
+        if (sourceIndex < 0)
+            return -1;
+        const Model& sourceModel = *scene.models[scene.info.objects[sourceIndex].modelIndex];
+        const glm::vec3 origin = modelMin(sourceModel);
+
+        std::vector<std::vector<int>> groups;
+        std::map<std::pair<size_t, int>, std::pair<glm::vec3, glm::vec3>> groupBox;
+        for (size_t m = 0; m < sourceModel.meshes.size(); ++m) {
+            const Mesh& mesh = sourceModel.meshes[m];
+            groups.push_back(connectedGroups(mesh));
+            for (size_t t = 0; t < groups.back().size(); ++t) {
+                auto key = std::make_pair(m, groups.back()[t]);
+                auto found = groupBox.find(key);
+                if (found == groupBox.end())
+                    found = groupBox.emplace(key, std::make_pair(glm::vec3(1e9f), glm::vec3(-1e9f))).first;
+                for (int k = 0; k < 3; ++k) {
+                    const glm::vec3 p = mesh.vertices[mesh.indices[t * 3 + k]].Position - origin;
+                    found->second.first = glm::min(found->second.first, p);
+                    found->second.second = glm::max(found->second.second, p);
+                }
+            }
+        }
+        return splitOff(scene, sourceIndex, newId, [&](size_t m, size_t t) {
+            const auto& box = groupBox[std::make_pair(m, groups[m][t])];
+            return test(box.first, box.second);
+        }, localCenterOut);
+    }
+
+    // Quad a-b-c-d (counter-clockwise seen from the normal side), UV 0..1.
+    void addQuad(MeshPiece& piece, const glm::vec3& a, const glm::vec3& b,
+                 const glm::vec3& c, const glm::vec3& d, const glm::vec3& normal)
+    {
+        const unsigned int start = static_cast<unsigned int>(piece.vertices.size());
+        piece.vertices.push_back({ a, normal, glm::vec2(0.0f, 0.0f) });
+        piece.vertices.push_back({ b, normal, glm::vec2(1.0f, 0.0f) });
+        piece.vertices.push_back({ c, normal, glm::vec2(1.0f, 1.0f) });
+        piece.vertices.push_back({ d, normal, glm::vec2(0.0f, 1.0f) });
+        const unsigned int quad[6] = { 0, 1, 2, 0, 2, 3 };
+        for (unsigned int i : quad)
+            piece.indices.push_back(start + i);
+    }
+
+    // ---- Blood ----
+    // Small repeatable random numbers (same stains every run).
+    struct Random {
+        unsigned int state;
+        float next()
+        {
+            state = state * 1664525u + 1013904223u;
+            return static_cast<float>((state >> 8) & 0xFFFF) / 65535.0f;
+        }
+    };
+
+    // Paints dark red blood stains (with a few drips) onto an RGBA image.
+    void paintBlood(std::vector<unsigned char>& rgba, int width, int height,
+                    unsigned int seed, int stainCount)
+    {
+        Random random{ seed };
+        const float size = static_cast<float>(std::min(width, height));
+        for (int s = 0; s < stainCount; ++s) {
+            const float cx = random.next() * width;
+            const float cy = random.next() * height;
+            const float radius = size * (0.03f + 0.09f * random.next());
+            const float strength = 0.65f + 0.3f * random.next();
+            const bool drip = (s % 3) == 0;
+            const float red = 95.0f + 45.0f * random.next();
+            const float wobble = random.next() * 6.0f;
+
+            const int x0 = static_cast<int>(cx - radius * 1.3f), x1 = static_cast<int>(cx + radius * 1.3f);
+            const int y0 = static_cast<int>(cy - radius * 1.3f);
+            const int y1 = static_cast<int>(cy + radius * (drip ? 3.5f : 1.3f));
+            for (int y = std::max(0, y0); y < std::min(height, y1); ++y) {
+                for (int x = std::max(0, x0); x < std::min(width, x1); ++x) {
+                    const float dx = (x - cx) / radius;
+                    const float dy = (y - cy) / radius;
+                    // Hena el 7arf beta3 el bo2a mesh dayra kamla (sin) 3ashan tebaan zay dam
+                    const float edge = 1.0f + 0.25f * std::sin(std::atan2(dy, dx) * 5.0f + wobble);
+                    float alpha = 0.0f;
+                    const float d = std::sqrt(dx * dx + dy * dy);
+                    if (d < edge)
+                        alpha = strength * std::fmin(1.0f, (edge - d) * 3.0f);
+                    // Drip: narrow streak running down from the stain
+                    if (drip && dy > 0.0f && dy < 3.5f && std::fabs(dx) < 0.15f)
+                        alpha = std::fmax(alpha, strength * (1.0f - dy / 3.5f));
+                    if (alpha <= 0.0f)
+                        continue;
+                    unsigned char* p = &rgba[static_cast<size_t>((y * width + x) * 4)];
+                    p[0] = static_cast<unsigned char>(p[0] * (1.0f - alpha) + red * alpha);
+                    p[1] = static_cast<unsigned char>(p[1] * (1.0f - alpha) + 4.0f * alpha);
+                    p[2] = static_cast<unsigned char>(p[2] * (1.0f - alpha) + 4.0f * alpha);
+                }
+            }
+        }
+    }
+
+    unsigned int uploadRgbaTexture(const std::vector<unsigned char>& rgba, int width, int height)
+    {
+        unsigned int texture = 0;
+        glGenTextures(1, &texture);
+        glBindTexture(GL_TEXTURE_2D, texture);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, width, height, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba.data());
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        return texture;
+    }
+
+    // Loads an image file and returns a copy with blood stains painted on (0 if it fails).
+    unsigned int makeBloodyTexture(const std::string& file, unsigned int seed)
+    {
+        int width = 0, height = 0, channels = 0;
+        unsigned char* data = stbi_load(file.c_str(), &width, &height, &channels, 4);
+        if (!data)
+            return 0;
+        std::vector<unsigned char> rgba(data, data + static_cast<size_t>(width) * height * 4);
+        stbi_image_free(data);
+        paintBlood(rgba, width, height, seed, 22);
+        return uploadRgbaTexture(rgba, width, height);
+    }
+
+    // Stained cloth for the drawer floor.
+    unsigned int makeBloodyClothTexture()
+    {
+        const int size = 128;
+        std::vector<unsigned char> rgba(static_cast<size_t>(size * size * 4));
+        Random random{ 77u };
+        for (int i = 0; i < size * size; ++i) {
+            const float noise = 0.85f + 0.15f * random.next();
+            rgba[i * 4] = static_cast<unsigned char>(205 * noise);
+            rgba[i * 4 + 1] = static_cast<unsigned char>(195 * noise);
+            rgba[i * 4 + 2] = static_cast<unsigned char>(175 * noise);
+            rgba[i * 4 + 3] = 255;
+        }
+        paintBlood(rgba, size, size, 4242u, 9);
+        return uploadRgbaTexture(rgba, size, size);
+    }
+
+    unsigned int makeColorTexture(unsigned char r, unsigned char g, unsigned char b)
+    {
+        std::vector<unsigned char> rgba = { r, g, b, 255 };
+        return uploadRgbaTexture(rgba, 1, 1);
+    }
+}
+
 void splitCeilingFans(LoadedScene& scene)
 {
     const int fanObjectIndex = findObject(scene.info, FAN_PART_ID);
@@ -329,18 +542,17 @@ void splitCeilingFans(LoadedScene& scene)
     }
 }
 
-void splitPhoneHandset(LoadedScene& scene)
+bool splitPhoneHandset(LoadedScene& scene, const std::string& baseId, const std::string& handsetId)
 {
-    const int phoneObjectIndex = findObject(scene.info, PHONE_BASE_ID);
+    const int phoneObjectIndex = findObject(scene.info, baseId);
     if (phoneObjectIndex < 0) {
-        std::cerr << "InteractiveProps: reception phone not found\n";
-        return;
+        std::cerr << "InteractiveProps: phone '" << baseId << "' not found\n";
+        return false;
     }
-    const SceneObject phoneBase = scene.info.objects[phoneObjectIndex];
-    const Model& source = *scene.models[phoneBase.modelIndex];
+    const Model& source = *scene.models[scene.info.objects[phoneObjectIndex].modelIndex];
 
-    // El phone kolo part wa7ed: el base howa akbar 7etta, w el handset (el sama3a
-    // el soda) tany akbar 7etta. El zoraar (keys) as3'ar menhom.
+    // El phone kolo part wa7ed: el base howa akbar 7etta, w el handset (el sama3a)
+    // tany akbar 7etta. El zoraar / el dial as3'ar menhom.
     std::vector<std::vector<int>> groups;
     std::map<std::pair<size_t, int>, int> triangleCount;
     for (size_t m = 0; m < source.meshes.size(); ++m) {
@@ -355,39 +567,12 @@ void splitPhoneHandset(LoadedScene& scene)
               [](const auto& a, const auto& b) { return a.first > b.first; });
     if (bySize.size() < 2) {
         std::cerr << "InteractiveProps: phone handset not found; phone stays one piece\n";
-        return;
+        return false;
     }
     const std::pair<size_t, int> handset = bySize[1].second;
-    auto isHandset = [&](size_t m, size_t t) {
+    return splitOff(scene, phoneObjectIndex, handsetId, [&](size_t m, size_t t) {
         return m == handset.first && groups[m][t] == handset.second;
-    };
-
-    std::vector<MeshPiece> handsetPieces = collectTriangles(source, isHandset);
-    std::vector<MeshPiece> basePieces = collectTriangles(source, [&](size_t m, size_t t) {
-        return !isHandset(m, t);
-    });
-
-    // El handset yelef 7awalen el center beta3o (bounding-box center)
-    glm::vec3 minP(1e9f), maxP(-1e9f);
-    for (const MeshPiece& piece : handsetPieces) {
-        for (const Vertex& v : piece.vertices) {
-            minP = glm::min(minP, v.Position);
-            maxP = glm::max(maxP, v.Position);
-        }
-    }
-    const glm::vec3 handsetCenter = (minP + maxP) * 0.5f;
-    recenterPieces(handsetPieces, handsetCenter);
-
-    // Base: same object, new model without the handset
-    scene.info.objects[phoneObjectIndex].modelIndex = static_cast<int>(scene.models.size());
-    scene.models.push_back(modelFromPieces(source, basePieces));
-
-    SceneObject handsetObject = phoneBase;
-    handsetObject.id = PHONE_HANDSET_ID;
-    handsetObject.modelIndex = static_cast<int>(scene.models.size());
-    handsetObject.basePosition = phoneBase.basePosition + handsetCenter;
-    scene.models.push_back(modelFromPieces(source, handsetPieces));
-    scene.info.objects.push_back(handsetObject);
+    }, nullptr) >= 0;
 }
 
 void moveDoorHandleToFreeEdge(LoadedScene& scene)
@@ -430,6 +615,180 @@ void moveDoorHandleToFreeEdge(LoadedScene& scene)
 
     door.modelIndex = static_cast<int>(scene.models.size());
     scene.models.push_back(modelFromPieces(source, pieces));
+}
+
+namespace {
+    // Top drawer of the desk pedestal: split the front + handle out of the desk, then add
+    // a drawer box (hidden inside the desk while closed) with bloody tools inside it.
+    bool buildBloodyDrawer(LoadedScene& scene)
+    {
+        const int deskIndex = findObject(scene.info, DESK_ID);
+        if (deskIndex < 0) {
+            std::cerr << "InteractiveProps: desk not found; no drawer\n";
+            return false;
+        }
+        const glm::vec3 deskOrigin = modelMin(*scene.models[scene.info.objects[deskIndex].modelIndex]);
+
+        // Measured from the desk's min corner: the top drawer front is 0.72-0.89 high
+        // on the front face (z close to 0); the middle/bottom drawers are lower.
+        glm::vec3 drawerCenter(0.0f);
+        const int drawerIndex = splitByBounds(scene, DESK_ID, DRAWER_ID,
+            [](const glm::vec3& mn, const glm::vec3& mx) {
+                return mn.y > 0.715f && mx.y < 0.895f && mn.z < 0.05f;
+            }, &drawerCenter);
+        if (drawerIndex < 0) {
+            std::cerr << "InteractiveProps: top drawer front not found\n";
+            return false;
+        }
+        Model& drawer = *scene.models[scene.info.objects[drawerIndex].modelIndex];
+
+        // Desk measurement (from its min corner) -> drawer local space
+        auto toLocal = [&](float x, float y, float z) {
+            return glm::vec3(x, y, z) + deskOrigin - drawerCenter;
+        };
+
+        // Drawer box: +z goes into the desk. 0.45 deep, so it stays inside when closed.
+        const float x0 = 0.07f, x1 = 0.57f, floorY = 0.735f, topY = 0.86f;
+        const float zFront = 0.045f, zBack = 0.495f;
+
+        MeshPiece floor;
+        floor.textures = { Texture{ makeBloodyClothTexture(), "texture_diffuse", "<drawer-cloth>" } };
+        addQuad(floor, toLocal(x0, floorY, zFront), toLocal(x1, floorY, zFront),
+                toLocal(x1, floorY, zBack), toLocal(x0, floorY, zBack), glm::vec3(0.0f, 1.0f, 0.0f));
+
+        MeshPiece walls;
+        walls.textures = { Texture{ makeColorTexture(58, 38, 26), "texture_diffuse", "<drawer-wood>" } };
+        addQuad(walls, toLocal(x0, floorY, zFront), toLocal(x0, floorY, zBack),
+                toLocal(x0, topY, zBack), toLocal(x0, topY, zFront), glm::vec3(1.0f, 0.0f, 0.0f));
+        addQuad(walls, toLocal(x1, floorY, zBack), toLocal(x1, floorY, zFront),
+                toLocal(x1, topY, zFront), toLocal(x1, topY, zBack), glm::vec3(-1.0f, 0.0f, 0.0f));
+        addQuad(walls, toLocal(x0, floorY, zBack), toLocal(x1, floorY, zBack),
+                toLocal(x1, topY, zBack), toLocal(x0, topY, zBack), glm::vec3(0.0f, 0.0f, -1.0f));
+
+        drawer.meshes.push_back(Mesh(floor.vertices, floor.indices, floor.textures));
+        drawer.meshes.push_back(Mesh(walls.vertices, walls.indices, walls.textures));
+
+        // Tools lie flat in the front part of the drawer (the part that slides out).
+        struct ToolPlacement {
+            const char* path;
+            float scale, yawDeg, x, z, lift;
+        };
+        const ToolPlacement tools[3] = {
+            { "assets/models/scene2/drawer_tools/stethoscope/stethoscope.obj", 0.7f, 15.0f, 0.20f, 0.25f, 0.0f },
+            { "assets/models/scene2/drawer_tools/syringe/syringe.obj", 0.9f, 90.0f, 0.47f, 0.27f, 0.0f },
+            { "assets/models/scene2/drawer_tools/scissors/scissors.obj", 1.0f, -30.0f, 0.30f, 0.11f, 0.02f },
+        };
+        for (int i = 0; i < 3; ++i) {
+            Model tool(tools[i].path);
+            if (tool.meshes.empty()) {
+                std::cerr << "InteractiveProps: drawer tool missing at " << tools[i].path << '\n';
+                continue;
+            }
+
+            // Kol texture lel tool bntla3 nos5a feeha dam (blood stains) w nbadel beeha
+            std::map<std::string, unsigned int> bloody;
+            for (Mesh& mesh : tool.meshes) {
+                for (Texture& texture : mesh.textures) {
+                    if (texture.type != "texture_diffuse" || texture.path.empty() || texture.path[0] == '<')
+                        continue;
+                    if (bloody.find(texture.path) == bloody.end())
+                        bloody[texture.path] = makeBloodyTexture(tool.directory + "/" + texture.path,
+                                                                 1000u + static_cast<unsigned int>(i) * 97u);
+                    if (bloody[texture.path] != 0)
+                        texture.id = bloody[texture.path];
+                }
+            }
+
+            const glm::mat4 turn = glm::rotate(glm::mat4(1.0f), glm::radians(tools[i].yawDeg),
+                                               glm::vec3(0.0f, 1.0f, 0.0f));
+            const glm::vec3 place = toLocal(tools[i].x, floorY + 0.002f + tools[i].lift, tools[i].z);
+            for (Mesh& mesh : tool.meshes) {
+                for (Vertex& v : mesh.vertices) {
+                    v.Position = glm::vec3(turn * glm::vec4(v.Position * tools[i].scale, 1.0f)) + place;
+                    v.Normal = glm::vec3(turn * glm::vec4(v.Normal, 0.0f));
+                }
+                mesh.updateVertexData();
+                drawer.meshes.push_back(std::move(mesh));
+            }
+        }
+        return true;
+    }
+}
+
+int prepareScene2Props(LoadedScene& scene)
+{
+    int ready = 0;
+    if (splitPhoneHandset(scene, PHONE2_BASE_ID, PHONE2_HANDSET_ID))
+        ++ready;
+
+    // The top-shelf paper of the rolling cart: a flat sheet above 0.7 that is smaller than the shelf
+    if (splitByBounds(scene, CART_ID, PAPER_ID, [](const glm::vec3& mn, const glm::vec3& mx) {
+            return mx.y - mn.y < 0.01f && mn.y > 0.7f && mx.x - mn.x < 0.4f && mx.z - mn.z < 0.4f;
+        }, nullptr) >= 0)
+        ++ready;
+    else
+        std::cerr << "InteractiveProps: cart top paper not found\n";
+
+    if (buildBloodyDrawer(scene))
+        ++ready;
+
+    // The office chair is already centered by the node loader, so it spins in place.
+    if (findObject(scene.info, CHAIR_ID) >= 0)
+        ++ready;
+    return ready;
+}
+
+void updateRingingPhone(SceneInfo& scene, const AppState& app, float timeSec)
+{
+    const int baseIndex = findObject(scene, PHONE2_BASE_ID);
+    const int handsetIndex = findObject(scene, PHONE2_HANDSET_ID);
+    if (baseIndex < 0 || handsetIndex < 0)
+        return;
+    SceneObject& base = scene.objects[baseIndex];
+    SceneObject& handset = scene.objects[handsetIndex];
+
+    const bool inHand = app.activeScene == SceneId::Scene2 && app.interaction.active
+        && app.interaction.objectIndex == handsetIndex;
+
+    // Ring pattern: 1.4 s vibrating, 1 s quiet, repeat. Lama el player masek el sama3a, yeskot.
+    const bool ringing = !inHand && std::fmod(timeSec, 2.4f) < 1.4f;
+    glm::vec3 shake(0.0f), tilt(0.0f);
+    if (ringing) {
+        shake = glm::vec3(0.006f * std::sin(timeSec * 95.0f),
+                          0.004f * std::fabs(std::sin(timeSec * 60.0f)),
+                          0.006f * std::cos(timeSec * 83.0f));
+        tilt = glm::vec3(0.0f, 0.0f, 2.5f * std::sin(timeSec * 70.0f));
+    }
+    base.animPositionOffset = shake;
+    base.animRotationOffsetDeg = tilt;
+    if (!inHand) {
+        // El sama3a btnot shewaya fo2 el base ka2enaha betrenn
+        const float hop = ringing ? 0.006f * std::fabs(std::sin(timeSec * 47.0f)) : 0.0f;
+        handset.animPositionOffset = shake + glm::vec3(0.0f, hop, 0.0f);
+        handset.animRotationOffsetDeg = tilt;
+    }
+}
+
+const std::vector<std::string>& doctorNoteLines()
+{
+    // Uppercase only: the UI pixel font has A-Z, 0-9 and simple punctuation.
+    static const std::vector<std::string> lines = {
+        "DR. HALIM - NIGHT NOTES - WARD 2",
+        "OCT 13, 03:40",
+        "",
+        "PATIENT IN BED 4 STILL REFUSES TO SLEEP. SHE SAYS",
+        "SOMEONE STANDS AT THE FOOT OF HER BED EVERY NIGHT",
+        "AND WHISPERS HER NAME. NO ONE ELSE IS ON THE WARD.",
+        "PULSE 140, PUPILS DILATED, SCRATCH MARKS ON BOTH",
+        "ARMS. SEDATED HER AGAIN. THE PHONE IN THE OFFICE",
+        "KEEPS RINGING, BUT THE LINE WAS CUT WEEKS AGO.",
+        "",
+        "03:55 - THE TOOLS IN MY DESK DRAWER ARE COVERED IN",
+        "BLOOD. I DID NOT USE THEM. MY CHAIR TURNS ON ITS",
+        "OWN WHEN I LOOK AWAY. IF ANYONE FINDS THIS NOTE,",
+        "DO NOT ANSWER THE PHONE. DO NOT LET IT SAY YOUR NAME.",
+    };
+    return lines;
 }
 
 void updateFans(SceneInfo& scene, bool fanOn, float deltaTime)

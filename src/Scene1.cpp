@@ -139,7 +139,8 @@ bool load(LoadedScene& out)
         return false;
     SceneSystem::loadPlayerModel(out);
     InteractiveProps::splitCeilingFans(out);
-    InteractiveProps::splitPhoneHandset(out);
+    InteractiveProps::splitPhoneHandset(out, InteractiveProps::PHONE_BASE_ID,
+                                        InteractiveProps::PHONE_HANDSET_ID);
     InteractiveProps::moveDoorHandleToFreeEdge(out);
     if (!loadInteractionProps(out))
         return false;
@@ -158,6 +159,7 @@ void configureInteractions(LoadedScene& scene)
             object.interactive = true;
             object.interactionRange = 3.0f;
             object.animationType = AnimationType::DoorCreak;
+            object.interactName = "THE DOOR";
             object.animationDurationSec = 7.0f;
             // Hinge = room-side face (+X) at the door's +Z edge (local, door is 0.15 x 3.0 x 1.86)
             object.pivotOffset = glm::vec3(0.076f, 0.0f, 0.931f);
@@ -172,6 +174,7 @@ void configureInteractions(LoadedScene& scene)
             object.interactive = true;
             object.interactionRange = 2.5f;
             object.animationType = AnimationType::PhonePickup;
+            object.interactName = "THE PHONE";
             object.animationDurationSec = 0.8f; // time to lift the handset
             object.holdUntilKeyPressed = true;
             object.focusCamera.position = object.basePosition + glm::vec3(1.2f, 0.65f, -0.1f);
@@ -181,6 +184,7 @@ void configureInteractions(LoadedScene& scene)
             object.interactive = true;
             object.interactionRange = 2.5f;
             object.animationType = AnimationType::MonitorPower;
+            object.interactName = "THE COMPUTER";
             object.animationDurationSec = 3.0f; // off -> boot logo -> desktop
             object.holdUntilKeyPressed = true;
             // Screen center is ~0.43 above the base; camera sits 0.95 in front of it,
@@ -192,6 +196,7 @@ void configureInteractions(LoadedScene& scene)
             object.interactive = true;
             object.interactionRange = 2.0f;
             object.animationType = AnimationType::FanSwitch;
+            object.interactName = "THE FAN SWITCH";
             object.animationDurationSec = 3.0f;
             switchPosition = object.basePosition;
         }

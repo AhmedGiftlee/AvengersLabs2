@@ -1568,8 +1568,10 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
         glfwGetFramebufferSize(window, &fbW, &fbH);
         processAppInput(window, fbW, fbH);
         Interaction::update(g_app, SceneSystem::activeScene().info, g_app.deltaTime);
+        Interaction::updatePrompt(g_app, SceneSystem::activeScene().info, currentFrame);
         Animation::updateHorrorAutonomous(SceneSystem::activeScene().info, currentFrame, g_app.horrorEnabled);
         InteractiveProps::updateFans(SceneSystem::scene1().info, g_app.fanOn, g_app.deltaTime);
+        InteractiveProps::updateRingingPhone(SceneSystem::scene2().info, g_app, currentFrame);
 
         // Rebuild after animations so moving doors/props use current transforms.
         Collision::rebuildSolids(SceneSystem::activeScene());

@@ -37,8 +37,10 @@ void finishInteraction(AppState& app, SceneInfo& scene)
 
     CameraController::releaseOverride();
 
-    // Nerga3 el camera mode elly kan abl el interaction
+    // Nerga3 el camera mode elly kan abl el interaction, w el player le makano
+    // (kan mestakhabi wara el focus camera).
     app.cameraView = app.interaction.savedView;
+    app.player = app.interaction.savedPlayer;
 
     app.interaction.active = false;
     app.interaction.objectIndex = -1;
@@ -65,6 +67,9 @@ bool keyEdge(bool down, bool& wasDown)
 }
 
 const size_t MAX_PHONE_DIGITS = 12;
+
+// How far behind the focus camera the player body waits during a close-up.
+const float BODY_BEHIND_CAMERA = 0.9f;
 
 } // namespace
 
@@ -146,7 +151,16 @@ void tryStart(AppState& app, SceneInfo& scene)
     Animation::restoreObject(object);
 
     // El camera troo7 lel focus pose — override mo2aqat, mesh beyghayar PlayerState
-    CameraController::requestOverride(focusPoseFor(object));
+    const FocusCameraPose pose = focusPoseFor(object);
+    CameraController::requestOverride(pose);
+
+    // El body beta3 el player kan bey2af odam el focus camera: ne2a3do wara el camera
+    // (bara el view). savedPlayer byerga3o makano bel zabt lama el interaction te5las.
+    glm::vec3 back = pose.position - pose.target;
+    back.y = 0.0f;
+    back = (glm::length(back) > 0.001f) ? glm::normalize(back) : -Player::forwardXZ(app.player);
+    app.player.position = glm::vec3(pose.position.x, app.player.position.y, pose.position.z)
+                        + back * BODY_BEHIND_CAMERA;
 }
 
 void update(AppState& app, SceneInfo& scene, float deltaTime)
@@ -205,6 +219,33 @@ void cancel(AppState& app, SceneInfo& scene)
 bool isActive(const AppState& app)
 {
     return app.interaction.active;
+}
+
+void updatePrompt(AppState& app, SceneInfo& scene, float timeSec)
+{
+    app.interaction.prompt.clear();
+
+    // Wa2t el interaction el animation hya elly bet7aded el lon — mane-lmesh 7aga
+    if (app.interaction.active)
+        return;
+
+    // Nerga3 kol el interactive objects le lonhom el 3ady, ba3d keda nenawar el target bas
+    for (SceneObject& object : scene.objects)
+        if (object.interactive)
+            object.animColor = glm::vec3(1.0f);
+
+    // Nafs el test beta3 E (distance + angle) 3ashan el prompt yetla3 bas lama E hatshta3'al
+    const int index = findNearestEligible(scene, app.player);
+    if (index < 0)
+        return;
+
+    SceneObject& target = scene.objects[index];
+    const std::string name = target.interactName.empty() ? "THIS" : target.interactName;
+    app.interaction.prompt = "PRESS E TO INTERACT WITH " + name;
+
+    // Glow bate2 (pulse) 3ashan el player yeshoof anhy object hayet7arak
+    const float pulse = 0.5f + 0.5f * std::sin(timeSec * 4.0f);
+    target.animColor = glm::mix(glm::vec3(1.15f), glm::vec3(1.55f, 1.45f, 1.1f), pulse);
 }
 
 bool isPhoneOpen(const AppState& app)
