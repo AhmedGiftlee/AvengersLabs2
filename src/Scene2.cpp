@@ -82,13 +82,15 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
     }
 
     const std::vector<glm::vec3> originalPositions = nodePositions;
-    const float sinkWallPushX = 0.5f;
+    const float sinkWallPushZ = 0.27f;
 
     for (std::size_t partIndex = 1; partIndex < nodePositions.size(); ++partIndex) {
         int anchorIndex = -1;
         if ((partIndex >= 16 && partIndex <= 18) ||
             (partIndex >= 20 && partIndex <= 30))
             anchorIndex = 19;
+        else if (partIndex == 33)
+            anchorIndex = 14;
         else if (partIndex == 32)
             anchorIndex = 34;
 
@@ -109,15 +111,16 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
                 roomCenter.z + (originalPosition.z - roomCenter.z) * roomScale);
         }
 
-        // Move the sink and pipe together toward the right-side wall.
+        // Move the sink assembly toward the inner wall on the positive Z side.
         if (partIndex == 14 || partIndex == 33)
-            targetPosition.x += sinkWallPushX;
+            targetPosition.z += sinkWallPushZ;
 
         nodePositions[partIndex] = targetPosition;
     }
 
     for (std::size_t partIndex = 0; partIndex < nodeModels.size(); ++partIndex) {
-        std::string id = "operating_room_shell";
+        // Fixed camera views identify the room shell by this ID.
+        std::string id = "operating_room";
         if (partIndex > 0) {
             std::string nodeNumber = std::to_string(partIndex);
             if (nodeNumber.size() < 2)
@@ -151,8 +154,9 @@ bool load(LoadedScene& out)
     const float roomFloorY = useLocalRoom ? 0.0f : 0.5f;
 
     out.info.id = SceneId::Scene2;
+    // Start inside the room so the perspective camera stays within its bounds.
     out.info.playerSpawn = useLocalRoom
-        ? glm::vec3(0.32f, roomFloorY, 2.34f)
+        ? glm::vec3(0.32f, roomFloorY, 0.0f)
         : glm::vec3(0.0f, roomFloorY, 1.0f);
     out.info.bounds = useLocalRoom
         ? SceneBounds{-7.05f, 6.65f, -3.85f, 4.15f}
@@ -189,31 +193,10 @@ void configureInteractions(LoadedScene&) {}
 
 void configureLighting(LoadedScene& scene)
 {
-    SceneLighting& lights = scene.info.lights;
+    // Match Scene 1's defaults so both scenes are easy to compare.
+    scene.info.lights = SceneLighting{};
+    scene.info.lights.point.diffuse = glm::vec3(0.8f, 0.7f, 0.6f);
 
-    lights.directional.direction = glm::normalize(glm::vec3(-0.25f, -1.0f, -0.3f));
-    lights.directional.ambient = glm::vec3(0.04f, 0.05f, 0.08f);
-    lights.directional.diffuse = glm::vec3(0.24f, 0.28f, 0.38f);
-    lights.directional.specular = glm::vec3(0.25f);
-
-    lights.point.position = glm::vec3(0.0f, 2.4f, 0.0f);
-    lights.point.constant = 1.0f;
-    lights.point.linear = 0.09f;
-    lights.point.quadratic = 0.032f;
-    lights.point.ambient = glm::vec3(0.08f, 0.04f, 0.02f);
-    lights.point.diffuse = glm::vec3(0.9f, 0.48f, 0.22f);
-    lights.point.specular = glm::vec3(0.8f, 0.55f, 0.35f);
-
-    lights.spot.position = glm::vec3(0.0f, 2.4f, 1.5f);
-    lights.spot.direction = glm::normalize(glm::vec3(0.0f, -0.35f, -1.0f));
-    lights.spot.cutOffDeg = 12.5f;
-    lights.spot.outerCutOffDeg = 17.5f;
-    lights.spot.constant = 1.0f;
-    lights.spot.linear = 0.09f;
-    lights.spot.quadratic = 0.032f;
-    lights.spot.ambient = glm::vec3(0.01f, 0.01f, 0.02f);
-    lights.spot.diffuse = glm::vec3(0.35f, 0.5f, 0.85f);
-    lights.spot.specular = glm::vec3(0.5f, 0.6f, 0.9f);
 }
 
 } // namespace Scene2

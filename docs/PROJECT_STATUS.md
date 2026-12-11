@@ -1,5 +1,6 @@
 # Project status
 
+Last updated: 2026-12-10 (lighting integration, Scene 2 local-room visual check, and Debug/Release verification)
 Last updated: 2026-12-11 (Ahmed final camera basis and regression fixtures; Debug/Release startup verified)
 Last updated: 2026-12-11 (Ahmed zero-space camera fallback hotfix — validated eye candidates)
 Last updated: 2026-12-11 (Ahmed collision Codex corrections: Scene2 furniture, safe camera clamp, interaction eye)
@@ -9,6 +10,17 @@ Last updated: 2026-12-09 (Scene 2 separate props removed; targets incomplete)
 Last updated: 2026-12-09 (fixed camera cutaway implementation and startup validation)
 Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
+## Latest verified snapshot — 2026-12-10
+
+- Mohamed's Scene 2 now uses the same normal `SceneLighting` values as Scene 1. The lighting shader applies directional, point, and spot lights to textured models and receives the camera eye calculated from the current render view, including camera overrides.
+- Lighting animation starts off; `L` toggles the point-light color animation. The startup check confirms the helper changes only a temporary copy. Horror lighting also uses a temporary copy from `AppState::horrorEnabled`, so switching scenes or toggling horror does not overwrite either scene's saved normal lights. State tests passed in both builds.
+- Temporary Debug demo builds captured the normal combined Scene 2 lighting plus directional-only, point-only, and spot-only views on the textured wall. All three types are clearly distinguishable in those captures. The demo-only startup/isolation code was removed; the normal build keeps all three types active together.
+- On this machine, the ignored `assets/local_downloads/scene2_dr_room/Opration_Theater.glb` loaded 51 mesh-bearing nodes as separate Scene 2 objects. The first node has the `operating_room` ID used by fixed-view cutaway logic, and the player spawn is at the room center. Textured room surfaces and contents were visible in the local run. The sink bounds now meet the inner +Z wall (Z=4.149 against Z=4.15), and the pipe node is anchored to the sink in the layout.
+- That local GLB is not in Git. A clean clone uses the tracked combined fallback room, so it does not reproduce the 51 separate local nodes unless the model is supplied locally.
+- Debug x64 and Release x64 rebuilt successfully on 2026-12-10 to isolated output folders because the normal Debug executable was already in use. Debug reports the known GLFW `LNK4098` CRT warning; Release is clean. Both executables started with OpenGL 4.3, linked the model/lighting/UI shaders, loaded Scene 1 and the local Scene 2 asset, and passed all existing startup suites.
+- Scene 1's default perspective startup view appeared blank during the visual check, while its Top view displayed the room. Camera/startup framing is outside Mohamed's lighting and Scene 2 scope and needs Ahmed's review.
+- No Scene 2 interactions were added; those remain with Youssef under the team division. No commit or push was made.
+
 ## What exists
 
 - Batches 1–3: movement, cameras, UI, scene switch, override, horror shake.
@@ -16,12 +28,12 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 - **Collision (Ahmed):** `src/Collision.h` / `src/Collision.cpp` — AABB solids (wall slabs + furniture), X/Z slide player move, third-person boom pull-in, horror re-clamp. Guide: `docs/AHMED_COLLISION_GUIDE.md`.
 - Lab 4–based VS solution; C++17 / v143 / x64 Debug+Release.
 - The tracked Scene 2 fallback uses the CC BY 4.0 operating-room glTF; model transforms and base-color textures are enabled, with runtime appearance pending visual verification.
-- The C++ Assimp loader expands the local Dr Room shell across X/Z, keeps desk contents grouped with their desk, moves the sink and drain 0.5 units along +X toward the right wall, and places the player inside the room. It loads the GLB's embedded textures directly and makes each mesh-bearing node a separate model. No Scene 2 objects are configured for E interactions. Runtime fit and sink placement still need a visual check.
+- The C++ Assimp loader expands the local Dr Room shell across X/Z, keeps desk contents grouped with their desk, shifts the sink and its pipe 0.27 units toward the inner +Z wall, and places the player inside the room. It loads the GLB's embedded textures and makes each mesh-bearing node a scene object. The sink/wall contact is checked from mesh bounds; a direct close-up visual check remains useful.
 - Mohamed's branch prefers the local CGTrader Dr Room GLB when present and falls back to the tracked CC BY room on clean clones. The original GLB is git-ignored, so a clean clone uses the tracked fallback unless the local model is supplied.
 - The local Dr Room preparation script now doubles the previous wall/floor/ceiling shell size across X/Z and moves built-in object positions proportionally while keeping each mesh at its authored size. Scene 2 bounds were widened for the larger shell; runtime fit and door alignment still need a visual check.
 - The tracked Scene 2 fallback uses the CC BY 4.0 operating-room glTF; its runtime appearance was inspected in captured frames on 2026-12-09.
 - Mohamed's branch now prefers the locally prepared CGTrader Dr Room glTF when present and falls back to the tracked CC BY room on clean clones. The conversion and external texture paths were verified; runtime appearance is still pending.
-- The Dr Room layout loads only the room model, including its built-in furnishings. No separate props or interactions are active in Scene 2; all separate prop source files remain untouched. One model object and zero interactions remain below the sScene 2 targets of eight models and four interactions.
+- Scene 2 loads 51 mesh-bearing room nodes from the local GLB, including built-in furnishings. Whether these nodes satisfy the separate imported-model count still needs coordinator confirmation. No E interactions are configured in this branch; interaction setup belongs to Youssef under the current team split.
 
 ## Build / run
 

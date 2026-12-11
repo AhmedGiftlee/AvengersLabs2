@@ -6,8 +6,8 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| B1 | Debug x64 build | 0 errors | pass — rebuilt 2026-12-07 (LNK4098 warning) |
-| B2 | Release x64 build | 0 errors | pass — rebuilt 2026-12-07 |
+| B1 | Debug x64 build | 0 errors | pass — rebuilt 2026-12-10 to isolated output (existing LNK4098 warning) |
+| B2 | Release x64 build | 0 errors | pass — rebuilt 2026-12-10 to isolated output |
 | B3 | Clean clone + documented deps | Builds without secret paths | pending (needs second machine) |
 | B4 | Assimp DLL beside exe | App starts without DLL error | pass (post-build copy) |
 | B5 | LNK4098 CRT warning | Documented; app still runs | observed (glfw3 MSVCRT vs Debug /MDd) |
@@ -16,8 +16,8 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| G1 | OpenGL context | ≥3.3 core (foundation 4.3) | pass — logged `4.3.0` |
-| G2 | Shader program link (`model`, `lighting`) via `glGetProgramiv` / `Shader::isLinked` | linked=yes | **pass** (foundation smoke log) |
+| G1 | OpenGL context | ≥3.3 core (foundation 4.3) | pass — Debug and Release logged OpenGL 4.3 on 2026-12-10 |
+| G2 | Shader program link (`model`, `lighting`) via `glGetProgramiv` / `Shader::isLinked` | linked=yes | **pass** — model, lighting, and UI shaders linked in Debug and Release on 2026-12-10 |
 | G3 | Backpack texture visible | Diffuse shows; not magenta | **pass** (Ahmed VS run, 2026-12-02) |
 | G4 | Missing/failed diffuse path | Magenta fallback + console error | pending code-path test |
 | G4b | Missing/failed specular path | Gray default specular (not magenta) | pending code-path test |
@@ -32,13 +32,13 @@ Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
 | M1 | 8 env models Scene 1 | Count unique files | pending |
-| M2 | 8 env models Scene 2 | Count unique imported objects | pending — local model is split into one shell plus 50 built-in nodes; confirm the visible nodes are separate complete objects |
+| M2 | 8 env models Scene 2 | Count unique imported objects | **pass locally** — the supplied local Dr Room loads 51 separate mesh-bearing nodes; clean clones use the tracked combined fallback unless the ignored GLB is supplied |
 | M3 | No repeats within/between scenes | Registry audit | pending |
-| M4 | Ground textured both scenes | Not flat untextured | pending |
+| M4 | Ground textured both scenes | Not flat untextured | **pass locally** — textured floor/room surfaces visible in Scene 1 Top and Scene 2 perspective captures (2026-12-10) |
 | M5 | Player textured | Visible in 3rd person | pending |
 | M6 | Waiting-room OBJ split | 51 independent OBJ files; all 475,605 source face records retained and local indices valid | pass — splitter output checked 2026-12-06; Assimp/runtime load pending |
 | M7 | Waiting-room diffuse maps | All 12 MTL diffuse images resolve and render (not magenta) | path check pass — 30 MTL references resolve to 12 local files (2026-12-06); visual/runtime check pending |
-| M8 | Scene 2 original GLB | C++ Assimp loader makes the room shell and 50 mesh nodes separate models, supports embedded textures, expands the room, keeps desk contents grouped, moves the sink/drain 0.5 units along +X, and has no Scene 2 E interactions configured | Source compile passed in Debug and Release; full link previously hit Visual Studio LNK1101; sink placement pending visual check |
+| M8 | Scene 2 local Dr Room GLB | C++ Assimp loader creates separate objects from mesh-bearing nodes, loads embedded textures, expands the shell, keeps desk contents grouped, and places the player inside; fixed views recognize the shell ID | **pass locally** — 51 nodes loaded; Debug/Release startup passed; room/floor/walls/furniture were visually checked. Mesh bounds now place the sink edge at Z=4.149 against the inner wall at Z=4.15, with the pipe anchored to the sink. The GLB is ignored by Git. |
 
 ## Navigation / scenes
 
@@ -122,13 +122,13 @@ No local Dr Room nodes are configured for interaction. The tracked fallback mode
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
-| L1 | Directional visible | Contribution clear | pending |
-| L2 | Point visible | Contribution clear | pending |
-| L3 | Spot visible | Contribution clear | pending |
-| L4 | Intensity change | L key or auto | pending |
+| L1 | Directional visible | Contribution clear | **PASS capture** — Scene 2 textured wall rendered with only directional light enabled in a temporary Debug build |
+| L2 | Point visible | Contribution clear | **PASS capture** — Scene 2 textured wall rendered with only point light enabled in a temporary Debug build |
+| L3 | Spot visible | Contribution clear | **PASS capture** — Scene 2 textured wall rendered with only spotlight enabled in a temporary Debug build |
+| L4 | Intensity change | L key or auto | animation helper test **PASS** in Debug/Release; animation starts OFF and L toggles it ON/OFF. Manual key press and before/after color change still need acceptance |
 | H1 | Horror both scenes | Toggle anytime | flag + camera **PASS** console; visual **NOT VERIFIED** by agent; lights/objects pending teammates |
 | H2 | Horror camera | Shake/offset all modes | console C01–C15 **PASS** (Batch 3); visual **NOT VERIFIED** — Ahmed VS |
-| H3 | Horror lights | Creepy change + restore | pending (Mohamed) |
+| H3 | Horror lights | Creepy change + restore | state logic **PASS** in Debug/Release startup tests; visible horror-light change/restore still needs manual acceptance |
 | H4 | Horror objects | Autonomous motion | pending (Yousef) |
 
 ## Ahmed Batch 3 horror camera checklist
