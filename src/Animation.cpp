@@ -1,3 +1,8 @@
+// ====================================================================================
+//  Animation.cpp  —  HOW EACH OBJECT MOVES                                     (Yousef)
+//  [ANIM] one case per animation type, t = 0..1 progress. Only offsets change; the base
+//  transform never changes, so restoreObject puts everything back.   [HORROR] objects moving alone
+// ====================================================================================
 #include "Animation.h"
 
 #include <cmath>
@@ -10,6 +15,7 @@ namespace {
     const float PI = 3.14159265f;
 
     // Door / phone / switch sizes for the special Scene 1 interactions.
+    // [ANIM] TUNING NUMBERS: how far / how high each object moves (change these first).
     const float DOOR_OPEN_DEG = 80.0f;
     const float PHONE_LIFT_HEIGHT = 0.3f;
     const float PHONE_TILT_DEG = 25.0f;
@@ -49,6 +55,7 @@ namespace {
 
     // Door angle over normalized time t (0..1). Positive = more open.
     // Rattle (locked) -> slow creaky opening -> stays open -> SLAM -> shakes.
+    // [DOOR] Door timeline: rattle -> slow creaky open -> stays open -> SLAM -> shake.
     float doorAngleDeg(float t)
     {
         if (t < 0.10f) {
@@ -77,11 +84,6 @@ namespace {
         return 2.5f * std::sin(k * PI * 8.0f) * (1.0f - k);
     }
 
-    // Default interaction effect sizes (simple fixed values for all objects).
-    const float TRANSLATE_HEIGHT = 0.5f;     // world units up
-    const float ROTATE_ANGLE_DEG = 90.0f;    // around Y (zay el bab)
-    const float SCALE_GROW = 0.3f;           // +30% of base scale
-    const glm::vec3 INTERACT_COLOR(1.0f, 0.2f, 0.2f); // red pulse
 
     // Horror autonomous motion sizes (small so the room still looks realistic).
     const float HORROR_RATTLE = 0.02f;       // fast tiny shake on X
@@ -90,6 +92,11 @@ namespace {
     const glm::vec3 HORROR_TINT(0.7f, 0.4f, 0.4f); // dark red
 }
 
+// ====================================================================================
+//  [ANIM] MAIN SWITCH: one case per AnimationType
+//  position offset = animPositionOffset, rotation = animRotationOffsetDeg, size = animScaleOffset,
+//  colour = animColor. Example: to ALSO ROTATE the paper, add a yaw to animRotationOffsetDeg.y in [PAPER].
+// ====================================================================================
 void updateObjectAnimation(SceneObject& object, float elapsedSec, float durationSec)
 {
     // Hena bn7seb t men 0 le 1 (normalized time) 3ashan el animation te5las fe durationSec
@@ -102,20 +109,7 @@ void updateObjectAnimation(SceneObject& object, float elapsedSec, float duration
 
     // Bnekteb fel offsets bas — el base transform 3omro ma yet8ayar
     switch (object.animationType) {
-    case AnimationType::Translate:
-        object.animPositionOffset = glm::vec3(0.0f, TRANSLATE_HEIGHT * curve, 0.0f);
-        break;
-    case AnimationType::Rotate:
-        object.animRotationOffsetDeg = glm::vec3(0.0f, ROTATE_ANGLE_DEG * curve, 0.0f);
-        break;
-    case AnimationType::Scale:
-        // Proportional lel base scale 3ashan el objects el soghayara matkbarsh awi
-        object.animScaleOffset = object.baseScale * (SCALE_GROW * curve);
-        break;
-    case AnimationType::Color:
-        // mix ben white (no tint) w red 7asab el curve
-        object.animColor = glm::mix(glm::vec3(1.0f), INTERACT_COLOR, curve);
-        break;
+    // [DOOR] turns around the hinge (pivotOffset) instead of the door centre
     case AnimationType::DoorCreak: {
         // Negative angle = el bab yetfete7 le gowa el room (+X)
         const float angle = -doorAngleDeg(t);
@@ -130,11 +124,13 @@ void updateObjectAnimation(SceneObject& object, float elapsedSec, float duration
         object.animPositionOffset = pivot - turnedPivot;
         break;
     }
+    // [PHONE] Scene 1 handset: lift + tilt toward the camera
     case AnimationType::PhonePickup:
         // t = progress: 0 = el handset 3al phone, 1 = fel eed.
         // Bnerfa3o w ngebo na7yet el player w nmayelo zay ma 7ad masko.
         liftTowardCamera(object, t, PHONE_LIFT_HEIGHT, 0.2f, PHONE_TILT_DEG);
         break;
+    // [PHONE2] Scene 2 handset: first MOVE toward you, then ROTATE to face you
     case AnimationType::HauntedPhone: {
         // Scene 2 phone: translation el awel, ba3d keda rotation.
         // 1) awel 55%: el sama3a tetla3 w tegy na7yetak (mafeesh rotation)
@@ -150,16 +146,19 @@ void updateObjectAnimation(SceneObject& object, float elapsedSec, float duration
         object.animRotationOffsetDeg = glm::vec3(-turn * dir.z, 0.0f, turn * dir.x);
         break;
     }
+    // [PAPER] lift PAPER_LIFT_HEIGHT + forward 0.35 + tilt PAPER_TILT_DEG to face the camera
     case AnimationType::PaperPickup:
         // El wara2a tetla3 2odam el camera w tetmayel 3ashan el player ye2raha
         liftTowardCamera(object, t, PAPER_LIFT_HEIGHT, 0.35f, PAPER_TILT_DEG);
         break;
+    // [CHAIR] one full turn around Y (change 360 for more / less)
     case AnimationType::ChairSpin: {
         // Lafa kamla (360) — el geometry centered fa el korsy byelef 7awalen nafso.
         // 360 = 0 fa mafeesh "jump" lama el animation tedrab reset.
         object.animRotationOffsetDeg = glm::vec3(0.0f, 360.0f * easeInOut(t), 0.0f);
         break;
     }
+    // [DRAWER] slide DRAWER_SLIDE out of the desk, with a short stuck jerk first
     case AnimationType::DrawerOpen: {
         // El dorg byetla3 na7yet el player; awel 15% fe "zan2a" so8ayara (stuck drawer)
         float slide = easeInOut(t);
@@ -173,10 +172,12 @@ void updateObjectAnimation(SceneObject& object, float elapsedSec, float duration
         object.animPositionOffset = out * (DRAWER_SLIDE * slide);
         break;
     }
+    // [FAN] switch glows; the fans spin in InteractiveProps.cpp updateFans
     case AnimationType::FanSwitch:
         // El switch nafso bynawar shewaya; el fan nafsaha btlef fel updateFans
         object.animColor = glm::mix(glm::vec3(1.0f), SWITCH_GLOW, curve);
         break;
+    // [COMPUTER] nothing moves; the screen image changes in InteractiveProps.cpp drawMonitorScreen
     case AnimationType::MonitorPower:
         // El monitor mabyet7araksh — el screen hya elly bt-boot (InteractiveProps)
         break;
@@ -186,6 +187,7 @@ void updateObjectAnimation(SceneObject& object, float elapsedSec, float duration
     }
 }
 
+// [INTERACT] Reset: all offsets back to zero = object back to its initial state.
 void restoreObject(SceneObject& object)
 {
     object.animPositionOffset = glm::vec3(0.0f);
@@ -194,6 +196,10 @@ void restoreObject(SceneObject& object)
     object.animColor = glm::vec3(1.0f);
 }
 
+// ====================================================================================
+//  [HORROR] OBJECTS ANIMATE ON THEIR OWN while horror mode is on (rattle, float, sway, red tint)
+//  Sizes: HORROR_RATTLE / HORROR_LIFT / HORROR_SWAY_DEG / HORROR_TINT at the top of this file.
+// ====================================================================================
 void updateHorrorAutonomous(SceneInfo& scene, float timeSec, bool horrorEnabled)
 {
     for (size_t i = 0; i < scene.objects.size(); ++i) {

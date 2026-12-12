@@ -1,4 +1,5 @@
 #version 430 core
+// [UI] 2D overlay vertex shader (pixel coordinates).
 layout (location = 0) in vec2 aPos;
 layout (location = 1) in vec2 aUV;
 layout (location = 2) in vec4 aColor;

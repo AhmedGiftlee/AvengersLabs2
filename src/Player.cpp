@@ -1,3 +1,7 @@
+// ====================================================================================
+//  Player.cpp  —  PLAYER MATH                                               (Ahmed)
+//  [MOVE] move / look / stay inside the bounds   [PLAYER] spawn, eye height, when the body is drawn
+// ====================================================================================
 #include "Player.h"
 #include "CameraController.h"
 
@@ -13,6 +17,7 @@ void resetToSpawn(PlayerState& player, const glm::vec3& spawn)
     player.pitchDeg = 0.0f;
 }
 
+// [MOVE] distance = moveSpeed * deltaTime, so speed does not depend on the frame rate.
 void move(PlayerState& player, const glm::vec3& worldMoveDir, float deltaTime)
 {
     // Hena bn7seb el movement 3ala 7asab el deltaTime
@@ -25,6 +30,7 @@ void move(PlayerState& player, const glm::vec3& worldMoveDir, float deltaTime)
     player.position += step;
 }
 
+// [MOVE] Arrow keys: yaw left/right, pitch up/down (clamped to +-89 degrees).
 void applyLook(PlayerState& player, float yawDeltaDeg, float pitchDeltaDeg)
 {
     player.yawDeg += yawDeltaDeg;
@@ -32,6 +38,7 @@ void applyLook(PlayerState& player, float yawDeltaDeg, float pitchDeltaDeg)
     player.pitchDeg = std::clamp(player.pitchDeg + pitchDeltaDeg, -89.0f, 89.0f);
 }
 
+// [COLLISION] Scene bounds: the player can never leave the room (left/right/forward/back).
 void clampToBounds(PlayerState& player, const SceneBounds& bounds)
 {
     // Law el player wesel lel boundary, bnwa2af el movement
@@ -72,6 +79,7 @@ glm::vec3 eyePosition(const PlayerState& player)
     return player.position + glm::vec3(0.0f, player.eyeHeight, 0.0f);
 }
 
+// [PLAYER] [CAMERA] Body is hidden in first person (it would block the view), shown in all other views.
 bool shouldDrawBody(const AppState& state)
 {
     // During override we still show the body (interaction looks at an object).

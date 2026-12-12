@@ -1,3 +1,8 @@
+// ====================================================================================
+//  model.h  —  MODEL LOADING (Assimp, Lab 4 template)
+//  [MODEL] loads .obj / .fbx / .glb, textures; materials with no image get a generated texture
+//  (createDiffuseColorTexture) so every model is textured
+// ====================================================================================
 #ifndef MODEL_H
 #define MODEL_H
 

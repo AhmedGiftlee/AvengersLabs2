@@ -1,3 +1,8 @@
+// ====================================================================================
+//  Lighting.cpp  —  THE 3 LIGHTS                                             (Mohamed)
+//  [LIGHT] directional (moonlight) + point + spot per scene, L key intensity
+//  [HORROR] red flickering lights in horror mode
+// ====================================================================================
 #include "Lighting.h"
 
 #include <cmath>
@@ -22,6 +27,7 @@ const SceneObject* findObject(const SceneInfo& scene, const char* id)
 }
 }
 
+// [LIGHT] Send the 3 lights to the lighting shader.
 void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3& viewPos)
 {
     shader.setVec3("viewPos", viewPos);
@@ -56,6 +62,9 @@ void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3&
     shader.setFloat("material.shininess", 32.0f);
 }
 
+// ====================================================================================
+//  [LIGHT] LIGHT POSITIONS + COLOURS for each scene (change brightness / colour here)
+// ====================================================================================
 void configureSceneSources(SceneInfo& scene)
 {
     if (scene.id == SceneId::Scene1) {
@@ -143,6 +152,7 @@ VisibleSource visibleSource(const SceneObject& object, const SceneLighting& ligh
     return {};
 }
 
+// [LIGHT] [KEYS] L key: strong = direct light x2.
 void applyIntensity(SceneLighting& frame, bool strong)
 {
     // Change direct light and reflections while keeping the room's ambient light steady.
@@ -155,6 +165,7 @@ void applyIntensity(SceneLighting& frame, bool strong)
     frame.spot.specular *= intensity;
 }
 
+// [HORROR] [LIGHT] Horror lights: red, dim, flickering (saved normal lights never change).
 SceneLighting evaluateForFrame(const SceneLighting& normalLights, bool horrorEnabled, float timeSec)
 {
     // Dim broad room fill so the local fixture lights read clearly.

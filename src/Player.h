@@ -1,3 +1,4 @@
+// [MOVE] [PLAYER] Player math — see Player.cpp.
 #ifndef AVENGERS_PLAYER_H
 #define AVENGERS_PLAYER_H
 

@@ -1,3 +1,8 @@
+// ====================================================================================
+//  Scene.cpp  —  SHARED SCENE SYSTEM                              (Mostafa / Mohamed)
+//  [DRAW] drawObject = model matrix (translate, rotate, scale) for every object
+//  [PLAYER] loadPlayerModel = Detective player model   [SCENE1] [SCENE2] spawn points + walk bounds
+// ====================================================================================
 #include "Scene.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -18,6 +23,10 @@ namespace SceneSystem {
 LoadedScene& scene1() { return g_scene1; }
 LoadedScene& scene2() { return g_scene2; }
 
+// ====================================================================================
+//  [DRAW] [ANIM] DRAW ONE OBJECT
+//  Model matrix = base transform + animation offsets (+ fan spin). Order: translate, rotate Y, X, Z, scale.
+// ====================================================================================
 void drawObject(Shader& shader, Model& model, const SceneObject& object)
 {
     glm::mat4 m(1.0f);
@@ -51,6 +60,10 @@ void setActiveScene(SceneId id)
     g_active = id;
 }
 
+// ====================================================================================
+//  [PLAYER] DETECTIVE PLAYER MODEL
+//  Loads Detective.fbx, centres it, puts its feet at the origin and scales it to 1.8 units tall.
+// ====================================================================================
 void loadPlayerModel(LoadedScene& scene)
 {
     const std::string modelPath =
@@ -107,6 +120,7 @@ void loadPlayerModel(LoadedScene& scene)
     std::cout << sceneName << ": loaded Detective as a static player model.\n";
 }
 
+// [SCENE1] Spawn point + walk bounds of the waiting room.
 bool initScene1(LoadedScene& out)
 {
     // Fill the caller's LoadedScene (must be scene1()). No second hidden copy.
@@ -121,6 +135,7 @@ bool initScene1(LoadedScene& out)
     return true;
 }
 
+// [SCENE2] Defaults for the Dr Room (Scene2.cpp sets the real spawn + bounds).
 bool initScene2(LoadedScene& out)
 {
     out = LoadedScene{};

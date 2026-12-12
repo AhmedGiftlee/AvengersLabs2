@@ -1,3 +1,8 @@
+// ====================================================================================
+//  Audio.cpp  —  GAME SOUNDS (bonus)                                    (Yousef + team)
+//  [AUDIO] Windows MCI player. Files in assets/audio (made by scripts/generate_audio.py).
+//  Volumes are the 0-1000 numbers in init().
+// ====================================================================================
 #include "Audio.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -64,6 +69,7 @@ namespace {
 
 namespace Audio {
 
+// [AUDIO] Open every sound + start the background music (file name, alias, volume).
 bool init()
 {
     // Prefer a custom track and keep the bundled jazz as a fallback.
@@ -122,6 +128,7 @@ void shutdown()
     s_scene2PhoneRingPlaying = false;
 }
 
+// [AUDIO] [MOVE] Keep the music looping + footsteps every STEP_INTERVAL while walking.
 void update(float deltaTime, bool playerWalking)
 {
     if (!s_ready)

@@ -1,4 +1,5 @@
 #version 430 core
+// [PROPS] [COMPUTER] Unlit shader (monitor screen glows): texture * objectTint.
 in vec2 TexCoords;
 out vec4 FragColor;
 

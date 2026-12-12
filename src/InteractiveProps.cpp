@@ -1,3 +1,9 @@
+// ====================================================================================
+//  InteractiveProps.cpp  —  SPECIAL PROPS FOR THE INTERACTIONS                (Yousef)
+//  [PROPS] split parts out of room models (fans, phone handsets, paper, drawer, door handle)
+//  [FAN] ceiling fans spin   [COMPUTER] [911] monitor screen images   [PAPER] doctor notes + blood
+//  [DRAWER] drawer box + bloody tools   [PHONE2] green phone ringing
+// ====================================================================================
 #include "InteractiveProps.h"
 #include "UI.h"
 
@@ -17,6 +23,7 @@
 
 namespace InteractiveProps {
 
+// [PROPS] Object ids used by Scene1.cpp / Scene2.cpp (Dr Room node numbers follow the .glb file order).
 const char* const FAN_PART_ID = "fan_cylinder_008";
 const char* const MONITOR_ID = "computer_monitor";
 const char* const PHONE_BASE_ID = "reception_phone_cube_020";
@@ -32,6 +39,7 @@ const char* const DRAWER_ID = "desk_top_drawer";
 const char* const CHAIR_ID = "dr_room_node_36";
 
 namespace {
+    // [FAN] spin speed + how fast it speeds up / slows down
     // ---- Fans ----
     const float FAN_MAX_SPEED_DEG = 300.0f; // degrees per second at full speed
     const float FAN_ACCEL_DEG = 150.0f;     // ~2 seconds to spin up / slow down
@@ -46,6 +54,7 @@ namespace {
         return localPoint.z < 0.0f ? 2 : 3;
     }
 
+    // [PROPS] Helpers to cut triangles out of a model into their own object (so they can move alone).
     // ---- Splitting one loaded model into separately moving pieces ----
     // Triangles copied from one source mesh (keeps that mesh's textures).
     struct MeshPiece {
@@ -158,6 +167,7 @@ namespace {
         return -1;
     }
 
+    // [COMPUTER] [911] Screen images drawn in code: boot logo, Windows desktop, "YOU SHOULDN'T HAVE DONE THAT".
     // ---- Monitor screen ----
     // Screen glass rectangle in the computer-monitor.obj local space (measured from the OBJ).
     const float SCREEN_LEFT = -0.262f;
@@ -451,6 +461,7 @@ namespace {
             piece.indices.push_back(start + i);
     }
 
+    // [DRAWER] [PAPER] Blood stains painted onto textures (tools, cloth, paper).
     // ---- Blood ----
     // Small repeatable random numbers (same stains every run).
     struct Random {
@@ -589,6 +600,7 @@ namespace {
 
     // The doctor's notes written on lined paper, with blood scattered over the whole sheet
     // and a few bigger stains over the text. coveredOut = share of the ink hidden by blood.
+    // [PAPER] Paper texture: lined paper + doctor notes (doctorNoteLines) + blood (about 20% of the text hidden).
     unsigned int makeBloodyNotesTexture(float* coveredOut)
     {
         const int width = 768, height = 960; // same 4:5 shape as the paper sheet
@@ -696,6 +708,7 @@ namespace {
     }
 }
 
+// [FAN] The waiting room OBJ has 4 fans in one part; split them so each spins around its own hub.
 void splitCeilingFans(LoadedScene& scene)
 {
     const int fanObjectIndex = findObject(scene.info, FAN_PART_ID);
@@ -743,6 +756,7 @@ void splitCeilingFans(LoadedScene& scene)
     }
 }
 
+// [PHONE] [PHONE2] Cut the handset out of a phone model (second biggest piece) so it can be lifted.
 bool splitPhoneHandset(LoadedScene& scene, const std::string& baseId, const std::string& handsetId)
 {
     const int phoneObjectIndex = findObject(scene.info, baseId);
@@ -776,6 +790,7 @@ bool splitPhoneHandset(LoadedScene& scene, const std::string& baseId, const std:
     }, nullptr) >= 0;
 }
 
+// [DOOR] Mirror the door handle to the free edge so the door opens from the handle side.
 void moveDoorHandleToFreeEdge(LoadedScene& scene)
 {
     const int doorObjectIndex = findObject(scene.info, DOOR_ID);
@@ -821,6 +836,7 @@ void moveDoorHandleToFreeEdge(LoadedScene& scene)
 namespace {
     // Top drawer of the desk pedestal: split the front + handle out of the desk, then add
     // a drawer box (hidden inside the desk while closed) with bloody tools inside it.
+    // [DRAWER] Drawer front + hidden box + 3 bloody tools (positions in the tools list below).
     bool buildBloodyDrawer(LoadedScene& scene)
     {
         const int deskIndex = findObject(scene.info, DESK_ID);
@@ -916,6 +932,7 @@ namespace {
     }
 }
 
+// [SCENE2] [PROPS] Prepare the 4 Scene 2 interactive pieces (phone handset, paper, drawer, chair).
 int prepareScene2Props(LoadedScene& scene)
 {
     int ready = 0;
@@ -943,6 +960,7 @@ int prepareScene2Props(LoadedScene& scene)
     return ready;
 }
 
+// [PHONE2] Green phone vibrates (rings) until it is picked up.
 void updateRingingPhone(SceneInfo& scene, const AppState& app, float timeSec)
 {
     const int baseIndex = findObject(scene, PHONE2_BASE_ID);
@@ -974,6 +992,7 @@ void updateRingingPhone(SceneInfo& scene, const AppState& app, float timeSec)
     }
 }
 
+// [PAPER] THE TEXT WRITTEN ON THE PAPER (edit the lines here; max 36 characters per line).
 const std::vector<std::string>& doctorNoteLines()
 {
     // Uppercase only (UI pixel font). Max 36 characters per line so it fits the paper sheet.
@@ -1005,6 +1024,7 @@ const std::vector<std::string>& doctorNoteLines()
     return lines;
 }
 
+// [FAN] Spin the 4 ceiling fans while fanOn (speeds up / slows down smoothly).
 void updateFans(SceneInfo& scene, bool fanOn, float deltaTime)
 {
     // El fan btesra3 w tehda tadreegan badal ma te2af fag2a
@@ -1021,6 +1041,7 @@ void updateFans(SceneInfo& scene, bool fanOn, float deltaTime)
     }
 }
 
+// [COMPUTER] Build the screen images + the screen quad once at start-up.
 bool initScreen()
 {
     const unsigned char black[3] = { 0, 0, 0 };
@@ -1060,6 +1081,7 @@ void shutdownScreen()
     s_screenMesh.reset();
 }
 
+// [COMPUTER] [911] Which image the monitor shows: off / boot / desktop / scare message (+ flicker).
 void drawMonitorScreen(Shader& shader, const SceneInfo& scene, const AppState& app)
 {
     if (!s_screenMesh)

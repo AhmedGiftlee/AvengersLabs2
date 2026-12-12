@@ -1,3 +1,8 @@
+// ====================================================================================
+//  Interaction.cpp  —  THE E KEY                                              (Yousef)
+//  [INTERACT] can the player use an object (range + angle + side), start, update, reset, prompt
+//  [911] phone digits + the 911 scare   [AUDIO] sound for each interaction
+// ====================================================================================
 #include "Interaction.h"
 #include "Animation.h"
 #include "CameraController.h"
@@ -18,6 +23,7 @@ bool isValidIndex(const SceneInfo& scene, int index)
 
 // Law el scene owner nesy y7ot focusCamera (position == target), n3mel pose default
 // odam el object 3ashan glm::lookAt mayboza3sh.
+// [CAMERA] [INTERACT] Close-up camera for an object (default pose if the scene did not set one).
 FocusCameraPose focusPoseFor(const SceneObject& object)
 {
     if (glm::length(object.focusCamera.position - object.focusCamera.target) > 0.001f)
@@ -31,6 +37,10 @@ FocusCameraPose focusPoseFor(const SceneObject& object)
 
 // Shared ending for normal finish and cancel:
 // reset object -> release override -> restore previous camera mode -> clear state.
+// ====================================================================================
+//  [INTERACT] RESET AFTER AN INTERACTION
+//  Object back to its start state, camera back to normal navigation, player back to where he stood.
+// ====================================================================================
 void finishInteraction(AppState& app, SceneInfo& scene)
 {
     // Hena bn3mel reset lel object ba3d el animation
@@ -86,6 +96,7 @@ const float SCARE_HORROR_SEC = 5.0f;   // horror mode turns itself off after thi
 
 // El body beta3 el player kan bey2af odam el focus camera: ne2a3do wara el camera
 // (bara el view). El caller by7afez 3ala el PlayerState w byerga3o ba3d keda.
+// [PLAYER] [CAMERA] During a close-up the player body waits behind the camera so it never blocks the view.
 void hideBodyBehindCamera(PlayerState& player, const FocusCameraPose& pose)
 {
     glm::vec3 back = pose.position - pose.target;
@@ -96,6 +107,7 @@ void hideBodyBehindCamera(PlayerState& player, const FocusCameraPose& pose)
 }
 
 // Play one effect for each existing interactable action.
+// [AUDIO] Sound for each interaction type (door creak, drawer slide, ...).
 void playInteractionSound(AnimationType type)
 {
     switch (type) {
@@ -131,6 +143,11 @@ void updateScene2PhoneRing(const AppState& app, const SceneInfo& scene)
 
 namespace Interaction {
 
+// ====================================================================================
+//  [INTERACT] CAN THE PLAYER USE AN OBJECT?  distance <= interactionRange
+//  + facing angle <= viewAngleThresholdDeg + (optional) standing on useFromSide. Nearest one wins.
+//  Used by the E key AND by the prompt, so the prompt only shows when E will work.
+// ====================================================================================
 int findNearestEligible(const SceneInfo& scene, const PlayerState& player)
 {
     const glm::vec3 forward = Player::forwardXZ(player);
@@ -177,6 +194,10 @@ int findNearestEligible(const SceneInfo& scene, const PlayerState& player)
     return bestIndex;
 }
 
+// ====================================================================================
+//  [INTERACT] E PRESSED: start an interaction (or put back a held phone / paper / drawer)
+//  Saves the camera + player, moves the camera to the object close-up, plays the sound.
+// ====================================================================================
 void tryStart(AppState& app, SceneInfo& scene)
 {
     // Wa2t el 911 call / el message, E ma7sabsh (mayenfa3sh ye2fel el phone)
@@ -227,6 +248,10 @@ void tryStart(AppState& app, SceneInfo& scene)
     hideBodyBehindCamera(app.player, pose);
 }
 
+// ====================================================================================
+//  [INTERACT] [ANIM] EVERY FRAME: advance the animation
+//  Normal objects play once then reset. holdUntilKeyPressed objects stop at the end until E again.
+// ====================================================================================
 void update(AppState& app, SceneInfo& scene, float deltaTime)
 {
     if (!app.interaction.active)
@@ -285,6 +310,9 @@ bool isActive(const AppState& app)
     return app.interaction.active;
 }
 
+// ====================================================================================
+//  [UI] [INTERACT] "PRESS E TO INTERACT WITH ..." PROMPT + soft glow on that object
+// ====================================================================================
 void updatePrompt(AppState& app, SceneInfo& scene, float timeSec)
 {
     updateScene2PhoneRing(app, scene);
@@ -328,6 +356,10 @@ bool isPhoneOpen(const AppState& app)
     return app.interaction.active && app.interaction.activeType == AnimationType::PhonePickup;
 }
 
+// ====================================================================================
+//  [911] [PHONE] SCENE 1 PHONE KEYPAD: 0-9 dial, Backspace delete, Enter call
+//  Enter on 911 starts the scare; any other number shows "PHONE IS BLOCKED NOW".
+// ====================================================================================
 void processPhoneKeys(GLFWwindow* window, AppState& app)
 {
     // Bn-update el edge state kol frame 7atta law el phone ma2fool,
@@ -387,6 +419,11 @@ bool isScareRunning(const AppState& app)
     return app.scare.stage == 1 || app.scare.stage == 2;
 }
 
+// ====================================================================================
+//  [911] [HORROR] THE 911 SCARE  (timings: SCARE_MESSAGE_SEC / SCARE_HORROR_SEC at the top)
+//  stage 1 call sound -> stage 2 monitor "YOU SHOULDN'T HAVE DONE THAT" + shake + scream
+//  -> stage 3 horror mode for 5 s -> back to normal.
+// ====================================================================================
 void updateScare(AppState& app, SceneInfo& scene1, float deltaTime)
 {
     ScareState& scare = app.scare;

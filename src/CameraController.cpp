@@ -1,3 +1,8 @@
+// ====================================================================================
+//  CameraController.cpp  —  ALL CAMERAS                                       (Ahmed)
+//  [CAMERA] first person, third person, Top / Front / Side views, F1-F4 buttons,
+//  interaction close-up override   [HORROR] camera shake
+// ====================================================================================
 #include "CameraController.h"
 #include "Collision.h"
 #include "Player.h"
@@ -161,8 +166,6 @@ namespace {
 
 namespace CameraController {
 
-ThirdPersonSettings& thirdPersonSettings() { return s_tp; }
-FixedViewSettings& fixedViewSettings() { return s_fixed; }
 HorrorShakeSettings& horrorShakeSettings() { return s_horror; }
 
 void setElapsedTime(float elapsedSec)
@@ -170,6 +173,7 @@ void setElapsedTime(float elapsedSec)
     s_elapsedSec = elapsedSec;
 }
 
+// [HORROR] Camera shake offset (sizes in HorrorShakeSettings, CameraController.h).
 glm::vec3 computeHorrorOffset(float elapsedSec, float amplitude)
 {
     // Earthquake-style: overlapping high-freq waves + slow pulse envelope.
@@ -205,6 +209,7 @@ glm::vec3 computeHorrorOffset(float elapsedSec, float amplitude)
     return o;
 }
 
+// [CAMERA] Third person: camera behind / above the player (distances in ThirdPersonSettings).
 void computeThirdPersonEyeTarget(const PlayerState& player,
                                  glm::vec3& outEye,
                                  glm::vec3& outTarget)
@@ -231,6 +236,9 @@ void computeThirdPersonEyeTarget(const PlayerState& player,
     outEye.y = std::max(outEye.y, player.position.y + s_tp.minEyeAboveFeet);
 }
 
+// ====================================================================================
+//  [CAMERA] [KEYS] F1 TOP / F2 FRONT / F3 SIDE / F4 PERSPECTIVE (first <-> third person)
+// ====================================================================================
 void applyCameraButton(AppState& state, CameraButtonId button)
 {
     if (s_hasOverride)
@@ -385,6 +393,7 @@ CameraFrame buildFrame(const AppState& state,
     return makePerspective(eye, target, up, aspect);
 }
 
+// [INTERACT] [CAMERA] Interaction close-up: this pose wins over the normal camera until releaseOverride.
 void requestOverride(const FocusCameraPose& pose)
 {
     s_override = sanitizePose(pose);

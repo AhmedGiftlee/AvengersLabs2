@@ -1,4 +1,5 @@
 #version 430 core
+// [UI] 2D overlay: solid boxes + font glyphs.
 in vec2 vUV;
 in vec4 vColor;
 out vec4 FragColor;

@@ -1,3 +1,6 @@
+// ====================================================================================
+//  FallbackTextures.cpp  —  [MODEL] magenta = missing texture, grey = default specular
+// ====================================================================================
 #include "FallbackTextures.h"
 
 #include <glad/glad.h>

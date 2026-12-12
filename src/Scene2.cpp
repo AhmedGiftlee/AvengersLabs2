@@ -1,3 +1,9 @@
+// ====================================================================================
+//  Scene2.cpp  —  SCENE 2: DR ROOM                             (Mohamed + Yousef)
+//  [SCENE2] loads the Dr Room (.glb split into 51 parts) + 6 separate props + lights
+//  [INTERACT] configureInteractions = the 4 Scene 2 interactions: GREEN PHONE, PAPER, CHAIR, DRAWER
+//  (how each one MOVES is in Animation.cpp, the paper text / blood / drawer tools are in InteractiveProps.cpp)
+// ====================================================================================
 #include "Scene2.h"
 #include "Lighting.h"
 #include "InteractiveProps.h"
@@ -59,6 +65,10 @@ bool addLoadedModelObject(LoadedScene& scene, const std::string& id,
 // Separate imported models (CC0, Grab3D) in the free floor space east of the spawn,
 // away from the desk / cart interactions. Scale 1.25 matches the Dr Room (desk is 0.95 high).
 // A missing file only prints a warning; the room still loads.
+// ====================================================================================
+//  [SCENE2] [PROPS] SEPARATE IMPORTED PROPS (operating table, IV stand, monitor, cart, microscope, rack)
+//  To move one: edit its glm::vec3 position / yaw in the props list below.
+// ====================================================================================
 void addSeparateProps(LoadedScene& scene, float floorY)
 {
     const float scale = 1.25f;
@@ -95,6 +105,7 @@ void addSeparateProps(LoadedScene& scene, float floorY)
 }
 
 // The bulb and tube have no UVs, so project the glass texture across their length and width.
+// [SCENE2] [MODEL] Glass texture for the ceiling bulb + tube (they have no UVs in the file).
 void textureGlass(Model& model, const char* file)
 {
     const unsigned int image = TextureFromFile(file, model.directory, "texture_diffuse");
@@ -122,6 +133,10 @@ void textureGlass(Model& model, const char* file)
     }
 }
 
+// ====================================================================================
+//  [SCENE2] [MODEL] LOAD THE DR ROOM
+//  One node of the .glb = one object. The room shell is widened 2.6x and furniture is moved to match.
+// ====================================================================================
 bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 {
     std::vector<std::unique_ptr<Model>> nodeModels;
@@ -218,6 +233,9 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 
 }
 
+// ====================================================================================
+//  [SCENE2] LOAD ORDER + SPAWN POINT + WALK BOUNDS
+// ====================================================================================
 bool load(LoadedScene& out)
 {
     if (!SceneSystem::initScene2(out))
@@ -236,7 +254,6 @@ bool load(LoadedScene& out)
     out.info.playerSpawn = glm::vec3(0.32f, roomFloorY, 0.0f);
     out.info.bounds = SceneBounds{-7.05f, 6.65f, -3.85f, 4.15f};
     out.info.objects.clear();
-    out.info.groundModelIndex = -1;
 
     std::cout << "Scene2: using the Dr Room model from repository assets\n";
     if (!loadLocalDrRoom(out, roomPath)) {
@@ -256,6 +273,11 @@ bool load(LoadedScene& out)
     return true;
 }
 
+// ====================================================================================
+//  [SCENE2] [INTERACT] THE 4 SCENE 2 INTERACTIONS
+//  Per object: interactionRange (distance), viewAngleThresholdDeg (angle), animation type,
+//  animationDurationSec (speed), focusCamera (close-up camera position + target).
+// ====================================================================================
 void configureInteractions(LoadedScene& scene)
 {
     // Yousef: the four Scene 2 interactions (green phone, cart paper, office chair, desk drawer).
@@ -263,6 +285,7 @@ void configureInteractions(LoadedScene& scene)
 
     int found = 0;
     for (SceneObject& object : scene.info.objects) {
+        // [PHONE2] green phone: moves to you, turns to face you, "HELP ME PLEASE"
         if (object.id == InteractiveProps::PHONE2_HANDSET_ID) {
             ++found;
             object.interactive = true;
@@ -274,6 +297,7 @@ void configureInteractions(LoadedScene& scene)
             // Camera in front of the desk (-Z side), the handset comes toward it
             object.focusCamera.position = object.basePosition + glm::vec3(0.15f, 0.6f, -1.05f);
             object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.3f, -0.25f);
+        // [PAPER] cart paper: lifts + tilts toward you (Animation.cpp PaperPickup), notes on its texture
         } else if (object.id == InteractiveProps::PAPER_ID) {
             ++found;
             object.interactive = true;
@@ -286,6 +310,7 @@ void configureInteractions(LoadedScene& scene)
             // Camera sits 0.4 in front of the paper face so the notes fill the screen.
             object.focusCamera.position = object.basePosition + glm::vec3(0.0f, 0.62f, -0.71f);
             object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.45f, -0.35f);
+        // [CHAIR] office chair: spins one full turn (Animation.cpp ChairSpin)
         } else if (object.id == InteractiveProps::CHAIR_ID) {
             ++found;
             object.interactive = true;
@@ -295,6 +320,7 @@ void configureInteractions(LoadedScene& scene)
             object.animationDurationSec = 3.0f;
             object.focusCamera.position = object.basePosition + glm::vec3(1.4f, 0.9f, -1.2f);
             object.focusCamera.target = object.basePosition + glm::vec3(0.0f, -0.1f, 0.0f);
+        // [DRAWER] desk drawer: slides open with bloody tools (Animation.cpp DrawerOpen)
         } else if (object.id == InteractiveProps::DRAWER_ID) {
             ++found;
             object.interactive = true;
@@ -320,6 +346,7 @@ void configureInteractions(LoadedScene& scene)
                   << ", configured " << found << '\n';
 }
 
+// [LIGHT] [SCENE2] Default light values (Lighting.cpp configureSceneSources sets the real ones).
 void configureLighting(LoadedScene& scene)
 {
     scene.info.lights = SceneLighting{};

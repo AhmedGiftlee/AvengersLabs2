@@ -49,7 +49,6 @@
     <ClInclude Include="src\Audio.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\FallbackTextures.h"><Filter>Header Files</Filter></ClInclude>
     <ClInclude Include="src\Collision.h"><Filter>Header Files</Filter></ClInclude>
-    <ClInclude Include="src\camera.h"><Filter>University Template</Filter></ClInclude>
     <ClInclude Include="src\shader.h"><Filter>University Template</Filter></ClInclude>
     <ClInclude Include="src\mesh.h"><Filter>University Template</Filter></ClInclude>
     <ClInclude Include="src\model.h"><Filter>University Template</Filter></ClInclude>
