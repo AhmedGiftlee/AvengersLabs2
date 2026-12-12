@@ -95,7 +95,9 @@ void main()
         float moon = 1.0 - smoothstep(0.060, 0.065, angle);
         float halo = 0.38 * exp(-7.0 * angle);
         float sky = mix(0.24, 0.065, smoothstep(-0.9, 0.9, localPos.y));
-        FragColor = vec4(dirLight.diffuse * (sky * 0.65 + halo + moon * 1.7), 1.0);
+        // Keep the sky steady while the moon and its halo respond to L.
+        vec3 nightSky = vec3(0.41, 0.72, 1.36) * sky;
+        FragColor = vec4(nightSky + dirLight.diffuse * (halo + moon * 0.75), 1.0);
         return;
     }
 
@@ -128,7 +130,7 @@ vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir)
     vec3 hit = FragPos + travel * lightDir - openingCenter;
     float exposure;
     if (waitingRoom) {
-        exposure = mix(0.06, 1.0, paneLight(hit.yz));
+        exposure = paneLight(hit.yz);
     } else {
         // Light the opening behind the grille and project the slats onto the floor.
         vec3 offset = FragPos - openingCenter;
@@ -136,7 +138,7 @@ vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir)
             return light.diffuse * 0.46 * (1.0 - smoothstep(-0.01, 0.012, offset.x));
         float vent = 1.0 - smoothstep(0.0, 0.032, max(abs(hit.y) - 0.14, abs(hit.z) - 0.185));
         float slats = smoothstep(0.0, 0.55, abs(sin(hit.y * 100.0)));
-        exposure = 0.035 + vent * (0.18 + 2.2 * slats);
+        exposure = vent * (0.18 + 2.2 * slats);
     }
     return ambient + (diffuse + specular) * exposure;
 }
@@ -154,10 +156,9 @@ vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir)
     vec3 ambient = light.ambient * tex;
     vec3 diffuse = light.diffuse * diff * tex;
     vec3 specular = light.specular * spec * spMap;
-    ambient *= attenuation;
-    diffuse *= attenuation;
-    specular *= attenuation;
-    return ambient + diffuse + specular;
+    // Fade the direct light out before it reaches the far side of the room.
+    float nearby = 1.0 - smoothstep(3.25, 6.5, distance);
+    return (ambient + (diffuse + specular) * nearby) * attenuation;
 }
 
 vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir)

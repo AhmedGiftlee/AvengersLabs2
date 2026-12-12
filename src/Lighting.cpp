@@ -131,29 +131,28 @@ void updateRoomSources(Shader& shader, const SceneInfo& scene)
 
 VisibleSource visibleSource(const SceneObject& object, const SceneLighting& lights)
 {
+    // Leave room for the glow to brighten when L switches to strong.
     if (object.id == CENTRAL_LAMP_ID)
-        return {lights.spot.diffuse, lights.spot.position, 0.25f};
+        return {lights.spot.diffuse * 0.56f, lights.spot.position, 0.25f};
     if (object.id == RECEPTION_LIGHT_ID)
-        return {lights.point.diffuse * 1.65f, lights.point.position, 0.08f};
+        return {lights.point.diffuse * 1.1f, lights.point.position, 0.08f};
     if (object.id == BULB_ID)
-        return {lights.point.diffuse * 1.55f, lights.point.position, 0.115f};
+        return {lights.point.diffuse * 1.1f, lights.point.position, 0.115f};
     if (object.id == TUBE_ID)
         return {lights.spot.diffuse * 0.56f};
     return {};
 }
 
-void updateAnimatedIntensities(SceneLighting& frame, float timeSec)
+void applyIntensity(SceneLighting& frame, bool strong)
 {
-    // Cycle the three color channels at different speeds without losing each light's color.
-    const glm::vec3 color = 0.65f + 0.45f * glm::vec3(
-        std::sin(timeSec * 2.0f), std::sin(timeSec * 0.7f), std::sin(timeSec * 1.3f));
-    frame.directional.diffuse *= color;
-    frame.point.diffuse *= color;
-    frame.spot.diffuse *= color;
-    frame.directional.specular *= color;
-    frame.point.specular *= color;
-    frame.spot.specular *= color;
-    frame.point.ambient *= color;
+    // Change direct light and reflections while keeping the room's ambient light steady.
+    const float intensity = strong ? 1.5f : 0.75f;
+    frame.directional.diffuse *= intensity;
+    frame.directional.specular *= intensity;
+    frame.point.diffuse *= intensity;
+    frame.point.specular *= intensity;
+    frame.spot.diffuse *= intensity;
+    frame.spot.specular *= intensity;
 }
 
 SceneLighting evaluateForFrame(const SceneLighting& normalLights, bool horrorEnabled, float timeSec)
