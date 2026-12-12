@@ -1,5 +1,12 @@
 # Project status
 
+Last updated: 2026-12-11 (Ahmed final screenshot automation cleanup; Debug/Release rebuild and startup verified)
+
+## Final screenshot cleanup — 2026-12-11
+
+- Removed the development-only `AVENGERS_SHOTS` script, its include, and its render-loop call. No gameplay, collision, camera, interaction, or lighting paths changed.
+- Debug and Release x64 full rebuilds pass with v143. Debug retains the pre-existing `LNK4098` warning; Release has no warnings. Both hidden-window startups reached ready with OpenGL 4.3, linked model/lighting/UI shaders, both scenes and Detective loaded, and all nine printed startup suites passing. Manual visual acceptance remains separate.
+
 Last updated: 2026-12-11 (Ahmed front-side reception counter boundary verified both directions, P26)
 Last updated: 2026-12-11 (Ahmed screenshot south-back reception opening; exact logged route verified in Debug/Release)
 Last updated: 2026-12-11 (Ahmed reception/waiting-row/Dr Room collision routes; Debug and Release startup verified)
@@ -26,7 +33,7 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 - The two imported Scene 1 waiting-chair groups now use one box per physical row. Their measured strips beside the tables pass production route tests. Scene 2 uses the tracked Dr Room GLB with 51 split nodes; `dr_room_node_11` now uses its two mesh bounds. Vertical overlap lets the player walk beneath the overhead part while the box remains for camera collision. A route beside the furniture and floor under that overhead part pass; the operating furniture still blocks forward movement.
 - Player settings remain radius `0.28`, height `1.70`, skin `0.02`, maximum substep `0.12`; effective XZ collision width is `0.52`. The loaded Detective is X `1.225` (including arms/clothing), Y `1.800`, Z `0.442`, so the body collision footprint is reasonable without shrinking it. No camera collision code or scene layout was changed.
 - Debug x64 and Release x64 **builds PASS** with the vcxproj's v143 toolset, both in isolated probe outputs and the normal Visual Studio outputs. Debug reports the existing `LNK4098`; Release has no warnings. Both isolated executables started with OpenGL 4.3; model, lighting and UI shaders linked; all startup suites including P01–P26 and camera C01–C10 passed. Scene 1 and the tracked Dr Room both loaded.
-- Interactive visual walking, camera feel, doorway approach, and scene switching are **pending Ahmed's Visual Studio acceptance**. The current hidden-window startup tests verify geometry and routes but do not establish visual acceptance. The Dr Room has four configured E interactives; their audio behavior is documented in the audio verification entry below.
+- Interactive visual walking, camera feel, doorway approach, and scene switching are **pending Ahmed's Visual Studio acceptance**. Hidden-window startup tests verify geometry and routes, not visual acceptance. Scene 2 has four configured E interactions (phone handset, cart paper, chair, and desk drawer); manual interaction and live-audio acceptance remain pending. Yousef owns the interaction behavior.
 - No commit or push was made.
 
 ## Latest verified integration — 2026-12-11
@@ -59,7 +66,7 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 - The Dr Room loader expands the room across X/Z, keeps desk contents grouped with their desk, shifts the sink and pipe toward the inner +Z wall, and places the player inside the room. It loads the GLB's embedded images and makes each mesh-bearing node a scene object.
 - Scene 2 uses no alternate room fallback. If node splitting fails, it loads the same Dr Room GLB as one model.
 - The shared C++ player loader reads the same Detective FBX for Scene 1 and Scene 2; the model is a static bind pose.
-- Scene 2 loads 51 mesh-bearing room nodes from the Dr Room GLB, including built-in furnishings. No E interactions are configured in this branch; interaction setup belongs to Youssef under the current team split.
+- Scene 2 loads 51 mesh-bearing room nodes from the Dr Room GLB, including built-in furnishings. `Scene2::configureInteractions` registers four E interaction targets (phone handset, cart paper, chair, and desk drawer) through `InteractiveProps::prepareScene2Props`; Youssef owns their interaction behavior. Manual runtime acceptance remains pending.
 
 ## Build / run
 

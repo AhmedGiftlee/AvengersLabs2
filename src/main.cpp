@@ -1925,7 +1925,6 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
         // UI after 3D — restores depth/blend so the next frame's 3D stays correct.
         UI::draw(g_app, fbW, fbH);
 
-
         glfwSwapBuffers(window);
         glfwPollEvents();
     }

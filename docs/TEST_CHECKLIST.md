@@ -1,5 +1,15 @@
 # Test checklist
 
+## 2026-12-11 final screenshot cleanup
+
+| Check | Result |
+|-------|--------|
+| Debug x64 v143 full rebuild | **PASS**; pre-existing `LNK4098` only |
+| Release x64 v143 full rebuild | **PASS**; no warnings |
+| Debug and Release hidden-window startup | **PASS**; OpenGL 4.3, three shader links, both scenes and Detective loaded, nine printed startup suites passed in each configuration |
+| `AVENGERS_SHOTS` production references | **PASS**; screenshot include, call, and development file removed; `AVENGERS_COLLISION_DEBUG` preserved |
+| Interactive visual gameplay after cleanup | **Pending Ahmed manual acceptance** |
+
 Mark results: `pass` / `fail` / `pending`. Record date and who tested.
 
 ## Build / environment
@@ -107,7 +117,7 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 
 ## Interactions (×8)
 
-Yousef configured four Dr Room E interactives: the handset, paper, chair, and drawer. Their interaction tests remain listed below.
+Scene 1 and Scene 2 each have four E-interaction targets configured in source. Scene 2 targets are the phone handset, cart paper, office chair, and desk drawer, registered by `Scene2::configureInteractions` after `InteractiveProps::prepareScene2Props`. The Scene 2 E interactions still need manual acceptance in the integrated Visual Studio build; Yousef owns their behavior.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
@@ -185,7 +195,7 @@ Yousef configured four Dr Room E interactives: the handset, paper, chair, and dr
 | P11–P15 synthetic compound, widths, diagonal, no coarse reception | **PASS** both |
 | P16–P17 loaded Scene 1 north-front entry/exit and solid counter | **PASS** both |
 | P18–P19 loaded Scene 2 Dr Room route and solid operating furniture | **PASS** both; tracked 51-node GLB |
-| P20 all four Scene 1 production interactions from reachable positions | **PASS** both; Scene 2 has four configured interactives (phone, paper, chair, drawer), with manual interaction testing pending |
+| P20 all four Scene 1 production interactions from reachable positions | **PASS** both; Scene 2 has four interactions configured in source, but manual E acceptance is pending |
 | P21 both waiting chair/table strips | **PASS** both |
 | P22 floor under Dr Room node 11 overhead mesh | **PASS** both |
 | P23 real Scene 1 spawn to receptionist chair via front entrance | **PASS** isolated Debug and Release |
