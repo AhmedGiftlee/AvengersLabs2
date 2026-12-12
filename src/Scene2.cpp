@@ -56,6 +56,44 @@ bool addLoadedModelObject(LoadedScene& scene, const std::string& id,
     return true;
 }
 
+// Separate imported models (CC0, Grab3D) in the free floor space east of the spawn,
+// away from the desk / cart interactions. Scale 1.25 matches the Dr Room (desk is 0.95 high).
+// A missing file only prints a warning; the room still loads.
+void addSeparateProps(LoadedScene& scene, float floorY)
+{
+    const float scale = 1.25f;
+    const glm::vec3 size(scale);
+    const glm::vec3 cart(1.4f, floorY, -1.4f);
+    const float cartTop = floorY + 0.9f * scale; // flat top of medical-cart.obj
+    struct Prop {
+        const char* id;
+        const char* path;
+        glm::vec3 position;
+        float yawDeg;
+    };
+    const Prop props[6] = {
+        // Kept east of x = 3.3 so the walking lanes x = 0..2.7 (z = 0) and x = 2.7
+        // (z = 0..-2.1) stay open (Ahmed's collision route tests P19 / P22 use them).
+        { "operating_table", "assets/models/scene2/operating_table/operating-table.obj",
+          glm::vec3(4.6f, floorY, 0.3f), 0.0f },
+        { "iv_stand", "assets/models/scene2/iv_stand/iv-stand.obj",
+          glm::vec3(6.1f, floorY, 1.3f), 0.0f },
+        { "medical_monitor", "assets/models/scene2/medical_monitor/patient-monitor.obj",
+          glm::vec3(4.6f, floorY, -1.3f), 0.0f },
+        { "surgical_trolley", "assets/models/scene2/surgical_trolley/medical-cart.obj",
+          cart, 0.0f },
+        { "microscope", "assets/models/scene2/microscope/microscope.obj",
+          glm::vec3(cart.x - 0.27f, cartTop, cart.z - 0.07f), 30.0f },
+        { "specimen_container", "assets/models/scene2/specimen_container/test-tube-rack.obj",
+          glm::vec3(cart.x, cartTop, cart.z + 0.14f), 0.0f },
+    };
+    for (const Prop& prop : props) {
+        if (!addModelObject(scene, prop.id, prop.path, prop.position,
+                            glm::vec3(0.0f, prop.yawDeg, 0.0f), size))
+            std::cerr << "Scene2: prop '" << prop.id << "' skipped\n";
+    }
+}
+
 bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 {
     std::vector<std::unique_ptr<Model>> nodeModels;
@@ -180,6 +218,7 @@ bool load(LoadedScene& out)
             return false;
     }
 
+    addSeparateProps(out, roomFloorY);
     configureLighting(out);
     configureInteractions(out);
     SceneSystem::loadPlayerModel(out);

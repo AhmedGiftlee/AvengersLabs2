@@ -184,26 +184,74 @@ private:
                                    positions, names);
     }
 
+    // Material with no image map: the PDF requires every model to be textured (flat
+    // colours are not enough), so we generate a 64x64 texture in the material colour
+    // with soft blotches + fine grain (like worn paint / plastic).
     static unsigned int createDiffuseColorTexture(const aiColor3D& color)
     {
-        const auto toByte = [](float component) {
-            return static_cast<unsigned char>(
-                std::clamp(component, 0.0f, 1.0f) * 255.0f + 0.5f);
+        const int size = 64;
+        // Small repeatable hash noise (same texture every run)
+        auto hash = [](int x, int y) {
+            unsigned int h = static_cast<unsigned int>(x) * 374761393u + static_cast<unsigned int>(y) * 668265263u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return static_cast<float>((h ^ (h >> 16)) & 0xFFFF) / 65535.0f;
         };
-        unsigned char pixel[] = {
-            toByte(color.r), toByte(color.g), toByte(color.b), 255
-        };
+        std::vector<unsigned char> pixels(static_cast<size_t>(size * size * 4));
+        for (int y = 0; y < size; ++y) {
+            for (int x = 0; x < size; ++x) {
+                // Hena bn3mel "blotches" kbar (8x8 grid, smooth) + grain so3'ayar
+                const float gx = x / 8.0f, gy = y / 8.0f;
+                const int ix = static_cast<int>(gx), iy = static_cast<int>(gy);
+                const float fx = gx - ix, fy = gy - iy;
+                const float sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+                const float top = hash(ix % 8, iy % 8) + (hash((ix + 1) % 8, iy % 8) - hash(ix % 8, iy % 8)) * sx;
+                const float bottom = hash(ix % 8, (iy + 1) % 8) + (hash((ix + 1) % 8, (iy + 1) % 8) - hash(ix % 8, (iy + 1) % 8)) * sx;
+                const float blotch = top + (bottom - top) * sy;
+                const float shade = 0.88f + 0.16f * blotch + 0.06f * (hash(x + 100, y + 100) - 0.5f);
+                const float rgb[3] = { color.r, color.g, color.b };
+                unsigned char* p = &pixels[static_cast<size_t>((y * size + x) * 4)];
+                for (int c = 0; c < 3; ++c)
+                    p[c] = static_cast<unsigned char>(std::clamp(rgb[c] * shade, 0.0f, 1.0f) * 255.0f + 0.5f);
+                p[3] = 255;
+            }
+        }
 
         unsigned int textureID = 0;
         glGenTextures(1, &textureID);
         glBindTexture(GL_TEXTURE_2D, textureID);
-        // Hena bn3mel 1x1 texture be Kd law el material mafesh diffuse map.
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA,
-                     GL_UNSIGNED_BYTE, pixel);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, size, size, 0, GL_RGBA,
+                     GL_UNSIGNED_BYTE, pixels.data());
+        glGenerateMipmap(GL_TEXTURE_2D);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glBindTexture(GL_TEXTURE_2D, 0);
         return textureID;
+    }
+
+    // Meshes without texture coordinates get UVs from their position (box projection:
+    // use the two axes the face is spread across), so the generated texture is visible.
+    static void generateBoxUVs(std::vector<Vertex>& vertices)
+    {
+        glm::vec2 uvMin(1e9f), uvMax(-1e9f);
+        for (const Vertex& v : vertices) {
+            uvMin = glm::min(uvMin, v.TexCoords);
+            uvMax = glm::max(uvMax, v.TexCoords);
+        }
+        if (glm::length(uvMax - uvMin) > 1e-4f)
+            return; // the mesh already has real UVs
+        for (Vertex& v : vertices) {
+            const glm::vec3 n = glm::abs(v.Normal);
+            glm::vec2 uv;
+            if (n.y >= n.x && n.y >= n.z)
+                uv = glm::vec2(v.Position.x, v.Position.z);   // floor / top
+            else if (n.x >= n.z)
+                uv = glm::vec2(v.Position.z, v.Position.y);   // faces looking along X
+            else
+                uv = glm::vec2(v.Position.x, v.Position.y);   // faces looking along Z
+            v.TexCoords = uv * 8.0f;
+        }
     }
 
     void loadModel(const std::string& path)
@@ -299,8 +347,9 @@ private:
                 textures.push_back(Texture{
                     createDiffuseColorTexture(diffuseColor),
                     "texture_diffuse",
-                    "<material-diffuse-color>"
+                    "<generated-material-texture>"
                 });
+                generateBoxUVs(vertices);
             } else {
                 textures.insert(textures.end(), diffuseMaps.begin(), diffuseMaps.end());
             }
