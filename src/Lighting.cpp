@@ -88,9 +88,9 @@ void configureSceneSources(SceneInfo& scene)
 
             if (object.id == CENTRAL_LAMP_ID)
                 lights.spot.position = object.basePosition + glm::vec3(0.0f, -0.055f, 0.0f);
-            // This lens is part of a mesh containing all the small ceiling lights.
+            // Use the recessed lens to the right of the fan when facing reception.
             if (object.id == RECEPTION_LIGHT_ID)
-                lights.point.position = object.basePosition + glm::vec3(-2.6962f, -0.02f, -1.6013f);
+                lights.point.position = object.basePosition + glm::vec3(-5.3924f, -0.02f, -4.8039f);
         }
         return;
     }
