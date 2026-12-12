@@ -1,5 +1,4 @@
 #version 430 core
-// [LIGHT] [DRAW] Vertex shader for the lit scene (position, normal, UV).
 // Foundation lighting vertex shader adapted from Lab 5 multiple-lights example.
 // File-based loading (Lab 4 Shader convention), not inline strings (Lab 5).
 layout (location = 0) in vec3 aPos;

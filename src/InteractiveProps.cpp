@@ -1,9 +1,3 @@
-// ====================================================================================
-//  InteractiveProps.cpp  —  SPECIAL PROPS FOR THE INTERACTIONS                (Yousef)
-//  [PROPS] split parts out of room models (fans, phone handsets, paper, drawer, door handle)
-//  [FAN] ceiling fans spin   [COMPUTER] [911] monitor screen images   [PAPER] doctor notes + blood
-//  [DRAWER] drawer box + bloody tools   [PHONE2] green phone ringing
-// ====================================================================================
 #include "InteractiveProps.h"
 #include "UI.h"
 
@@ -40,7 +34,6 @@ const char* const CHAIR_ID = "dr_room_node_36";
 
 namespace {
     // [FAN] spin speed + how fast it speeds up / slows down
-    // ---- Fans ----
     const float FAN_MAX_SPEED_DEG = 300.0f; // degrees per second at full speed
     const float FAN_ACCEL_DEG = 150.0f;     // ~2 seconds to spin up / slow down
     float s_fanSpeedDeg = 0.0f;
@@ -55,7 +48,6 @@ namespace {
     }
 
     // [PROPS] Helpers to cut triangles out of a model into their own object (so they can move alone).
-    // ---- Splitting one loaded model into separately moving pieces ----
     // Triangles copied from one source mesh (keeps that mesh's textures).
     struct MeshPiece {
         std::vector<Vertex> vertices;
@@ -75,17 +67,17 @@ namespace {
                                             const std::function<bool(size_t, size_t)>& keep)
     {
         std::vector<MeshPiece> pieces;
-        for (size_t m = 0; m < source.meshes.size(); ++m) {
-            const Mesh& mesh = source.meshes[m];
+        for (size_t meshIndex = 0; meshIndex < source.meshes.size(); ++meshIndex) {
+            const Mesh& mesh = source.meshes[meshIndex];
             MeshPiece piece;
             piece.textures = mesh.textures;
             std::vector<int> newIndex(mesh.vertices.size(), -1);
-            for (size_t t = 0; t * 3 + 2 < mesh.indices.size(); ++t) {
-                if (!keep(m, t))
+            for (size_t triangle = 0; triangle * 3 + 2 < mesh.indices.size(); ++triangle) {
+                if (!keep(meshIndex, triangle))
                     continue;
                 // Nensa5 el triangle w ne3mel remap lel indices
-                for (int k = 0; k < 3; ++k) {
-                    const unsigned int oldIndex = mesh.indices[t * 3 + k];
+                for (int corner = 0; corner < 3; ++corner) {
+                    const unsigned int oldIndex = mesh.indices[triangle * 3 + corner];
                     if (newIndex[oldIndex] < 0) {
                         newIndex[oldIndex] = static_cast<int>(piece.vertices.size());
                         piece.vertices.push_back(mesh.vertices[oldIndex]);
@@ -103,8 +95,8 @@ namespace {
     void recenterPieces(std::vector<MeshPiece>& pieces, const glm::vec3& center)
     {
         for (MeshPiece& piece : pieces)
-            for (Vertex& v : piece.vertices)
-                v.Position -= center;
+            for (Vertex& vertex : piece.vertices)
+                vertex.Position -= center;
     }
 
     // Copy of the loaded model (keeps directory/texture cache) holding only the pieces.
@@ -124,38 +116,38 @@ namespace {
         std::vector<int> parent(mesh.vertices.size());
         for (size_t i = 0; i < parent.size(); ++i)
             parent[i] = static_cast<int>(i);
-        auto find = [&](int a) {
-            while (parent[a] != a) {
-                parent[a] = parent[parent[a]];
-                a = parent[a];
+        auto find = [&](int vertexA) {
+            while (parent[vertexA] != vertexA) {
+                parent[vertexA] = parent[parent[vertexA]];
+                vertexA = parent[vertexA];
             }
-            return a;
+            return vertexA;
         };
-        auto join = [&](int a, int b) {
-            a = find(a);
-            b = find(b);
-            if (a != b)
-                parent[b] = a;
+        auto join = [&](int vertexA, int vertexB) {
+            vertexA = find(vertexA);
+            vertexB = find(vertexB);
+            if (vertexA != vertexB)
+                parent[vertexB] = vertexA;
         };
 
         std::map<std::tuple<long, long, long>, int> firstAtPosition;
         for (size_t i = 0; i < mesh.vertices.size(); ++i) {
-            const glm::vec3 p = mesh.vertices[i].Position * 10000.0f;
-            const auto key = std::make_tuple(std::lround(p.x), std::lround(p.y), std::lround(p.z));
+            const glm::vec3 scaledPosition = mesh.vertices[i].Position * 10000.0f;
+            const auto key = std::make_tuple(std::lround(scaledPosition.x), std::lround(scaledPosition.y), std::lround(scaledPosition.z));
             auto found = firstAtPosition.find(key);
             if (found != firstAtPosition.end())
                 join(found->second, static_cast<int>(i));
             else
                 firstAtPosition[key] = static_cast<int>(i);
         }
-        for (size_t t = 0; t * 3 + 2 < mesh.indices.size(); ++t) {
-            join(mesh.indices[t * 3], mesh.indices[t * 3 + 1]);
-            join(mesh.indices[t * 3], mesh.indices[t * 3 + 2]);
+        for (size_t triangle = 0; triangle * 3 + 2 < mesh.indices.size(); ++triangle) {
+            join(mesh.indices[triangle * 3], mesh.indices[triangle * 3 + 1]);
+            join(mesh.indices[triangle * 3], mesh.indices[triangle * 3 + 2]);
         }
 
         std::vector<int> groups(mesh.indices.size() / 3);
-        for (size_t t = 0; t < groups.size(); ++t)
-            groups[t] = find(mesh.indices[t * 3]);
+        for (size_t triangle = 0; triangle < groups.size(); ++triangle)
+            groups[triangle] = find(mesh.indices[triangle * 3]);
         return groups;
     }
 
@@ -168,7 +160,6 @@ namespace {
     }
 
     // [COMPUTER] [911] Screen images drawn in code: boot logo, Windows desktop, "YOU SHOULDN'T HAVE DONE THAT".
-    // ---- Monitor screen ----
     // Screen glass rectangle in the computer-monitor.obj local space (measured from the OBJ).
     const float SCREEN_LEFT = -0.262f;
     const float SCREEN_RIGHT = 0.262f;
@@ -190,8 +181,9 @@ namespace {
         int width;
         int height;
         std::vector<unsigned char> pixels;
-        Image(int w = SCREEN_W, int h = SCREEN_H)
-            : width(w), height(h), pixels(static_cast<size_t>(w * h * 3), 0) {}
+        Image(int imageWidth = SCREEN_W, int imageHeight = SCREEN_H)
+            : width(imageWidth), height(imageHeight),
+              pixels(static_cast<size_t>(imageWidth * imageHeight * 3), 0) {}
 
         void put(int x, int y, int r, int g, int b)
         {
@@ -212,12 +204,12 @@ namespace {
     };
 
     // Four-pane window logo centered at (cx, cy).
-    void drawWindowsLogo(Image& image, int cx, int cy, int pane, int gap, int r, int g, int b)
+    void drawWindowsLogo(Image& image, int centerX, int centerY, int pane, int gap, int r, int g, int b)
     {
-        image.fillRect(cx - gap / 2 - pane, cy + gap / 2, cx - gap / 2, cy + gap / 2 + pane, r, g, b);
-        image.fillRect(cx + gap / 2, cy + gap / 2, cx + gap / 2 + pane, cy + gap / 2 + pane, r, g, b);
-        image.fillRect(cx - gap / 2 - pane, cy - gap / 2 - pane, cx - gap / 2, cy - gap / 2, r, g, b);
-        image.fillRect(cx + gap / 2, cy - gap / 2 - pane, cx + gap / 2 + pane, cy - gap / 2, r, g, b);
+        image.fillRect(centerX - gap / 2 - pane, centerY + gap / 2, centerX - gap / 2, centerY + gap / 2 + pane, r, g, b);
+        image.fillRect(centerX + gap / 2, centerY + gap / 2, centerX + gap / 2 + pane, centerY + gap / 2 + pane, r, g, b);
+        image.fillRect(centerX - gap / 2 - pane, centerY - gap / 2 - pane, centerX - gap / 2, centerY - gap / 2, r, g, b);
+        image.fillRect(centerX + gap / 2, centerY - gap / 2 - pane, centerX + gap / 2 + pane, centerY - gap / 2, r, g, b);
     }
 
     Image makeBootImage()
@@ -238,14 +230,14 @@ namespace {
     // Writes text with the UI pixel font. (x, top) = top-left corner, scale = image pixels per font pixel.
     void drawText(Image& image, const char* text, int x, int top, int scale, int r, int g, int b)
     {
-        for (const char* p = text; *p; ++p, x += 6 * scale) {
+        for (const char* letter = text; *letter; ++letter, x += 6 * scale) {
             unsigned char rows[7];
-            UI::glyphRows(*p, rows);
-            for (int gy = 0; gy < 7; ++gy)
-                for (int gx = 0; gx < 5; ++gx)
-                    if (rows[gy] & (1 << (4 - gx)))
-                        image.fillRect(x + gx * scale, top - (gy + 1) * scale,
-                                       x + (gx + 1) * scale, top - gy * scale, r, g, b);
+            UI::glyphRows(*letter, rows);
+            for (int glyphRow = 0; glyphRow < 7; ++glyphRow)
+                for (int glyphColumn = 0; glyphColumn < 5; ++glyphColumn)
+                    if (rows[glyphRow] & (1 << (4 - glyphColumn)))
+                        image.fillRect(x + glyphColumn * scale, top - (glyphRow + 1) * scale,
+                                       x + (glyphColumn + 1) * scale, top - glyphRow * scale, r, g, b);
         }
     }
 
@@ -297,14 +289,14 @@ namespace {
         // Wallpaper: dark blue at the bottom -> lighter blue at the top, with a soft glow.
         for (int y = 0; y < SCREEN_H; ++y) {
             for (int x = 0; x < SCREEN_W; ++x) {
-                const float k = static_cast<float>(y) / SCREEN_H;
+                const float heightFraction = static_cast<float>(y) / SCREEN_H;
                 const float dx = (x - SCREEN_W * 0.5f) / SCREEN_W;
                 const float dy = (y - SCREEN_H * 0.55f) / SCREEN_H;
                 const float glow = std::fmax(0.0f, 1.0f - std::sqrt(dx * dx + dy * dy) * 2.2f);
                 image.put(x, y,
                           static_cast<int>(10 + 60 * glow),
-                          static_cast<int>(40 + 70 * k + 90 * glow),
-                          static_cast<int>(110 + 90 * k + 60 * glow));
+                          static_cast<int>(40 + 70 * heightFraction + 90 * glow),
+                          static_cast<int>(110 + 90 * heightFraction + 60 * glow));
             }
         }
         drawWindowsLogo(image, SCREEN_W / 2, 200, 44, 8, 150, 215, 255);
@@ -352,12 +344,12 @@ namespace {
         const glm::vec3 pos = object.basePosition + object.animPositionOffset;
         const glm::vec3 rot = object.baseRotationDeg + object.animRotationOffsetDeg;
         const glm::vec3 scl = object.baseScale + object.animScaleOffset;
-        glm::mat4 m(1.0f);
-        m = glm::translate(m, pos);
-        m = glm::rotate(m, glm::radians(rot.y), glm::vec3(0.0f, 1.0f, 0.0f));
-        m = glm::rotate(m, glm::radians(rot.x), glm::vec3(1.0f, 0.0f, 0.0f));
-        m = glm::rotate(m, glm::radians(rot.z), glm::vec3(0.0f, 0.0f, 1.0f));
-        return glm::scale(m, scl);
+        glm::mat4 matrix(1.0f);
+        matrix = glm::translate(matrix, pos);
+        matrix = glm::rotate(matrix, glm::radians(rot.y), glm::vec3(0.0f, 1.0f, 0.0f));
+        matrix = glm::rotate(matrix, glm::radians(rot.x), glm::vec3(1.0f, 0.0f, 0.0f));
+        matrix = glm::rotate(matrix, glm::radians(rot.z), glm::vec3(0.0f, 0.0f, 1.0f));
+        return glm::scale(matrix, scl);
     }
 }
 
@@ -366,8 +358,8 @@ namespace {
     {
         glm::vec3 minP(1e9f);
         for (const Mesh& mesh : model.meshes)
-            for (const Vertex& v : mesh.vertices)
-                minP = glm::min(minP, v.Position);
+            for (const Vertex& vertex : mesh.vertices)
+                minP = glm::min(minP, vertex.Position);
         return minP;
     }
 
@@ -382,16 +374,16 @@ namespace {
         std::vector<MeshPiece> partPieces = collectTriangles(sourceModel, isPart);
         if (partPieces.empty())
             return -1;
-        std::vector<MeshPiece> restPieces = collectTriangles(sourceModel, [&](size_t m, size_t t) {
-            return !isPart(m, t);
+        std::vector<MeshPiece> restPieces = collectTriangles(sourceModel, [&](size_t meshIndex, size_t triangle) {
+            return !isPart(meshIndex, triangle);
         });
 
         // El part el gdeed yelef / yet7arak 7awalen el center beta3o
         glm::vec3 minP(1e9f), maxP(-1e9f);
         for (const MeshPiece& piece : partPieces) {
-            for (const Vertex& v : piece.vertices) {
-                minP = glm::min(minP, v.Position);
-                maxP = glm::max(maxP, v.Position);
+            for (const Vertex& vertex : piece.vertices) {
+                minP = glm::min(minP, vertex.Position);
+                maxP = glm::max(maxP, vertex.Position);
             }
         }
         const glm::vec3 center = (minP + maxP) * 0.5f;
@@ -426,43 +418,42 @@ namespace {
 
         std::vector<std::vector<int>> groups;
         std::map<std::pair<size_t, int>, std::pair<glm::vec3, glm::vec3>> groupBox;
-        for (size_t m = 0; m < sourceModel.meshes.size(); ++m) {
-            const Mesh& mesh = sourceModel.meshes[m];
+        for (size_t meshIndex = 0; meshIndex < sourceModel.meshes.size(); ++meshIndex) {
+            const Mesh& mesh = sourceModel.meshes[meshIndex];
             groups.push_back(connectedGroups(mesh));
-            for (size_t t = 0; t < groups.back().size(); ++t) {
-                auto key = std::make_pair(m, groups.back()[t]);
+            for (size_t triangle = 0; triangle < groups.back().size(); ++triangle) {
+                auto key = std::make_pair(meshIndex, groups.back()[triangle]);
                 auto found = groupBox.find(key);
                 if (found == groupBox.end())
                     found = groupBox.emplace(key, std::make_pair(glm::vec3(1e9f), glm::vec3(-1e9f))).first;
-                for (int k = 0; k < 3; ++k) {
-                    const glm::vec3 p = mesh.vertices[mesh.indices[t * 3 + k]].Position - origin;
-                    found->second.first = glm::min(found->second.first, p);
-                    found->second.second = glm::max(found->second.second, p);
+                for (int corner = 0; corner < 3; ++corner) {
+                    const glm::vec3 point = mesh.vertices[mesh.indices[triangle * 3 + corner]].Position - origin;
+                    found->second.first = glm::min(found->second.first, point);
+                    found->second.second = glm::max(found->second.second, point);
                 }
             }
         }
-        return splitOff(scene, sourceIndex, newId, [&](size_t m, size_t t) {
-            const auto& box = groupBox[std::make_pair(m, groups[m][t])];
+        return splitOff(scene, sourceIndex, newId, [&](size_t meshIndex, size_t triangle) {
+            const auto& box = groupBox[std::make_pair(meshIndex, groups[meshIndex][triangle])];
             return test(box.first, box.second);
         }, localCenterOut);
     }
 
-    // Quad a-b-c-d (counter-clockwise seen from the normal side), UV 0..1.
-    void addQuad(MeshPiece& piece, const glm::vec3& a, const glm::vec3& b,
-                 const glm::vec3& c, const glm::vec3& d, const glm::vec3& normal)
+    // Quad corner1-corner2-corner3-corner4 (counter-clockwise seen from the normal side), UV 0..1.
+    void addQuad(MeshPiece& piece, const glm::vec3& corner1, const glm::vec3& corner2,
+                 const glm::vec3& corner3, const glm::vec3& corner4, const glm::vec3& normal)
     {
         const unsigned int start = static_cast<unsigned int>(piece.vertices.size());
-        piece.vertices.push_back({ a, normal, glm::vec2(0.0f, 0.0f) });
-        piece.vertices.push_back({ b, normal, glm::vec2(1.0f, 0.0f) });
-        piece.vertices.push_back({ c, normal, glm::vec2(1.0f, 1.0f) });
-        piece.vertices.push_back({ d, normal, glm::vec2(0.0f, 1.0f) });
+        piece.vertices.push_back({ corner1, normal, glm::vec2(0.0f, 0.0f) });
+        piece.vertices.push_back({ corner2, normal, glm::vec2(1.0f, 0.0f) });
+        piece.vertices.push_back({ corner3, normal, glm::vec2(1.0f, 1.0f) });
+        piece.vertices.push_back({ corner4, normal, glm::vec2(0.0f, 1.0f) });
         const unsigned int quad[6] = { 0, 1, 2, 0, 2, 3 };
         for (unsigned int i : quad)
             piece.indices.push_back(start + i);
     }
 
     // [DRAWER] [PAPER] Blood stains painted onto textures (tools, cloth, paper).
-    // ---- Blood ----
     // Small repeatable random numbers (same stains every run).
     struct Random {
         unsigned int state;
@@ -479,37 +470,37 @@ namespace {
     {
         Random random{ seed };
         const float size = static_cast<float>(std::min(width, height));
-        for (int s = 0; s < stainCount; ++s) {
-            const float cx = random.next() * width;
-            const float cy = random.next() * height;
+        for (int stain = 0; stain < stainCount; ++stain) {
+            const float centerX = random.next() * width;
+            const float centerY = random.next() * height;
             const float radius = size * (0.03f + 0.09f * random.next());
             const float strength = 0.65f + 0.3f * random.next();
-            const bool drip = (s % 3) == 0;
+            const bool drip = (stain % 3) == 0;
             const float red = 95.0f + 45.0f * random.next();
             const float wobble = random.next() * 6.0f;
 
-            const int x0 = static_cast<int>(cx - radius * 1.3f), x1 = static_cast<int>(cx + radius * 1.3f);
-            const int y0 = static_cast<int>(cy - radius * 1.3f);
-            const int y1 = static_cast<int>(cy + radius * (drip ? 3.5f : 1.3f));
+            const int x0 = static_cast<int>(centerX - radius * 1.3f), x1 = static_cast<int>(centerX + radius * 1.3f);
+            const int y0 = static_cast<int>(centerY - radius * 1.3f);
+            const int y1 = static_cast<int>(centerY + radius * (drip ? 3.5f : 1.3f));
             for (int y = std::max(0, y0); y < std::min(height, y1); ++y) {
                 for (int x = std::max(0, x0); x < std::min(width, x1); ++x) {
-                    const float dx = (x - cx) / radius;
-                    const float dy = (y - cy) / radius;
+                    const float dx = (x - centerX) / radius;
+                    const float dy = (y - centerY) / radius;
                     // Hena el 7arf beta3 el bo2a mesh dayra kamla (sin) 3ashan tebaan zay dam
                     const float edge = 1.0f + 0.25f * std::sin(std::atan2(dy, dx) * 5.0f + wobble);
                     float alpha = 0.0f;
-                    const float d = std::sqrt(dx * dx + dy * dy);
-                    if (d < edge)
-                        alpha = strength * std::fmin(1.0f, (edge - d) * 3.0f);
+                    const float distance = std::sqrt(dx * dx + dy * dy);
+                    if (distance < edge)
+                        alpha = strength * std::fmin(1.0f, (edge - distance) * 3.0f);
                     // Drip: narrow streak running down from the stain
                     if (drip && dy > 0.0f && dy < 3.5f && std::fabs(dx) < 0.15f)
                         alpha = std::fmax(alpha, strength * (1.0f - dy / 3.5f));
                     if (alpha <= 0.0f)
                         continue;
-                    unsigned char* p = &rgba[static_cast<size_t>((y * width + x) * 4)];
-                    p[0] = static_cast<unsigned char>(p[0] * (1.0f - alpha) + red * alpha);
-                    p[1] = static_cast<unsigned char>(p[1] * (1.0f - alpha) + 4.0f * alpha);
-                    p[2] = static_cast<unsigned char>(p[2] * (1.0f - alpha) + 4.0f * alpha);
+                    unsigned char* pixel = &rgba[static_cast<size_t>((y * width + x) * 4)];
+                    pixel[0] = static_cast<unsigned char>(pixel[0] * (1.0f - alpha) + red * alpha);
+                    pixel[1] = static_cast<unsigned char>(pixel[1] * (1.0f - alpha) + 4.0f * alpha);
+                    pixel[2] = static_cast<unsigned char>(pixel[2] * (1.0f - alpha) + 4.0f * alpha);
                 }
             }
         }
@@ -567,33 +558,33 @@ namespace {
     }
 
     // One round blood stain (wobbly edge, optional drip) blended onto an RGBA image.
-    void paintStain(std::vector<unsigned char>& rgba, int width, int height, float cx, float cy,
+    void paintStain(std::vector<unsigned char>& rgba, int width, int height, float centerX, float centerY,
                     float radius, float strength, bool drip, float wobble, float red, float aspect = 1.0f)
     {
         // aspect > 1 stretches the stain sideways (a smear across the text line)
         const float radiusX = radius * aspect;
-        const int x0 = static_cast<int>(cx - radiusX * 1.3f), x1 = static_cast<int>(cx + radiusX * 1.3f) + 1;
-        const int y0 = static_cast<int>(cy - radius * (drip ? 3.5f : 1.3f));
-        const int y1 = static_cast<int>(cy + radius * 1.3f) + 1;
+        const int x0 = static_cast<int>(centerX - radiusX * 1.3f), x1 = static_cast<int>(centerX + radiusX * 1.3f) + 1;
+        const int y0 = static_cast<int>(centerY - radius * (drip ? 3.5f : 1.3f));
+        const int y1 = static_cast<int>(centerY + radius * 1.3f) + 1;
         for (int y = std::max(0, y0); y < std::min(height, y1); ++y) {
             for (int x = std::max(0, x0); x < std::min(width, x1); ++x) {
-                const float dx = (x - cx) / radiusX;
-                const float dy = (y - cy) / radius;
+                const float dx = (x - centerX) / radiusX;
+                const float dy = (y - centerY) / radius;
                 // Two mixed waves on the edge = irregular blob (not a neat star shape)
                 const float angle = std::atan2(dy, dx);
                 const float edge = 1.0f + 0.16f * std::sin(angle * 3.0f + wobble)
                                         + 0.09f * std::sin(angle * 7.0f + wobble * 2.3f);
-                const float d = std::sqrt(dx * dx + dy * dy);
-                float alpha = (d < edge) ? strength * std::fmin(1.0f, (edge - d) * 3.0f) : 0.0f;
+                const float distance = std::sqrt(dx * dx + dy * dy);
+                float alpha = (distance < edge) ? strength * std::fmin(1.0f, (edge - distance) * 3.0f) : 0.0f;
                 // Drip runs DOWN the paper (image row 0 = bottom, so toward smaller y)
                 if (drip && dy < 0.0f && dy > -3.5f && std::fabs(dx) < 0.15f)
                     alpha = std::fmax(alpha, strength * (1.0f + dy / 3.5f));
                 if (alpha <= 0.0f)
                     continue;
-                unsigned char* p = &rgba[static_cast<size_t>((y * width + x) * 4)];
-                p[0] = static_cast<unsigned char>(p[0] * (1.0f - alpha) + red * alpha);
-                p[1] = static_cast<unsigned char>(p[1] * (1.0f - alpha) + 6.0f * alpha);
-                p[2] = static_cast<unsigned char>(p[2] * (1.0f - alpha) + 6.0f * alpha);
+                unsigned char* pixel = &rgba[static_cast<size_t>((y * width + x) * 4)];
+                pixel[0] = static_cast<unsigned char>(pixel[0] * (1.0f - alpha) + red * alpha);
+                pixel[1] = static_cast<unsigned char>(pixel[1] * (1.0f - alpha) + 6.0f * alpha);
+                pixel[2] = static_cast<unsigned char>(pixel[2] * (1.0f - alpha) + 6.0f * alpha);
             }
         }
     }
@@ -613,8 +604,8 @@ namespace {
         Random random{ 31u };
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
-                const float n = 0.9f + 0.1f * random.next(); // paper grain
-                page.put(x, y, static_cast<int>(232 * n), static_cast<int>(224 * n), static_cast<int>(200 * n));
+                const float grain = 0.9f + 0.1f * random.next(); // paper grain
+                page.put(x, y, static_cast<int>(232 * grain), static_cast<int>(224 * grain), static_cast<int>(200 * grain));
             }
         }
 
@@ -643,26 +634,26 @@ namespace {
         }
 
         // 1) Tiny droplets all over the sheet
-        for (int s = 0; s < 70; ++s)
+        for (int stain = 0; stain < 70; ++stain)
             paintStain(rgba, width, height, random.next() * width, random.next() * height,
                        2.0f + 5.0f * random.next(), 0.85f, false, random.next() * 6.0f, 110.0f + 40.0f * random.next());
         // 2) Medium splatters, also anywhere (some drip)
-        for (int s = 0; s < 14; ++s)
+        for (int stain = 0; stain < 14; ++stain)
             paintStain(rgba, width, height, random.next() * width, random.next() * height,
-                       9.0f + 13.0f * random.next(), 0.8f, s % 3 == 0, random.next() * 6.0f, 100.0f + 40.0f * random.next());
+                       9.0f + 13.0f * random.next(), 0.8f, stain % 3 == 0, random.next() * 6.0f, 100.0f + 40.0f * random.next());
         // 3) Bigger stains + smears spread over the text: x, y, radius, sideways stretch.
         //    Tuned so roughly 20% of the writing is hidden and 80% stays readable.
         const float big[6][4] = {
             { 560.0f, 840.0f, 70.0f, 1.3f }, { 170.0f, 655.0f, 64.0f, 1.6f }, { 590.0f, 520.0f, 75.0f, 1.2f },
             { 330.0f, 385.0f, 60.0f, 1.8f }, { 150.0f, 275.0f, 56.0f, 1.4f }, { 420.0f, 730.0f, 43.0f, 2.3f } };
-        for (int s = 0; s < 6; ++s) {
-            paintStain(rgba, width, height, big[s][0], big[s][1], big[s][2], 0.93f, s % 2 == 0,
-                       random.next() * 6.0f, 105.0f + 30.0f * random.next(), big[s][3]);
+        for (int stain = 0; stain < 6; ++stain) {
+            paintStain(rgba, width, height, big[stain][0], big[stain][1], big[stain][2], 0.93f, stain % 2 == 0,
+                       random.next() * 6.0f, 105.0f + 30.0f * random.next(), big[stain][3]);
             // A few drops flicked around each big stain
-            for (int k = 0; k < 6; ++k) {
+            for (int drop = 0; drop < 6; ++drop) {
                 const float angle = random.next() * 6.2831853f;
-                const float dist = big[s][2] * big[s][3] * (1.3f + 1.0f * random.next());
-                paintStain(rgba, width, height, big[s][0] + std::cos(angle) * dist, big[s][1] + std::sin(angle) * dist,
+                const float dist = big[stain][2] * big[stain][3] * (1.3f + 1.0f * random.next());
+                paintStain(rgba, width, height, big[stain][0] + std::cos(angle) * dist, big[stain][1] + std::sin(angle) * dist,
                            2.0f + 4.0f * random.next(), 0.9f, false, random.next() * 6.0f, 120.0f);
             }
         }
@@ -688,9 +679,9 @@ namespace {
         Model& paper = *scene.models[scene.info.objects[paperIndex].modelIndex];
         glm::vec3 minP(1e9f), maxP(-1e9f);
         for (const Mesh& mesh : paper.meshes)
-            for (const Vertex& v : mesh.vertices) {
-                minP = glm::min(minP, v.Position);
-                maxP = glm::max(maxP, v.Position);
+            for (const Vertex& vertex : mesh.vertices) {
+                minP = glm::min(minP, vertex.Position);
+                maxP = glm::max(maxP, vertex.Position);
             }
         const float sizeX = std::fmax(maxP.x - minP.x, 0.0001f);
         const float sizeZ = std::fmax(maxP.z - minP.z, 0.0001f);
@@ -698,8 +689,8 @@ namespace {
         float covered = 0.0f;
         const unsigned int notes = makeBloodyNotesTexture(&covered);
         for (Mesh& mesh : paper.meshes) {
-            for (Vertex& v : mesh.vertices)
-                v.TexCoords = glm::vec2((maxP.x - v.Position.x) / sizeX, (v.Position.z - minP.z) / sizeZ);
+            for (Vertex& vertex : mesh.vertices)
+                vertex.TexCoords = glm::vec2((maxP.x - vertex.Position.x) / sizeX, (vertex.Position.z - minP.z) / sizeZ);
             mesh.updateVertexData();
             mesh.textures = { Texture{ notes, "texture_diffuse", "<doctor-notes>" } };
         }
@@ -721,18 +712,18 @@ void splitCeilingFans(LoadedScene& scene)
     const Model& source = *scene.models[fanPart.modelIndex];
 
     for (int fan = 0; fan < 4; ++fan) {
-        std::vector<MeshPiece> pieces = collectTriangles(source, [&](size_t m, size_t t) {
-            return fanGroupFor(triangleCentroid(source.meshes[m], t)) == fan;
+        std::vector<MeshPiece> pieces = collectTriangles(source, [&](size_t meshIndex, size_t triangle) {
+            return fanGroupFor(triangleCentroid(source.meshes[meshIndex], triangle)) == fan;
         });
 
         // El hub (el rod elly fo2) howa el vertices elly a3la men el blades.
         // Center el hub = el axis elly el fan btlef 7awaleh.
         glm::vec2 hubMin(1e9f), hubMax(-1e9f);
         for (const MeshPiece& piece : pieces) {
-            for (const Vertex& v : piece.vertices) {
-                if (v.Position.y > 0.25f) {
-                    hubMin = glm::min(hubMin, glm::vec2(v.Position.x, v.Position.z));
-                    hubMax = glm::max(hubMax, glm::vec2(v.Position.x, v.Position.z));
+            for (const Vertex& vertex : piece.vertices) {
+                if (vertex.Position.y > 0.25f) {
+                    hubMin = glm::min(hubMin, glm::vec2(vertex.Position.x, vertex.Position.z));
+                    hubMax = glm::max(hubMax, glm::vec2(vertex.Position.x, vertex.Position.z));
                 }
             }
         }
@@ -770,23 +761,23 @@ bool splitPhoneHandset(LoadedScene& scene, const std::string& baseId, const std:
     // tany akbar 7etta. El zoraar / el dial as3'ar menhom.
     std::vector<std::vector<int>> groups;
     std::map<std::pair<size_t, int>, int> triangleCount;
-    for (size_t m = 0; m < source.meshes.size(); ++m) {
-        groups.push_back(connectedGroups(source.meshes[m]));
+    for (size_t meshIndex = 0; meshIndex < source.meshes.size(); ++meshIndex) {
+        groups.push_back(connectedGroups(source.meshes[meshIndex]));
         for (int group : groups.back())
-            ++triangleCount[std::make_pair(m, group)];
+            ++triangleCount[std::make_pair(meshIndex, group)];
     }
     std::vector<std::pair<int, std::pair<size_t, int>>> bySize;
     for (const auto& entry : triangleCount)
         bySize.push_back(std::make_pair(entry.second, entry.first));
     std::sort(bySize.begin(), bySize.end(),
-              [](const auto& a, const auto& b) { return a.first > b.first; });
+              [](const auto& first, const auto& second) { return first.first > second.first; });
     if (bySize.size() < 2) {
         std::cerr << "InteractiveProps: phone handset not found; phone stays one piece\n";
         return false;
     }
     const std::pair<size_t, int> handset = bySize[1].second;
-    return splitOff(scene, phoneObjectIndex, handsetId, [&](size_t m, size_t t) {
-        return m == handset.first && groups[m][t] == handset.second;
+    return splitOff(scene, phoneObjectIndex, handsetId, [&](size_t meshIndex, size_t triangle) {
+        return meshIndex == handset.first && groups[meshIndex][triangle] == handset.second;
     }, nullptr) >= 0;
 }
 
@@ -806,18 +797,18 @@ void moveDoorHandleToFreeEdge(LoadedScene& scene)
     bool movedHandle = false;
     for (MeshPiece& piece : pieces) {
         float minY = 1e9f, maxY = -1e9f;
-        for (const Vertex& v : piece.vertices) {
-            minY = std::fmin(minY, v.Position.y);
-            maxY = std::fmax(maxY, v.Position.y);
+        for (const Vertex& vertex : piece.vertices) {
+            minY = std::fmin(minY, vertex.Position.y);
+            maxY = std::fmax(maxY, vertex.Position.y);
         }
         // El door body tool-ha 3 units; el handle as3'ar men 0.5 -> da el handle
         if (maxY - minY > 0.5f)
             continue;
 
         // Mirror z -> -z: el handle yerou7 lel edge el tany (el free edge, mesh el hinge)
-        for (Vertex& v : piece.vertices) {
-            v.Position.z = -v.Position.z;
-            v.Normal.z = -v.Normal.z;
+        for (Vertex& vertex : piece.vertices) {
+            vertex.Position.z = -vertex.Position.z;
+            vertex.Normal.z = -vertex.Normal.z;
         }
         // Mirroring flips the triangle winding, so swap two corners to keep faces facing out
         for (size_t i = 0; i + 2 < piece.indices.size(); i += 3)
@@ -850,8 +841,8 @@ namespace {
         // on the front face (z close to 0); the middle/bottom drawers are lower.
         glm::vec3 drawerCenter(0.0f);
         const int drawerIndex = splitByBounds(scene, DESK_ID, DRAWER_ID,
-            [](const glm::vec3& mn, const glm::vec3& mx) {
-                return mn.y > 0.715f && mx.y < 0.895f && mn.z < 0.05f;
+            [](const glm::vec3& minCorner, const glm::vec3& maxCorner) {
+                return minCorner.y > 0.715f && maxCorner.y < 0.895f && minCorner.z < 0.05f;
             }, &drawerCenter);
         if (drawerIndex < 0) {
             std::cerr << "InteractiveProps: top drawer front not found\n";
@@ -920,9 +911,9 @@ namespace {
                                                glm::vec3(0.0f, 1.0f, 0.0f));
             const glm::vec3 place = toLocal(tools[i].x, floorY + 0.002f + tools[i].lift, tools[i].z);
             for (Mesh& mesh : tool.meshes) {
-                for (Vertex& v : mesh.vertices) {
-                    v.Position = glm::vec3(turn * glm::vec4(v.Position * tools[i].scale, 1.0f)) + place;
-                    v.Normal = glm::vec3(turn * glm::vec4(v.Normal, 0.0f));
+                for (Vertex& vertex : mesh.vertices) {
+                    vertex.Position = glm::vec3(turn * glm::vec4(vertex.Position * tools[i].scale, 1.0f)) + place;
+                    vertex.Normal = glm::vec3(turn * glm::vec4(vertex.Normal, 0.0f));
                 }
                 mesh.updateVertexData();
                 drawer.meshes.push_back(std::move(mesh));
@@ -940,8 +931,8 @@ int prepareScene2Props(LoadedScene& scene)
         ++ready;
 
     // The top-shelf paper of the rolling cart: a flat sheet above 0.7 that is smaller than the shelf
-    const int paperIndex = splitByBounds(scene, CART_ID, PAPER_ID, [](const glm::vec3& mn, const glm::vec3& mx) {
-            return mx.y - mn.y < 0.01f && mn.y > 0.7f && mx.x - mn.x < 0.4f && mx.z - mn.z < 0.4f;
+    const int paperIndex = splitByBounds(scene, CART_ID, PAPER_ID, [](const glm::vec3& minCorner, const glm::vec3& maxCorner) {
+            return maxCorner.y - minCorner.y < 0.01f && minCorner.y > 0.7f && maxCorner.x - minCorner.x < 0.4f && maxCorner.z - minCorner.z < 0.4f;
         }, nullptr);
     if (paperIndex >= 0) {
         // El kalam beta3 el doctor byetkteb 3ala el wara2a nafsaha (ma3 dam)

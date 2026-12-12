@@ -1,8 +1,3 @@
-// ====================================================================================
-//  CameraController.cpp  —  ALL CAMERAS                                       (Ahmed)
-//  [CAMERA] first person, third person, Top / Front / Side views, F1-F4 buttons,
-//  interaction close-up override   [HORROR] camera shake
-// ====================================================================================
 #include "CameraController.h"
 #include "Collision.h"
 #include "Player.h"
@@ -25,11 +20,11 @@ namespace {
             || mode == CameraViewMode::PerspectiveThirdPerson;
     }
 
-    float aspectRatio(int w, int h)
+    float aspectRatio(int width, int height)
     {
-        if (w <= 0 || h <= 0)
+        if (width <= 0 || height <= 0)
             return 1.0f;
-        return static_cast<float>(w) / static_cast<float>(h);
+        return static_cast<float>(width) / static_cast<float>(height);
     }
 
     glm::vec3 sceneCenter(const SceneViewBounds& b)
@@ -126,8 +121,8 @@ namespace {
                            float amplitude)
     {
         // Kol frame bn7seb offset gedid 3ashan el shake mayetgam3sh
-        const float t = s_elapsedSec;
-        const glm::vec3 local = CameraController::computeHorrorOffset(t, amplitude);
+        const float time = s_elapsedSec;
+        const glm::vec3 local = CameraController::computeHorrorOffset(time, amplitude);
         const glm::vec3 world = viewRelativeOffset(eye, target, up, local);
         eye += world;
         target += world; // shared translation keeps base look direction
@@ -149,15 +144,15 @@ namespace {
 
         // Subtle angular jitter: only target moves a bit → creepy look wobble
         // (Player yaw/pitch stay unchanged — render-only)
-        const auto& h = CameraController::horrorShakeSettings();
-        const float jitter = amplitude * h.lookJitterScale;
-        const float jx = jitter * std::sin(t * h.freqRollA + 0.35f);
-        const float jy = jitter * 0.35f * std::cos(t * h.freqRollB + 1.1f);
-        target += right * jx + camUp * jy;
+        const auto& shake = CameraController::horrorShakeSettings();
+        const float jitter = amplitude * shake.lookJitterScale;
+        const float jitterX = jitter * std::sin(time * shake.freqRollA + 0.35f);
+        const float jitterY = jitter * 0.35f * std::cos(time * shake.freqRollB + 1.1f);
+        target += right * jitterX + camUp * jitterY;
 
         // Small roll around the look axis (irregular product of two waves)
-        const float rollDeg = h.rollDegMax
-            * std::sin(t * h.freqRollA) * std::cos(t * h.freqRollB * 0.85f + 0.7f);
+        const float rollDeg = shake.rollDegMax
+            * std::sin(time * shake.freqRollA) * std::cos(time * shake.freqRollB * 0.85f + 0.7f);
         const float roll = glm::radians(rollDeg);
         // Rodrigues around forward: mix camUp toward right
         up = glm::normalize(camUp * std::cos(roll) + right * std::sin(roll));
@@ -178,35 +173,35 @@ glm::vec3 computeHorrorOffset(float elapsedSec, float amplitude)
 {
     // Earthquake-style: overlapping high-freq waves + slow pulse envelope.
     // Fresh each call — never offset += previousFrame.
-    const float t = elapsedSec;
+    const float time = elapsedSec;
 
     // Pulse ∈ [pulseMin, pulseMax]: slow*mid product → irregular stronger rumbles
     // Hena bn3mel envelope 3ashan el rumble yeb2a irregular mesh bounce wa7ed
-    const float wave = std::sin(t * s_horror.pulseFreqSlow)
-        * std::sin(t * s_horror.pulseFreqMid + 0.85f);
+    const float wave = std::sin(time * s_horror.pulseFreqSlow)
+        * std::sin(time * s_horror.pulseFreqMid + 0.85f);
     const float pulse = s_horror.pulseMin
         + (s_horror.pulseMax - s_horror.pulseMin) * (0.5f * (1.0f + wave));
 
     // Lateral (x): sum of three sines/cosines — rapid horizontal chatter
     const float latSum = s_horror.weightLatA + s_horror.weightLatB + s_horror.weightLatC;
     const float latRaw =
-        s_horror.weightLatA * std::sin(t * s_horror.freqLatA)
-        + s_horror.weightLatB * std::sin(t * s_horror.freqLatB + 1.15f)
-        + s_horror.weightLatC * std::cos(t * s_horror.freqLatC + 0.40f);
+        s_horror.weightLatA * std::sin(time * s_horror.freqLatA)
+        + s_horror.weightLatB * std::sin(time * s_horror.freqLatB + 1.15f)
+        + s_horror.weightLatC * std::cos(time * s_horror.freqLatC + 0.40f);
     const float lat = (latSum > 1e-6f) ? (latRaw / latSum) : 0.0f;
 
-    glm::vec3 o;
-    o.x = amplitude * s_horror.lateralScale * pulse * lat;
+    glm::vec3 offset;
+    offset.x = amplitude * s_horror.lateralScale * pulse * lat;
     // Vertical kept weak — mat5aleesh bobbing na3em fo2/ta7t
-    o.y = amplitude * s_horror.verticalScale * pulse
-        * std::sin(t * s_horror.freqVert + 2.05f);
-    o.z = amplitude * s_horror.depthScale * pulse
-        * std::cos(t * s_horror.freqDepth + 0.55f);
+    offset.y = amplitude * s_horror.verticalScale * pulse
+        * std::sin(time * s_horror.freqVert + 2.05f);
+    offset.z = amplitude * s_horror.depthScale * pulse
+        * std::cos(time * s_horror.freqDepth + 0.55f);
 
-    const float len = glm::length(o);
+    const float len = glm::length(offset);
     if (len > s_horror.maxOffset && len > 1e-8f)
-        o *= s_horror.maxOffset / len;
-    return o;
+        offset *= s_horror.maxOffset / len;
+    return offset;
 }
 
 // [CAMERA] Third person: camera behind / above the player (distances in ThirdPersonSettings).
@@ -236,9 +231,8 @@ void computeThirdPersonEyeTarget(const PlayerState& player,
     outEye.y = std::max(outEye.y, player.position.y + s_tp.minEyeAboveFeet);
 }
 
-// ====================================================================================
-//  [CAMERA] [KEYS] F1 TOP / F2 FRONT / F3 SIDE / F4 PERSPECTIVE (first <-> third person)
-// ====================================================================================
+// [CAMERA] [KEYS] What each view button does: F1 top, F2 front, F3 side, and F4 goes back to
+// perspective (or switches between first and third person if you are already in perspective).
 void applyCameraButton(AppState& state, CameraButtonId button)
 {
     if (s_hasOverride)
@@ -303,7 +297,7 @@ CameraFrame buildFrame(const AppState& state,
     const float lift = maxSpan + 4.0f;
     const float farPlane = lift + maxSpan + 4.0f;
 
-    // --- Interaction override (Yousef): temporary pose + optional subtle shake ---
+    // Interaction close-up: use the object's camera pose instead of the normal camera.
     if (s_hasOverride) {
         // El interaction camera leha makan mo7adad — keep authored eye/target.
         // Do NOT run third-person boom resolution (door target sits on a wall slab).

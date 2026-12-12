@@ -1,4 +1,3 @@
-// [DRAW] [PLAYER] [SCENE1] [SCENE2] Scene storage — see Scene.cpp.
 #ifndef AVENGERS_SCENE_H
 #define AVENGERS_SCENE_H
 

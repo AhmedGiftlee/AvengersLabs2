@@ -1,8 +1,3 @@
-// ====================================================================================
-//  Audio.cpp  —  GAME SOUNDS (bonus)                                    (Yousef + team)
-//  [AUDIO] Windows MCI player. Files in assets/audio (made by scripts/generate_audio.py).
-//  Volumes are the 0-1000 numbers in init().
-// ====================================================================================
 #include "Audio.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -90,8 +85,8 @@ bool init()
 
     for (int i = 0; i < STEP_SOUNDS; ++i)
         openSound("footstep_" + std::to_string(i + 1) + ".wav", "step" + std::to_string(i), 550);
-    for (int d = 0; d < 10; ++d)
-        openSound("dtmf_" + std::to_string(d) + ".wav", "dtmf" + std::to_string(d), 700);
+    for (int digit = 0; digit < 10; ++digit)
+        openSound("dtmf_" + std::to_string(digit) + ".wav", "dtmf" + std::to_string(digit), 700);
     openSound("call_911.wav", "call", 1000);
     openSound("scream.wav", "scream", 1000);
     openSound("interact_chime.wav", "chime", 600);
@@ -108,9 +103,9 @@ bool init()
     // El scare byestanna tool el call sound bel zabt
     std::string length;
     if (send("set call time format milliseconds") && send("status call length", &length)) {
-        const float ms = static_cast<float>(std::atof(length.c_str()));
-        if (ms > 500.0f)
-            s_callSec = ms / 1000.0f;
+        const float lengthMs = static_cast<float>(std::atof(length.c_str()));
+        if (lengthMs > 500.0f)
+            s_callSec = lengthMs / 1000.0f;
     }
 
     if (!s_ready)

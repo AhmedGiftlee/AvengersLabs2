@@ -1,6 +1,3 @@
-// ====================================================================================
-//  mesh.h  —  ONE DRAWABLE MESH (Lab 4 template)  [MODEL] [DRAW] VAO/VBO/EBO + texture binding
-// ====================================================================================
 #ifndef MESH_H
 #define MESH_H
 
@@ -60,11 +57,11 @@ public:
         unsigned int diffuseId = 0;
         unsigned int specularId = 0;
 
-        for (const Texture& t : textures) {
-            if (t.type == "texture_diffuse" && diffuseId == 0)
-                diffuseId = t.id;
-            else if (t.type == "texture_specular" && specularId == 0)
-                specularId = t.id;
+        for (const Texture& texture : textures) {
+            if (texture.type == "texture_diffuse" && diffuseId == 0)
+                diffuseId = texture.id;
+            else if (texture.type == "texture_specular" && specularId == 0)
+                specularId = texture.id;
         }
 
         // Explicit fallbacks so diffuse never accidentally samples a specular bind.

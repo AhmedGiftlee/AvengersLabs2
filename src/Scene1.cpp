@@ -1,9 +1,3 @@
-// ====================================================================================
-//  Scene1.cpp  —  SCENE 1: WAITING ROOM                        (Mostafa + Yousef)
-//  [SCENE1] loads the 51 waiting-room parts + monitor + light switch
-//  [INTERACT] configureInteractions = the 4 Scene 1 interactions: DOOR, PHONE, COMPUTER, FAN SWITCH
-//  (how each one MOVES is in Animation.cpp, what each one DOES on E is in Interaction.cpp)
-// ====================================================================================
 #include "Scene1.h"
 #include "InteractiveProps.h"
 
@@ -27,10 +21,8 @@ bool parseFloat(const std::string& text, float& value)
     return parser && parser.peek() == std::char_traits<char>::eof();
 }
 
-// ====================================================================================
-//  [SCENE1] [MODEL] LOAD THE WAITING ROOM PARTS
-//  Reads scene1_parts.tsv: one line = one part file + its position in the room.
-// ====================================================================================
+// [SCENE1] [MODEL] Loads the waiting room. Each line of scene1_parts.tsv is one part file plus
+// the position where that part goes in the room.
 bool loadParts(LoadedScene& scene)
 {
     const std::string assetDirectory =
@@ -114,21 +106,21 @@ void fixWallTopBandNormals(LoadedScene& scene)
         int flipped = 0;
         for (Mesh& mesh : scene.models[object.modelIndex]->meshes) {
             std::vector<bool> flip(mesh.vertices.size(), false);
-            for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
-                const Vertex& a = mesh.vertices[mesh.indices[t]];
-                const Vertex& b = mesh.vertices[mesh.indices[t + 1]];
-                const Vertex& c = mesh.vertices[mesh.indices[t + 2]];
-                const float minY = std::min(a.Position.y, std::min(b.Position.y, c.Position.y))
+            for (size_t firstIndex = 0; firstIndex + 2 < mesh.indices.size(); firstIndex += 3) {
+                const Vertex& vertexA = mesh.vertices[mesh.indices[firstIndex]];
+                const Vertex& vertexB = mesh.vertices[mesh.indices[firstIndex + 1]];
+                const Vertex& vertexC = mesh.vertices[mesh.indices[firstIndex + 2]];
+                const float minY = std::min(vertexA.Position.y, std::min(vertexB.Position.y, vertexC.Position.y))
                                  + object.basePosition.y;
-                const glm::vec3 normal = a.Normal + b.Normal + c.Normal;
+                const glm::vec3 normal = vertexA.Normal + vertexB.Normal + vertexC.Normal;
                 // Only vertical faces of the band right under the ceiling
                 if (minY < 2.7f || std::fabs(normal.y) > 0.5f * glm::length(normal))
                     continue;
                 // Hena bnshoof el face bybos le gowa el room wala le bara
-                glm::vec3 toCenter = roomCenter - (object.basePosition + (a.Position + b.Position + c.Position) / 3.0f);
+                glm::vec3 toCenter = roomCenter - (object.basePosition + (vertexA.Position + vertexB.Position + vertexC.Position) / 3.0f);
                 toCenter.y = 0.0f;
                 if (glm::dot(normal, toCenter) < 0.0f) {
-                    flip[mesh.indices[t]] = flip[mesh.indices[t + 1]] = flip[mesh.indices[t + 2]] = true;
+                    flip[mesh.indices[firstIndex]] = flip[mesh.indices[firstIndex + 1]] = flip[mesh.indices[firstIndex + 2]] = true;
                     ++flipped;
                 }
             }
@@ -141,10 +133,8 @@ void fixWallTopBandNormals(LoadedScene& scene)
     }
 }
 
-// ====================================================================================
-//  [SCENE1] [PROPS] EXTRA PROPS: COMPUTER MONITOR + FAN LIGHT SWITCH
-//  To move them: change the glm::vec3 position / yaw / scale in loadInteractionProps below.
-// ====================================================================================
+// [SCENE1] [PROPS] The two props we added for the interactions: the computer monitor and the fan
+// light switch. To move one, change its position / yaw / scale in loadInteractionProps.
 bool addPropModel(LoadedScene& scene, const std::string& id, const std::string& path,
                   const glm::vec3& position, float yawDeg, float scale)
 {
@@ -184,9 +174,8 @@ bool loadInteractionProps(LoadedScene& scene)
 
 } // namespace
 
-// ====================================================================================
-//  [SCENE1] LOAD ORDER: parts -> wall fix -> split fans/phone/door handle -> props -> interactions
-// ====================================================================================
+// [SCENE1] Loading order: room parts, then the wall fix, then splitting the fans / phone / door
+// handle, then the extra props, and last the interaction settings.
 bool load(LoadedScene& out)
 {
     // Expected: out is SceneSystem::scene1().
@@ -206,11 +195,9 @@ bool load(LoadedScene& out)
     return true;
 }
 
-// ====================================================================================
-//  [SCENE1] [INTERACT] THE 4 SCENE 1 INTERACTIONS
-//  Per object: interactionRange (distance), viewAngleThresholdDeg (angle), animation type,
-//  animationDurationSec (speed), focusCamera (close-up camera position + target).
-// ====================================================================================
+// [SCENE1] [INTERACT] Settings for the 4 Scene 1 interactions. For each object we set how close
+// the player must be (interactionRange), how directly he must face it (viewAngleThresholdDeg),
+// which animation it plays, how long it takes, and where the close-up camera goes (focusCamera).
 void configureInteractions(LoadedScene& scene)
 {
     // Yousef: the four Scene 1 interactions (door, phone, monitor, fan switch).

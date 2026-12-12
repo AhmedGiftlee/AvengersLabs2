@@ -1,4 +1,3 @@
-// [PROPS] Special interaction props — see InteractiveProps.cpp.
 #ifndef AVENGERS_INTERACTIVE_PROPS_H
 #define AVENGERS_INTERACTIVE_PROPS_H
 

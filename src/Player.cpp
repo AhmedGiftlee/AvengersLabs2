@@ -1,7 +1,3 @@
-// ====================================================================================
-//  Player.cpp  —  PLAYER MATH                                               (Ahmed)
-//  [MOVE] move / look / stay inside the bounds   [PLAYER] spawn, eye height, when the body is drawn
-// ====================================================================================
 #include "Player.h"
 #include "CameraController.h"
 
@@ -50,11 +46,11 @@ glm::vec3 forwardXZ(const PlayerState& player)
 {
     // Hena bn7aded el direction el player basess feha (horizontal only)
     const float yawRad = glm::radians(player.yawDeg);
-    glm::vec3 f(std::cos(yawRad), 0.0f, std::sin(yawRad));
-    const float len2 = glm::dot(f, f);
+    glm::vec3 forward(std::cos(yawRad), 0.0f, std::sin(yawRad));
+    const float len2 = glm::dot(forward, forward);
     if (len2 < 1e-12f)
         return glm::vec3(0.0f, 0.0f, -1.0f);
-    return f / std::sqrt(len2);
+    return forward / std::sqrt(len2);
 }
 
 glm::vec3 rightXZ(const PlayerState& player)

@@ -1,8 +1,3 @@
-// ====================================================================================
-//  Lighting.cpp  —  THE 3 LIGHTS                                             (Mohamed)
-//  [LIGHT] directional (moonlight) + point + spot per scene, L key intensity
-//  [HORROR] red flickering lights in horror mode
-// ====================================================================================
 #include "Lighting.h"
 
 #include <cmath>
@@ -62,9 +57,7 @@ void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3&
     shader.setFloat("material.shininess", 32.0f);
 }
 
-// ====================================================================================
-//  [LIGHT] LIGHT POSITIONS + COLOURS for each scene (change brightness / colour here)
-// ====================================================================================
+// [LIGHT] Where each scene's lights are and what colour they are. Change brightness or colour here.
 void configureSceneSources(SceneInfo& scene)
 {
     if (scene.id == SceneId::Scene1) {

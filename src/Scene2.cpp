@@ -1,9 +1,3 @@
-// ====================================================================================
-//  Scene2.cpp  —  SCENE 2: DR ROOM                             (Mohamed + Yousef)
-//  [SCENE2] loads the Dr Room (.glb split into 51 parts) + 6 separate props + lights
-//  [INTERACT] configureInteractions = the 4 Scene 2 interactions: GREEN PHONE, PAPER, CHAIR, DRAWER
-//  (how each one MOVES is in Animation.cpp, the paper text / blood / drawer tools are in InteractiveProps.cpp)
-// ====================================================================================
 #include "Scene2.h"
 #include "Lighting.h"
 #include "InteractiveProps.h"
@@ -65,10 +59,8 @@ bool addLoadedModelObject(LoadedScene& scene, const std::string& id,
 // Separate imported models (CC0, Grab3D) in the free floor space east of the spawn,
 // away from the desk / cart interactions. Scale 1.25 matches the Dr Room (desk is 0.95 high).
 // A missing file only prints a warning; the room still loads.
-// ====================================================================================
-//  [SCENE2] [PROPS] SEPARATE IMPORTED PROPS (operating table, IV stand, monitor, cart, microscope, rack)
-//  To move one: edit its glm::vec3 position / yaw in the props list below.
-// ====================================================================================
+// [SCENE2] [PROPS] The separate imported props in the Dr Room (operating table, IV stand,
+// monitor, cart, microscope, test-tube rack). To move one, edit its position / yaw in the list.
 void addSeparateProps(LoadedScene& scene, float floorY)
 {
     const float scale = 1.25f;
@@ -115,8 +107,8 @@ void textureGlass(Model& model, const char* file)
     for (Mesh& mesh : model.meshes) {
         glm::vec2 halfSize(0.001f);
         for (Vertex& vertex : mesh.vertices) {
-            const glm::vec3& p = vertex.Position;
-            vertex.TexCoords = glm::vec2(p.x, p.y + p.z);
+            const glm::vec3& position = vertex.Position;
+            vertex.TexCoords = glm::vec2(position.x, position.y + position.z);
             halfSize = glm::max(halfSize, glm::abs(vertex.TexCoords));
         }
         for (Vertex& vertex : mesh.vertices)
@@ -133,10 +125,8 @@ void textureGlass(Model& model, const char* file)
     }
 }
 
-// ====================================================================================
-//  [SCENE2] [MODEL] LOAD THE DR ROOM
-//  One node of the .glb = one object. The room shell is widened 2.6x and furniture is moved to match.
-// ====================================================================================
+// [SCENE2] [MODEL] Loads the Dr Room. Every node in the .glb file becomes its own object, the
+// room shell is made 2.6 times wider and the furniture is moved out to match.
 bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 {
     std::vector<std::unique_ptr<Model>> nodeModels;
@@ -233,9 +223,7 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 
 }
 
-// ====================================================================================
-//  [SCENE2] LOAD ORDER + SPAWN POINT + WALK BOUNDS
-// ====================================================================================
+// [SCENE2] Loads Scene 2 and sets where the player spawns and the area he can walk in.
 bool load(LoadedScene& out)
 {
     if (!SceneSystem::initScene2(out))
@@ -273,11 +261,9 @@ bool load(LoadedScene& out)
     return true;
 }
 
-// ====================================================================================
-//  [SCENE2] [INTERACT] THE 4 SCENE 2 INTERACTIONS
-//  Per object: interactionRange (distance), viewAngleThresholdDeg (angle), animation type,
-//  animationDurationSec (speed), focusCamera (close-up camera position + target).
-// ====================================================================================
+// [SCENE2] [INTERACT] Settings for the 4 Scene 2 interactions. For each object we set how close
+// the player must be (interactionRange), how directly he must face it (viewAngleThresholdDeg),
+// which animation it plays, how long it takes, and where the close-up camera goes (focusCamera).
 void configureInteractions(LoadedScene& scene)
 {
     // Yousef: the four Scene 2 interactions (green phone, cart paper, office chair, desk drawer).

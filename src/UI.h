@@ -1,4 +1,3 @@
-// [UI] Overlay — see UI.cpp.
 #ifndef AVENGERS_UI_H
 #define AVENGERS_UI_H
 

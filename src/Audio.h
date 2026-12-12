@@ -1,4 +1,3 @@
-// [AUDIO] Game sounds — see Audio.cpp.
 #ifndef AVENGERS_AUDIO_H
 #define AVENGERS_AUDIO_H
 

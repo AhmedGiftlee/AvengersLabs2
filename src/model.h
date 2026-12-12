@@ -1,8 +1,3 @@
-// ====================================================================================
-//  model.h  —  MODEL LOADING (Assimp, Lab 4 template)
-//  [MODEL] loads .obj / .fbx / .glb, textures; materials with no image get a generated texture
-//  (createDiffuseColorTexture) so every model is textured
-// ====================================================================================
 #ifndef MODEL_H
 #define MODEL_H
 
@@ -197,27 +192,27 @@ private:
         const int size = 64;
         // Small repeatable hash noise (same texture every run)
         auto hash = [](int x, int y) {
-            unsigned int h = static_cast<unsigned int>(x) * 374761393u + static_cast<unsigned int>(y) * 668265263u;
-            h = (h ^ (h >> 13)) * 1274126177u;
-            return static_cast<float>((h ^ (h >> 16)) & 0xFFFF) / 65535.0f;
+            unsigned int hashValue = static_cast<unsigned int>(x) * 374761393u + static_cast<unsigned int>(y) * 668265263u;
+            hashValue = (hashValue ^ (hashValue >> 13)) * 1274126177u;
+            return static_cast<float>((hashValue ^ (hashValue >> 16)) & 0xFFFF) / 65535.0f;
         };
         std::vector<unsigned char> pixels(static_cast<size_t>(size * size * 4));
         for (int y = 0; y < size; ++y) {
             for (int x = 0; x < size; ++x) {
                 // Hena bn3mel "blotches" kbar (8x8 grid, smooth) + grain so3'ayar
-                const float gx = x / 8.0f, gy = y / 8.0f;
-                const int ix = static_cast<int>(gx), iy = static_cast<int>(gy);
-                const float fx = gx - ix, fy = gy - iy;
-                const float sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-                const float top = hash(ix % 8, iy % 8) + (hash((ix + 1) % 8, iy % 8) - hash(ix % 8, iy % 8)) * sx;
-                const float bottom = hash(ix % 8, (iy + 1) % 8) + (hash((ix + 1) % 8, (iy + 1) % 8) - hash(ix % 8, (iy + 1) % 8)) * sx;
-                const float blotch = top + (bottom - top) * sy;
+                const float gridX = x / 8.0f, gridY = y / 8.0f;
+                const int cellX = static_cast<int>(gridX), cellY = static_cast<int>(gridY);
+                const float fractionX = gridX - cellX, fractionY = gridY - cellY;
+                const float smoothX = fractionX * fractionX * (3 - 2 * fractionX), smoothY = fractionY * fractionY * (3 - 2 * fractionY);
+                const float top = hash(cellX % 8, cellY % 8) + (hash((cellX + 1) % 8, cellY % 8) - hash(cellX % 8, cellY % 8)) * smoothX;
+                const float bottom = hash(cellX % 8, (cellY + 1) % 8) + (hash((cellX + 1) % 8, (cellY + 1) % 8) - hash(cellX % 8, (cellY + 1) % 8)) * smoothX;
+                const float blotch = top + (bottom - top) * smoothY;
                 const float shade = 0.88f + 0.16f * blotch + 0.06f * (hash(x + 100, y + 100) - 0.5f);
                 const float rgb[3] = { color.r, color.g, color.b };
-                unsigned char* p = &pixels[static_cast<size_t>((y * size + x) * 4)];
-                for (int c = 0; c < 3; ++c)
-                    p[c] = static_cast<unsigned char>(std::clamp(rgb[c] * shade, 0.0f, 1.0f) * 255.0f + 0.5f);
-                p[3] = 255;
+                unsigned char* pixel = &pixels[static_cast<size_t>((y * size + x) * 4)];
+                for (int channel = 0; channel < 3; ++channel)
+                    pixel[channel] = static_cast<unsigned char>(std::clamp(rgb[channel] * shade, 0.0f, 1.0f) * 255.0f + 0.5f);
+                pixel[3] = 255;
             }
         }
 
@@ -240,22 +235,22 @@ private:
     static void generateBoxUVs(std::vector<Vertex>& vertices)
     {
         glm::vec2 uvMin(1e9f), uvMax(-1e9f);
-        for (const Vertex& v : vertices) {
-            uvMin = glm::min(uvMin, v.TexCoords);
-            uvMax = glm::max(uvMax, v.TexCoords);
+        for (const Vertex& vertex : vertices) {
+            uvMin = glm::min(uvMin, vertex.TexCoords);
+            uvMax = glm::max(uvMax, vertex.TexCoords);
         }
         if (glm::length(uvMax - uvMin) > 1e-4f)
             return; // the mesh already has real UVs
-        for (Vertex& v : vertices) {
-            const glm::vec3 n = glm::abs(v.Normal);
+        for (Vertex& vertex : vertices) {
+            const glm::vec3 absNormal = glm::abs(vertex.Normal);
             glm::vec2 uv;
-            if (n.y >= n.x && n.y >= n.z)
-                uv = glm::vec2(v.Position.x, v.Position.z);   // floor / top
-            else if (n.x >= n.z)
-                uv = glm::vec2(v.Position.z, v.Position.y);   // faces looking along X
+            if (absNormal.y >= absNormal.x && absNormal.y >= absNormal.z)
+                uv = glm::vec2(vertex.Position.x, vertex.Position.z);   // floor / top
+            else if (absNormal.x >= absNormal.z)
+                uv = glm::vec2(vertex.Position.z, vertex.Position.y);   // faces looking along X
             else
-                uv = glm::vec2(v.Position.x, v.Position.y);   // faces looking along Z
-            v.TexCoords = uv * 8.0f;
+                uv = glm::vec2(vertex.Position.x, vertex.Position.y);   // faces looking along Z
+            vertex.TexCoords = uv * 8.0f;
         }
     }
 
