@@ -1,3 +1,8 @@
+// ====================================================================================
+//  UI.cpp  —  2D OVERLAY                                                    (Ahmed + Yousef)
+//  [UI] the 4 view buttons (F1-F4), status line, pixel font, interaction panels:
+//  "PRESS E" prompt, phone dial panel, "HELP ME PLEASE", hints
+// ====================================================================================
 #include "UI.h"
 
 #include <glad/glad.h>
@@ -77,6 +82,7 @@ namespace {
     const int kAtlasRows = 3;
     const int kCell = 8;
     // Full A-Z / 0-9 so interaction messages (phone, monitor) can be written.
+    // [UI] Characters the pixel font can draw (add a glyph in lookupGlyph to add a character).
     const char* kAtlasChars = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ|:/-.!,?'";
 
     using Glyph = unsigned char[7];
@@ -233,6 +239,10 @@ namespace {
         float r, g, b;
     };
 
+    // ====================================================================================
+    //  [UI] [INTERACT] BOTTOM PANEL TEXT: prompt, phone dial, 911 calling, HELP ME PLEASE, hints
+    //  Change a message or its colour/size in the lines.push_back calls below.
+    // ====================================================================================
     void pushInteractionPanel(std::vector<UiVertex>& solids, std::vector<UiVertex>& glyphs,
                               const AppState& state, int framebufferWidth)
     {
@@ -332,6 +342,7 @@ namespace {
 
 namespace UI {
 
+// [UI] [CAMERA] Size + position of the 4 view buttons (one row, or 2x2 on narrow windows).
 void computeCameraButtonLayout(int framebufferWidth, int framebufferHeight,
                                UiButtonRect out[4])
 {
@@ -391,25 +402,6 @@ bool glyphRows(char c, unsigned char rows[7])
     return found;
 }
 
-bool layoutFitsFramebuffer(int framebufferWidth, int framebufferHeight)
-{
-    if (framebufferWidth <= 0 || framebufferHeight <= 0)
-        return false;
-    UiButtonRect buttons[4];
-    computeCameraButtonLayout(framebufferWidth, framebufferHeight, buttons);
-    const float fbW = static_cast<float>(framebufferWidth);
-    const float fbH = static_cast<float>(framebufferHeight);
-    for (const UiButtonRect& b : buttons) {
-        if (b.w <= 0.0f || b.h <= 0.0f)
-            return false;
-        if (b.x < -1e-3f || b.y < -1e-3f)
-            return false;
-        if (b.x + b.w > fbW + 1e-3f || b.y + b.h > fbH + 1e-3f)
-            return false;
-    }
-    return true;
-}
-
 bool init()
 {
     destroyResources();
@@ -454,20 +446,7 @@ void shutdown()
     destroyResources();
 }
 
-bool isReady()
-{
-    return s_ready;
-}
-
-void handleCameraHotkeys(AppState& state, int key, bool pressedEdge)
-{
-    if (!pressedEdge) return;
-    if (key == GLFW_KEY_F1) CameraController::applyCameraButton(state, CameraButtonId::Top);
-    else if (key == GLFW_KEY_F2) CameraController::applyCameraButton(state, CameraButtonId::Front);
-    else if (key == GLFW_KEY_F3) CameraController::applyCameraButton(state, CameraButtonId::Side);
-    else if (key == GLFW_KEY_F4) CameraController::applyCameraButton(state, CameraButtonId::Perspective);
-}
-
+// [UI] [CAMERA] Mouse click on a view button = same as F1-F4.
 void processMouse(GLFWwindow* window, AppState& state, int framebufferWidth, int framebufferHeight)
 {
     if (!window || framebufferWidth <= 0 || framebufferHeight <= 0)
@@ -503,6 +482,9 @@ void processMouse(GLFWwindow* window, AppState& state, int framebufferWidth, int
     }
 }
 
+// ====================================================================================
+//  [UI] DRAW THE OVERLAY: buttons, status line (scene / camera / horror), panels
+// ====================================================================================
 void draw(const AppState& state, int framebufferWidth, int framebufferHeight)
 {
     if (!s_ready || !s_shader || framebufferWidth <= 0 || framebufferHeight <= 0)

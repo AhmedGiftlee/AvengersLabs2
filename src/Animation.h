@@ -1,3 +1,4 @@
+// [ANIM] [HORROR] Object animations — see Animation.cpp.
 #ifndef AVENGERS_ANIMATION_H
 #define AVENGERS_ANIMATION_H
 

@@ -1,3 +1,4 @@
+// [COLLISION] Walls + furniture blocking — see Collision.cpp.
 #ifndef AVENGERS_COLLISION_H
 #define AVENGERS_COLLISION_H
 
@@ -41,23 +42,13 @@ namespace Collision {
         float lookAtEpsilon = 0.05f; // tiny boom length so eye != look-at when fully collapsed
     };
 
-    PlayerSettings& playerSettings();
-    CameraSettings& cameraSettings();
-
     // Rebuild world solids from the active loaded scene (call after animations).
     // Room shells become four wall slabs + per-mesh furniture (never one room-filling AABB).
     void rebuildSolids(const LoadedScene& scene);
 
     const std::vector<CollisionSolid>& solids();
 
-    // Development diagnostic: log when the rejected collider or axis changes.
-    // Disabled by default; call setDiagnosticsEnabled(true) while investigating.
-    void setDiagnosticsEnabled(bool enabled);
-
-    // Test-only: replace the active solid list (C06 injects a blocker without rebuild).
-    void replaceSolidsForTest(std::vector<CollisionSolid> boxes);
-
-    // Helpers used by tests and gameplay.
+    // Box helpers used by movement and the camera.
     Aabb playerAabbAt(const glm::vec3& feetPosition);
     bool aabbOverlap(const Aabb& a, const Aabb& b);
     bool pointInsideAabb(const glm::vec3& p, const Aabb& box);
@@ -85,13 +76,6 @@ namespace Collision {
     // Interaction override: keep authored eye unless it sits inside a solid (small push-out).
     glm::vec3 resolveInteractionEye(const glm::vec3& eye,
                                     const std::vector<CollisionSolid>& boxes);
-
-    // True if feet spawn does not overlap solids (vertical band still applied).
-    bool isSpawnClear(const glm::vec3& spawn,
-                      const std::vector<CollisionSolid>& boxes);
-
-    // Count non-architecture solids (furniture / props) — used by P08.
-    int countFurnitureSolids();
 }
 
 #endif

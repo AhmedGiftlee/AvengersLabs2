@@ -1,3 +1,4 @@
+// [CAMERA] [HORROR] Cameras + shake settings — see CameraController.cpp.
 #ifndef AVENGERS_CAMERA_CONTROLLER_H
 #define AVENGERS_CAMERA_CONTROLLER_H
 
@@ -25,6 +26,7 @@ enum class CameraButtonId {
 
 // Ahmed owns CameraController.* — Batch 1–3: views, override, horror shake.
 namespace CameraController {
+    // [CAMERA] Third person distance / height (change these to move the camera).
     struct ThirdPersonSettings {
         float distance = 3.5f;
         float height = 2.2f;
@@ -34,12 +36,14 @@ namespace CameraController {
         float minEyeAboveFeet = 0.35f;
     };
 
+    // [CAMERA] Top / Front / Side view framing.
     struct FixedViewSettings {
         float provisionalSceneHeight = 6.0f;
     };
 
     // Tunable earthquake-style rumble (seconds-based overlapping sin/cos — not frame-count).
     // Ahmed: change amplitude* / lateralScale for stronger/weaker; maxOffset is the hard clamp.
+    // [HORROR] Camera shake strength + speed.
     struct HorrorShakeSettings {
         // Base translation strength (world units before axis scales)
         float amplitudePersp = 0.088f;    // FP / TP
@@ -104,8 +108,6 @@ namespace CameraController {
     // Horror on/off uses AppState::horrorEnabled only (no redundant internal flag).
     glm::vec3 computeHorrorOffset(float elapsedSec, float amplitude);
 
-    ThirdPersonSettings& thirdPersonSettings();
-    FixedViewSettings& fixedViewSettings();
     HorrorShakeSettings& horrorShakeSettings();
 }
 

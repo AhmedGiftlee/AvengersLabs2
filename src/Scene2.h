@@ -1,3 +1,4 @@
+// [SCENE2] Dr Room — see Scene2.cpp.
 #ifndef AVENGERS_SCENE2_H
 #define AVENGERS_SCENE2_H
 

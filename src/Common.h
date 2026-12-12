@@ -1,3 +1,9 @@
+// ====================================================================================
+//  Common.h  —  SHARED DATA TYPES used by every file
+//  [STATE] AppState = the whole game state. [ANIM] AnimationType = list of object animations.
+//  [INTERACT] SceneObject = one drawable object + its interaction settings (range, angle, camera).
+//  [LIGHT] DirLightData / PointLightData / SpotLightData = light values sent to the shader.
+// ====================================================================================
 #ifndef AVENGERS_COMMON_H
 #define AVENGERS_COMMON_H
 
@@ -21,12 +27,9 @@ enum class CameraViewMode {
     PerspectiveThirdPerson
 };
 
+// [ANIM] One value per interaction animation. The switch in Animation.cpp updateObjectAnimation has a case for each.
 enum class AnimationType {
     None,
-    Translate,
-    Rotate,
-    Scale,
-    Color,
     // Yousef: special Scene 1 interactions (see Animation.cpp / Interaction.cpp)
     DoorCreak,     // slow scary hinge opening, then slams shut
     PhonePickup,   // lift the phone and dial numbers until E is pressed again
@@ -52,6 +55,7 @@ struct FocusCameraPose {
 };
 
 // Base transform stays stable; animation offsets are temporary.
+// [INTERACT] [MODEL] One object in a scene: its model, transform, animation offsets and interaction settings.
 struct SceneObject {
     std::string id;
     int modelIndex = -1; // index into the scene's model list (stable while scene loaded)
@@ -120,24 +124,23 @@ struct SpotLightData {
     glm::vec3 specular{1.0f};
 };
 
+// [LIGHT] The 3 lights of a scene (directional + point + spot).
 struct SceneLighting {
     DirLightData directional{};
     PointLightData point{};
     SpotLightData spot{};
 };
 
+// [SCENE1] [SCENE2] Everything about one room: objects, spawn point, walk bounds, lights.
 struct SceneInfo {
     SceneId id = SceneId::Scene1;
     std::vector<SceneObject> objects;
     glm::vec3 playerSpawn{0.0f, 0.0f, 3.0f};
     SceneBounds bounds{};
-    // Ground is a dedicated model index + transform owned by the scene module.
-    int groundModelIndex = -1;
-    glm::vec3 groundPosition{0.0f};
-    glm::vec3 groundScale{1.0f};
     SceneLighting lights{};
 };
 
+// [MOVE] [PLAYER] Player position / facing. moveSpeed = walking speed (units per second).
 struct PlayerState {
     glm::vec3 position{0.0f, 0.0f, 7.0f}; // matches smoke-test spawn distance
     float yawDeg = -90.0f;   // degrees; default faces -Z
@@ -146,6 +149,7 @@ struct PlayerState {
     float moveSpeed = 3.0f;
 };
 
+// [INTERACT] What the E interaction is doing right now (which object, progress, phone digits, prompt).
 struct InteractionState {
     bool active = false;
     int objectIndex = -1;
@@ -167,6 +171,7 @@ struct InteractionState {
 };
 
 // Scene 1 "call 911" scare (Yousef): calling -> monitor message -> timed horror.
+// [911] Scene 1 911 scare progress (stage + timer).
 struct ScareState {
     int stage = 0;            // 0 = none, 1 = calling, 2 = monitor message, 3 = timed horror
     float timer = 0.0f;       // seconds spent in the current stage
@@ -175,6 +180,7 @@ struct ScareState {
 };
 
 // Y-up world. Player moves primarily on XZ. Default forward is -Z.
+// [STATE] Whole game state, one instance (g_app in main.cpp).
 struct AppState {
     SceneId activeScene = SceneId::Scene1;
     PlayerState player{};

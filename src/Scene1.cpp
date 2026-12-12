@@ -1,3 +1,9 @@
+// ====================================================================================
+//  Scene1.cpp  —  SCENE 1: WAITING ROOM                        (Mostafa + Yousef)
+//  [SCENE1] loads the 51 waiting-room parts + monitor + light switch
+//  [INTERACT] configureInteractions = the 4 Scene 1 interactions: DOOR, PHONE, COMPUTER, FAN SWITCH
+//  (how each one MOVES is in Animation.cpp, what each one DOES on E is in Interaction.cpp)
+// ====================================================================================
 #include "Scene1.h"
 #include "InteractiveProps.h"
 
@@ -21,6 +27,10 @@ bool parseFloat(const std::string& text, float& value)
     return parser && parser.peek() == std::char_traits<char>::eof();
 }
 
+// ====================================================================================
+//  [SCENE1] [MODEL] LOAD THE WAITING ROOM PARTS
+//  Reads scene1_parts.tsv: one line = one part file + its position in the room.
+// ====================================================================================
 bool loadParts(LoadedScene& scene)
 {
     const std::string assetDirectory =
@@ -80,8 +90,6 @@ bool loadParts(LoadedScene& scene)
 
         if (object.id == "floor_cube_010") {
             floorModelIndex = modelIndex;
-            scene.info.groundModelIndex = modelIndex;
-            scene.info.groundPosition = originalPosition;
         }
     }
 
@@ -133,6 +141,10 @@ void fixWallTopBandNormals(LoadedScene& scene)
     }
 }
 
+// ====================================================================================
+//  [SCENE1] [PROPS] EXTRA PROPS: COMPUTER MONITOR + FAN LIGHT SWITCH
+//  To move them: change the glm::vec3 position / yaw / scale in loadInteractionProps below.
+// ====================================================================================
 bool addPropModel(LoadedScene& scene, const std::string& id, const std::string& path,
                   const glm::vec3& position, float yawDeg, float scale)
 {
@@ -172,6 +184,9 @@ bool loadInteractionProps(LoadedScene& scene)
 
 } // namespace
 
+// ====================================================================================
+//  [SCENE1] LOAD ORDER: parts -> wall fix -> split fans/phone/door handle -> props -> interactions
+// ====================================================================================
 bool load(LoadedScene& out)
 {
     // Expected: out is SceneSystem::scene1().
@@ -191,12 +206,18 @@ bool load(LoadedScene& out)
     return true;
 }
 
+// ====================================================================================
+//  [SCENE1] [INTERACT] THE 4 SCENE 1 INTERACTIONS
+//  Per object: interactionRange (distance), viewAngleThresholdDeg (angle), animation type,
+//  animationDurationSec (speed), focusCamera (close-up camera position + target).
+// ====================================================================================
 void configureInteractions(LoadedScene& scene)
 {
     // Yousef: the four Scene 1 interactions (door, phone, monitor, fan switch).
     glm::vec3 switchPosition(0.0f);
     int found = 0;
     for (SceneObject& object : scene.info.objects) {
+        // [DOOR] range 3, slow creaky open + slam (Animation.cpp DoorCreak), hinge = pivotOffset
         if (object.id == "door_cube_013") {
             ++found;
             object.interactive = true;
@@ -211,6 +232,7 @@ void configureInteractions(LoadedScene& scene)
             object.focusCamera.target = glm::vec3(-9.2f, 0.5f, 7.4f);
         } else if (object.id == InteractiveProps::PHONE_BASE_ID) {
             object.skipHorrorMotion = true; // stays still so the handset fits back on it
+        // [PHONE] black handset: lift + dial; only from behind the desk (useFromSide)
         } else if (object.id == InteractiveProps::PHONE_HANDSET_ID) {
             // Only the black handset is picked up; the phone base stays on the desk.
             ++found;
@@ -225,6 +247,7 @@ void configureInteractions(LoadedScene& scene)
             // Camera on the receptionist side, so the handset is lifted toward the player
             object.focusCamera.position = object.basePosition + glm::vec3(-1.2f, 0.65f, -0.1f);
             object.focusCamera.target = object.basePosition + glm::vec3(-0.1f, 0.2f, -0.1f);
+        // [COMPUTER] screen boots to the desktop (InteractiveProps.cpp drawMonitorScreen)
         } else if (object.id == InteractiveProps::MONITOR_ID) {
             ++found;
             object.interactive = true;
@@ -239,6 +262,7 @@ void configureInteractions(LoadedScene& scene)
             // on the receptionist side (-X) because the screen faces the desk chairs.
             object.focusCamera.position = object.basePosition + glm::vec3(-1.0f, 0.45f, 0.0f);
             object.focusCamera.target = object.basePosition + glm::vec3(-0.05f, 0.43f, 0.0f);
+        // [FAN] switch toggles the 4 ceiling fans (InteractiveProps.cpp updateFans)
         } else if (object.id == "fan_switch") {
             ++found;
             object.interactive = true;

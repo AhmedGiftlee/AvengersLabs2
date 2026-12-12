@@ -118,7 +118,6 @@
   <ItemGroup>
     <ClInclude Include="src\Common.h" />
     <ClInclude Include="src\FallbackTextures.h" />
-    <ClInclude Include="src\camera.h" />
     <ClInclude Include="src\shader.h" />
     <ClInclude Include="src\mesh.h" />
     <ClInclude Include="src\model.h" />

@@ -1,3 +1,8 @@
+// ====================================================================================
+//  Collision.cpp  —  WALLS + FURNITURE BLOCKING                                (Ahmed)
+//  [COLLISION] boxes (AABBs) around walls + furniture, player cannot walk through them,
+//  third-person camera is pulled in front of walls
+// ====================================================================================
 #include "Collision.h"
 
 #include <algorithm>
@@ -10,9 +15,6 @@ namespace {
     Collision::PlayerSettings s_player{};
     Collision::CameraSettings s_camera{};
     std::vector<CollisionSolid> s_solids;
-    bool s_diagnosticsEnabled = false;
-    SceneId s_sceneId = SceneId::Scene1;
-    std::string s_lastRejectedCollider;
 
     bool isFloorLike(const std::string& id)
     {
@@ -257,6 +259,7 @@ namespace {
         }
     }
 
+    // [COLLISION] [SCENE1] Reception counter as 7 boxes, so its walkway openings stay open.
     void appendReceptionSections(const LoadedScene& scene, const SceneObject& object,
                                  std::vector<CollisionSolid>& out)
     {
@@ -301,35 +304,6 @@ namespace {
             solid.objectId = object.id + "#row_" + std::to_string(i);
             out.push_back(solid);
         }
-    }
-
-    const CollisionSolid* firstOverlappingSolid(const Aabb& playerBox,
-                                               const std::vector<CollisionSolid>& boxes)
-    {
-        const Aabb test = shrinkPlayerBox(playerBox);
-        for (const CollisionSolid& solid : boxes) {
-            if (solid.world.valid() && Collision::aabbOverlap(test, solid.world))
-                return &solid;
-        }
-        return nullptr;
-    }
-
-    void logRejectedMove(const char* axis, const glm::vec3& playerPosition,
-                         const glm::vec3& step, const CollisionSolid* solid)
-    {
-        if (!s_diagnosticsEnabled || !solid)
-            return;
-        const std::string key = std::to_string(static_cast<int>(s_sceneId)) + solid->objectId + axis;
-        if (key == s_lastRejectedCollider)
-            return;
-        s_lastRejectedCollider = key;
-        const Aabb& b = solid->world;
-        std::cout << "Collision reject scene=" << (s_sceneId == SceneId::Scene1 ? 1 : 2)
-                  << " object=" << solid->objectId << " axis=" << axis
-                  << " min=(" << b.min.x << ',' << b.min.y << ',' << b.min.z << ')'
-                  << " max=(" << b.max.x << ',' << b.max.y << ',' << b.max.z << ')'
-                  << " player=(" << playerPosition.x << ',' << playerPosition.y << ',' << playerPosition.z << ')'
-                  << " move=(" << step.x << ',' << step.y << ',' << step.z << ")\n";
     }
 
     glm::vec3 pushPointOutsideAabb(const glm::vec3& p, const Aabb& box, float margin)
@@ -511,21 +485,7 @@ namespace {
 
 namespace Collision {
 
-PlayerSettings& playerSettings() { return s_player; }
-CameraSettings& cameraSettings() { return s_camera; }
-
 const std::vector<CollisionSolid>& solids() { return s_solids; }
-
-void setDiagnosticsEnabled(bool enabled)
-{
-    s_diagnosticsEnabled = enabled;
-    s_lastRejectedCollider.clear();
-}
-
-void replaceSolidsForTest(std::vector<CollisionSolid> boxes)
-{
-    s_solids = std::move(boxes);
-}
 
 Aabb playerAabbAt(const glm::vec3& feetPosition)
 {
@@ -621,10 +581,12 @@ Aabb computeObjectWorldAabb(const LoadedScene& scene, const SceneObject& object)
     return world;
 }
 
+// ====================================================================================
+//  [COLLISION] BUILD THE BLOCKING BOXES for the active scene (every frame, after animations)
+// ====================================================================================
 void rebuildSolids(const LoadedScene& scene)
 {
     s_solids.clear();
-    s_sceneId = scene.info.id;
     appendWallSlabs(scene.info.bounds, s_solids);
 
     const float feetY = scene.info.playerSpawn.y;
@@ -675,6 +637,9 @@ void rebuildSolids(const LoadedScene& scene)
     }
 }
 
+// ====================================================================================
+//  [COLLISION] [MOVE] WALK WITH COLLISION: X and Z tested separately so the player slides along walls
+// ====================================================================================
 void movePlayer(PlayerState& player, const glm::vec3& worldMoveDir, float deltaTime,
                 const SceneBounds& bounds,
                 const std::vector<CollisionSolid>& boxes)
@@ -711,18 +676,12 @@ void movePlayer(PlayerState& player, const glm::vec3& worldMoveDir, float deltaT
 
         tryPos.x += sub.x;
         if (!acceptAxis(tryPos)) {
-            if (s_diagnosticsEnabled)
-                logRejectedMove("X", player.position, sub,
-                                firstOverlappingSolid(playerAabbAt(tryPos), boxes));
             // Law el player hy5bat fe object, bnman3 el movement fel direction di.
             tryPos.x = player.position.x;
         }
 
         tryPos.z += sub.z;
         if (!acceptAxis(tryPos)) {
-            if (s_diagnosticsEnabled)
-                logRejectedMove("Z", player.position, sub,
-                                firstOverlappingSolid(playerAabbAt(tryPos), boxes));
             tryPos.z = player.position.z;
         }
 
@@ -732,6 +691,7 @@ void movePlayer(PlayerState& player, const glm::vec3& worldMoveDir, float deltaT
     }
 }
 
+// [COLLISION] [CAMERA] Pull the third-person camera in front of a wall instead of inside it.
 glm::vec3 resolveThirdPersonEye(const glm::vec3& focus,
                                 const glm::vec3& desiredEye,
                                 const std::vector<CollisionSolid>& boxes)
@@ -801,21 +761,6 @@ glm::vec3 resolveInteractionEye(const glm::vec3& eye,
 {
     // El interaction camera leha makan mo7adad, mesh lazm ne3amelha zay el third person.
     return pushOutOfAllSolids(eye, boxes, 0.08f);
-}
-
-bool isSpawnClear(const glm::vec3& spawn, const std::vector<CollisionSolid>& boxes)
-{
-    return !playerOverlapsSolids(playerAabbAt(spawn), boxes);
-}
-
-int countFurnitureSolids()
-{
-    int n = 0;
-    for (const CollisionSolid& s : s_solids) {
-        if (!s.architecture)
-            ++n;
-    }
-    return n;
 }
 
 } // namespace Collision
