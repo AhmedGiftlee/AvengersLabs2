@@ -236,6 +236,8 @@ Scene 1 and Scene 2 each have four E-interaction targets configured in source. S
 | Check | Result |
 |-------|--------|
 | C++ interaction audio utility compiles with Visual Studio 2026 | **PASS** |
+| Background music selection and volume | **PASS** — silent MP3, WAV and fallback tests with Windows MCI reported 90/1000, continued past the clip length and restarted after a forced stop. |
+| Serenity playback with the Debug audio module | **PASS** — Windows MCI selected `background.mp3` at 90/1000. After seeking near the end, playback wrapped from 93.307 s to 0.450 s and continued. |
 | Eight new WAV assets are mono, 22050 Hz, 16-bit PCM | **PASS** |
 | Scene 2 phone scream duration | **PASS** — exactly 5.00 seconds from the supplied MP4 |
 | Debug x64 project build | **PASS** — existing LNK4098 warning |

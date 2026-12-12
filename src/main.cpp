@@ -1823,7 +1823,7 @@ int main()
     {
         std::cout << "Shader 'ui' linked=" << (UI::isReady() ? "yes" : "NO") << std::endl;
     }
-    Audio::init(); // light jazz starts here; the game stays silent if audio is unavailable
+    Audio::init(); // Start background music once for both rooms.
     if (!InteractiveProps::initScreen())
         std::cerr << "Monitor screen textures failed — screen stays black\n";
 

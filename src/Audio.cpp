@@ -17,8 +17,10 @@ namespace {
     float s_stepTimer = 0.0f;
     int s_nextStep = 0;
     float s_musicCheckTimer = 0.0f;
+    bool s_musicReady = false;
     bool s_scene2PhoneRingPlaying = false;
 
+    const int MUSIC_VOLUME = 90; // MCI uses a range of 0 to 1000.
     const float STEP_INTERVAL = 0.42f; // seconds between footsteps while walking
     const int STEP_SOUNDS = 3;
 
@@ -45,7 +47,11 @@ namespace {
         GetFullPathNameA(("assets/audio/" + file).c_str(), MAX_PATH, fullPath, nullptr);
         if (!send("open \"" + std::string(fullPath) + "\" type mpegvideo alias " + alias))
             return false;
-        send("setaudio " + alias + " volume to " + std::to_string(volume)); // 0..1000
+        if (!send("setaudio " + alias + " volume to " + std::to_string(volume))) {
+            send("close " + alias);
+            return false;
+        }
+        s_ready = true;
         return true;
     }
 
@@ -60,11 +66,20 @@ namespace Audio {
 
 bool init()
 {
-    // Law el music mesh mawgooda (aw mafeesh sound device), el game yeshta3'al men 3'eer sot
-    s_ready = openSound("music_jazz.wav", "music", 300);
-    if (!s_ready) {
-        std::cerr << "Audio: off (run scripts/generate_audio.py if assets/audio is missing)\n";
-        return false;
+    // Prefer a custom track and keep the bundled jazz as a fallback.
+    for (const char* file : {"background.mp3", "background.wav", "music_jazz.wav"}) {
+        const std::string path = std::string("assets/audio/") + file;
+        if (GetFileAttributesA(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+            continue;
+        if (!openSound(file, "music", MUSIC_VOLUME))
+            continue;
+        // Start once so switching rooms keeps the current playback position.
+        if (send("play music repeat")) {
+            s_musicReady = true;
+            std::cout << "Background music: " << file << '\n';
+            break;
+        }
+        send("close music");
     }
 
     for (int i = 0; i < STEP_SOUNDS; ++i)
@@ -92,8 +107,8 @@ bool init()
             s_callSec = ms / 1000.0f;
     }
 
-    // Light jazz throughout the game
-    send("play music repeat");
+    if (!s_ready)
+        return false;
     std::cout << "Audio: ready (911 call " << s_callSec << " s)\n";
     return true;
 }
@@ -103,6 +118,7 @@ void shutdown()
     if (s_ready)
         send("close all");
     s_ready = false;
+    s_musicReady = false;
     s_scene2PhoneRingPlaying = false;
 }
 
@@ -111,13 +127,13 @@ void update(float deltaTime, bool playerWalking)
     if (!s_ready)
         return;
 
-    // Safety: law el music we2fet (ba3d el loop), nebda2ha tany
+    // Restart the loop if the audio device stops playback.
     s_musicCheckTimer += deltaTime;
-    if (s_musicCheckTimer > 1.0f) {
+    if (s_musicReady && s_musicCheckTimer > 1.0f) {
         s_musicCheckTimer = 0.0f;
         std::string mode;
         if (send("status music mode", &mode) && mode == "stopped")
-            send("play music from 0");
+            send("play music from 0 repeat");
     }
 
     // Footsteps: wa7da kol STEP_INTERVAL wa2t el mashy; awel 5atwa fawran
