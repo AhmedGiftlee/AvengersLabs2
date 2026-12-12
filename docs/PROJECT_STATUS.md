@@ -14,13 +14,19 @@ Last updated: 2026-12-09 (Scene 2 separate props removed; targets incomplete)
 Last updated: 2026-12-09 (fixed camera cutaway implementation and startup validation)
 Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
+## Interaction audio update — 2026-12-12
+
+- Added Scene 1 fan, computer, and door effects; the existing Scene 1 phone audio remains unchanged.
+- Added Scene 2 proximity ringing, the supplied phone scream trimmed to exactly five seconds, and drawer, paper, and chair effects.
+- The new WAV assets and the C++ audio utility are in the repository. Debug x64 and Release x64 builds pass; Debug reports the existing LNK4098 warning.
+- Live audibility and ring start/stop behavior still need manual playback in Visual Studio.
 ## Latest collision verification — 2026-12-11
 
 - `reception_cube_001` now has seven transformed counter-section AABBs instead of one room-filling object AABB. Ahmed's follow-up log identified `reception_cube_001#south_back` as a second overbroad box at player `(-8.25859,-1,-4.54974)`. The OBJ has no faces across local X `-2.640270..-1.052072` there; two separate south-back boxes leave a 1.588-unit opening. Production P24 walks from Ahmed's exact logged position through it, beside the chair, and back; P25 still blocks the adjacent solid section. Ahmed's next screenshot identified the front-side gap between `south_front` and `center` as nonwalkable. A front bridge now blocks that gap from both directions (P26). The intended south-back route and interior phone/monitor approach remain passable.
 - The two imported Scene 1 waiting-chair groups now use one box per physical row. Their measured strips beside the tables pass production route tests. Scene 2 uses the tracked Dr Room GLB with 51 split nodes; `dr_room_node_11` now uses its two mesh bounds. Vertical overlap lets the player walk beneath the overhead part while the box remains for camera collision. A route beside the furniture and floor under that overhead part pass; the operating furniture still blocks forward movement.
 - Player settings remain radius `0.28`, height `1.70`, skin `0.02`, maximum substep `0.12`; effective XZ collision width is `0.52`. The loaded Detective is X `1.225` (including arms/clothing), Y `1.800`, Z `0.442`, so the body collision footprint is reasonable without shrinking it. No camera collision code or scene layout was changed.
 - Debug x64 and Release x64 **builds PASS** with the vcxproj's v143 toolset, both in isolated probe outputs and the normal Visual Studio outputs. Debug reports the existing `LNK4098`; Release has no warnings. Both isolated executables started with OpenGL 4.3; model, lighting and UI shaders linked; all startup suites including P01–P26 and camera C01–C10 passed. Scene 1 and the tracked Dr Room both loaded.
-- Interactive visual walking, camera feel, doorway approach, and scene switching are **pending Ahmed's Visual Studio acceptance**. The current hidden-window startup tests verify geometry and routes but do not establish visual acceptance. Scene 2 has no configured E interactions in this branch.
+- Interactive visual walking, camera feel, doorway approach, and scene switching are **pending Ahmed's Visual Studio acceptance**. The current hidden-window startup tests verify geometry and routes but do not establish visual acceptance. The Dr Room has four configured E interactives; their audio behavior is documented in the audio verification entry below.
 - No commit or push was made.
 
 ## Latest verified integration — 2026-12-11
@@ -42,7 +48,7 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 - That local GLB is not in Git. A clean clone uses the tracked combined fallback room, so it does not reproduce the 51 separate local nodes unless the model is supplied locally.
 - Debug x64 and Release x64 rebuilt successfully on 2026-12-10 to isolated output folders because the normal Debug executable was already in use. Debug reports the known GLFW `LNK4098` CRT warning; Release is clean. Both executables started with OpenGL 4.3, linked the model/lighting/UI shaders, loaded Scene 1 and the local Scene 2 asset, and passed all existing startup suites.
 - Scene 1's default perspective startup view appeared blank during the visual check, while its Top view displayed the room. Camera/startup framing is outside Mohamed's lighting and Scene 2 scope and needs Ahmed's review.
-- No Scene 2 interactions were added; those remain with Youssef under the team division. No commit or push was made.
+- Yousef configured four Scene 2 interactions: the handset, paper, chair, and drawer. No commit or push was made.
 
 ## What exists
 

@@ -53,7 +53,13 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 
 ### Game audio (assets/audio/)
 
-- Synthesized by `scripts/generate_audio.py`; no third-party recordings or samples are used.
+- Most existing game audio is synthesized by `scripts/generate_audio.py`.
+- `computer_typing.wav`, `door_creak.wav`, `chair_roll.wav`, `paper_rustle.wav` and `drawer_slide.wav` are mono WAV conversions made by the C++ utility `scripts/generate_interaction_audio.cpp` from the checked-in MP3 previews in `assets/audio/source/`.
+- Computer recording: “computer keyboard, few keystrokes 2” by FOSSarts, [Freesound sound 740436](https://freesound.org/people/FOSSarts/sounds/740436/), CC0.
+- Door recording: “Edit suite door creak cropped” by stib, [Freesound sound 825504](https://freesound.org/people/stib/sounds/825504/), CC0.
+- Chair recording: “10 Office chair - slip in to office table” by 16HPanskaBenda_Jonas, [Freesound sound 503634](https://freesound.org/people/16HPanskaBenda_Jonas/sounds/503634/), CC0.
+- Paper recording: “Pickup_Note_02.wav” by scholzi982, [Freesound sound 566188](https://freesound.org/people/scholzi982/sounds/566188/), CC0.
+- Drawer recording: “solid wood armoire bottom drawer opening 1” by FOSSarts, [Freesound sound 740188](https://freesound.org/people/FOSSarts/sounds/740188/), CC0.
 - `call_911.wav` contains speech produced by the Windows built-in text-to-speech voice (Microsoft Zira via `System.Speech`), filtered to sound like a phone line.
 - Playback uses the Windows MCI API (`winmm.lib`), part of the Windows SDK.
 

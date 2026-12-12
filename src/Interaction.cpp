@@ -92,6 +92,38 @@ void hideBodyBehindCamera(PlayerState& player, const FocusCameraPose& pose)
                     + back * BODY_BEHIND_CAMERA;
 }
 
+// Play one effect for each existing interactable action.
+void playInteractionSound(AnimationType type)
+{
+    switch (type) {
+    case AnimationType::DoorCreak: Audio::playDoorCreak(); break;
+    case AnimationType::MonitorPower: Audio::playComputerTyping(); break;
+    case AnimationType::FanSwitch: Audio::playFanSwitch(); break;
+    case AnimationType::HauntedPhone: Audio::playScene2PhoneScream(); break;
+    case AnimationType::DrawerOpen: Audio::playDrawerSlide(); break;
+    case AnimationType::PaperPickup: Audio::playPaperRustle(); break;
+    case AnimationType::ChairSpin: Audio::playChairRoll(); break;
+    default: break;
+    }
+}
+
+// Keep the Scene 2 ring within the phone object's configured interaction range.
+void updateScene2PhoneRing(const AppState& app, const SceneInfo& scene)
+{
+    bool closeToPhone = false;
+    if (app.activeScene == SceneId::Scene2 && scene.id == SceneId::Scene2 && !app.interaction.active) {
+        for (const SceneObject& object : scene.objects) {
+            if (object.id == InteractiveProps::PHONE2_HANDSET_ID) {
+                glm::vec3 offset = object.basePosition - app.player.position;
+                offset.y = 0.0f;
+                closeToPhone = glm::length(offset) <= object.interactionRange;
+                break;
+            }
+        }
+    }
+    Audio::updateScene2PhoneRing(closeToPhone);
+}
+
 } // namespace
 
 namespace Interaction {
@@ -164,6 +196,7 @@ void tryStart(AppState& app, SceneInfo& scene)
     app.interaction.objectIndex = index;
     app.interaction.elapsedSec = 0.0f;
     app.interaction.activeType = object.animationType;
+    playInteractionSound(object.animationType);
     app.interaction.progress = 0.0f;
     app.interaction.holding = false;
     app.interaction.releasing = false;
@@ -243,6 +276,7 @@ bool isActive(const AppState& app)
 
 void updatePrompt(AppState& app, SceneInfo& scene, float timeSec)
 {
+    updateScene2PhoneRing(app, scene);
     app.interaction.prompt.clear();
     if (isScareRunning(app))
         return;

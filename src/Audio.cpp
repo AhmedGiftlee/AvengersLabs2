@@ -17,6 +17,7 @@ namespace {
     float s_stepTimer = 0.0f;
     int s_nextStep = 0;
     float s_musicCheckTimer = 0.0f;
+    bool s_scene2PhoneRingPlaying = false;
 
     const float STEP_INTERVAL = 0.42f; // seconds between footsteps while walking
     const int STEP_SOUNDS = 3;
@@ -74,6 +75,14 @@ bool init()
     openSound("scream.wav", "scream", 1000);
     openSound("interact_chime.wav", "chime", 600);
     openSound("swoosh.wav", "swoosh", 800);
+    openSound("fan_switch.wav", "fan_switch", 550);
+    openSound("computer_typing.wav", "computer_typing", 600);
+    openSound("door_creak.wav", "door_creak", 600);
+    openSound("scene2_phone_ring.wav", "scene2_phone_ring", 450);
+    openSound("scene2_phone_scream.wav", "scene2_phone_scream", 1000);
+    openSound("drawer_slide.wav", "drawer_slide", 500);
+    openSound("paper_rustle.wav", "paper_rustle", 500);
+    openSound("chair_roll.wav", "chair_roll", 500);
 
     // El scare byestanna tool el call sound bel zabt
     std::string length;
@@ -94,6 +103,7 @@ void shutdown()
     if (s_ready)
         send("close all");
     s_ready = false;
+    s_scene2PhoneRingPlaying = false;
 }
 
 void update(float deltaTime, bool playerWalking)
@@ -123,6 +133,18 @@ void update(float deltaTime, bool playerWalking)
     }
 }
 
+void updateScene2PhoneRing(bool closeToPhone)
+{
+    if (!s_ready || closeToPhone == s_scene2PhoneRingPlaying)
+        return;
+
+    s_scene2PhoneRingPlaying = closeToPhone;
+    if (closeToPhone)
+        send("play scene2_phone_ring from 0 repeat");
+    else
+        send("stop scene2_phone_ring");
+}
+
 void playDigit(int digit)
 {
     if (digit >= 0 && digit <= 9)
@@ -134,5 +156,12 @@ float callLengthSec() { return s_callSec; }
 void playScream() { playFromStart("scream"); }
 void playInteractChime() { playFromStart("chime"); }
 void playSwoosh() { playFromStart("swoosh"); }
+void playFanSwitch() { playFromStart("fan_switch"); }
+void playComputerTyping() { playFromStart("computer_typing"); }
+void playDoorCreak() { playFromStart("door_creak"); }
+void playScene2PhoneScream() { playFromStart("scene2_phone_scream"); }
+void playDrawerSlide() { playFromStart("drawer_slide"); }
+void playPaperRustle() { playFromStart("paper_rustle"); }
+void playChairRoll() { playFromStart("chair_roll"); }
 
 } // namespace Audio

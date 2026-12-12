@@ -107,7 +107,7 @@ Smoke-model / stub environment unless noted. Ahmed completed manual VS acceptanc
 
 ## Interactions (×8)
 
-No Dr Room nodes currently have E interactions configured; the four-interaction target is still pending with Youssef under the team split.
+Yousef configured four Dr Room E interactives: the handset, paper, chair, and drawer. Their interaction tests remain listed below.
 
 | ID | Test | Expected | Result |
 |----|------|----------|--------|
@@ -185,7 +185,7 @@ No Dr Room nodes currently have E interactions configured; the four-interaction 
 | P11–P15 synthetic compound, widths, diagonal, no coarse reception | **PASS** both |
 | P16–P17 loaded Scene 1 north-front entry/exit and solid counter | **PASS** both |
 | P18–P19 loaded Scene 2 Dr Room route and solid operating furniture | **PASS** both; tracked 51-node GLB |
-| P20 all four Scene 1 production interactions from reachable positions | **PASS** both; Scene 2 has no configured E interactions |
+| P20 all four Scene 1 production interactions from reachable positions | **PASS** both; Scene 2 has four configured interactives (phone, paper, chair, drawer), with manual interaction testing pending |
 | P21 both waiting chair/table strips | **PASS** both |
 | P22 floor under Dr Room node 11 overhead mesh | **PASS** both |
 | P23 real Scene 1 spawn to receptionist chair via front entrance | **PASS** isolated Debug and Release |
@@ -218,3 +218,14 @@ No Dr Room nodes currently have E interactions configured; the four-interaction 
 | Release x64 rebuild + startup suites | **PASS**; no warnings |
 | Scene 1 visual | **PASS** — Detective visible in the waiting room |
 | Scene 2 visual | **Pending** — automation key input did not switch the visible app; direct manual view remains to confirm framing and textures |
+
+## Interaction audio — 2026-12-12
+
+| Check | Result |
+|-------|--------|
+| C++ interaction audio utility compiles with Visual Studio 2026 | **PASS** |
+| Eight new WAV assets are mono, 22050 Hz, 16-bit PCM | **PASS** |
+| Scene 2 phone scream duration | **PASS** — exactly 5.00 seconds from the supplied MP4 |
+| Debug x64 project build | **PASS** — existing LNK4098 warning |
+| Release x64 project build | **PASS** |
+| Audible effects and proximity ring in the running app | **Pending manual Visual Studio playback** |
