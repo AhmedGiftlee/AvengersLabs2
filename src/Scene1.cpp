@@ -1,6 +1,8 @@
 #include "Scene1.h"
 #include "InteractiveProps.h"
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -91,6 +93,46 @@ bool loadParts(LoadedScene& scene)
 }
 
 // Yousef: extra imported props for the Scene 1 interactions (CC0, Grab3D).
+// Yousef fix: in the source OBJ, the room-side faces of the wall's top band (y > 2.7)
+// are inside-out (their normals point out of the room). On the east wall that made them
+// catch the blue moonlight from the +X windows, showing a bright blue strip under the ceiling.
+// Here every top-band wall face is turned to face the room centre, like the rest of the wall.
+void fixWallTopBandNormals(LoadedScene& scene)
+{
+    for (const SceneObject& object : scene.info.objects) {
+        if (object.id != "wall_cube_008" || object.modelIndex < 0)
+            continue;
+        const glm::vec3 roomCenter = object.basePosition; // wall part is centred on the room
+        int flipped = 0;
+        for (Mesh& mesh : scene.models[object.modelIndex]->meshes) {
+            std::vector<bool> flip(mesh.vertices.size(), false);
+            for (size_t t = 0; t + 2 < mesh.indices.size(); t += 3) {
+                const Vertex& a = mesh.vertices[mesh.indices[t]];
+                const Vertex& b = mesh.vertices[mesh.indices[t + 1]];
+                const Vertex& c = mesh.vertices[mesh.indices[t + 2]];
+                const float minY = std::min(a.Position.y, std::min(b.Position.y, c.Position.y))
+                                 + object.basePosition.y;
+                const glm::vec3 normal = a.Normal + b.Normal + c.Normal;
+                // Only vertical faces of the band right under the ceiling
+                if (minY < 2.7f || std::fabs(normal.y) > 0.5f * glm::length(normal))
+                    continue;
+                // Hena bnshoof el face bybos le gowa el room wala le bara
+                glm::vec3 toCenter = roomCenter - (object.basePosition + (a.Position + b.Position + c.Position) / 3.0f);
+                toCenter.y = 0.0f;
+                if (glm::dot(normal, toCenter) < 0.0f) {
+                    flip[mesh.indices[t]] = flip[mesh.indices[t + 1]] = flip[mesh.indices[t + 2]] = true;
+                    ++flipped;
+                }
+            }
+            for (size_t i = 0; i < mesh.vertices.size(); ++i)
+                if (flip[i])
+                    mesh.vertices[i].Normal = -mesh.vertices[i].Normal;
+            mesh.updateVertexData();
+        }
+        std::cout << "Scene1: turned " << flipped << " wall top-band faces to face the room\n";
+    }
+}
+
 bool addPropModel(LoadedScene& scene, const std::string& id, const std::string& path,
                   const glm::vec3& position, float yawDeg, float scale)
 {
@@ -137,6 +179,7 @@ bool load(LoadedScene& out)
         return false;
     if (!loadParts(out))
         return false;
+    fixWallTopBandNormals(out);
     SceneSystem::loadPlayerModel(out);
     InteractiveProps::splitCeilingFans(out);
     InteractiveProps::splitPhoneHandset(out, InteractiveProps::PHONE_BASE_ID,
