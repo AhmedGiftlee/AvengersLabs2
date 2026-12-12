@@ -85,6 +85,9 @@ struct SceneObject {
     bool skipHorrorMotion = false;
     // Name shown in "PRESS E TO INTERACT WITH ..." (uppercase, e.g. "THE DOOR").
     std::string interactName;
+    // Side the player must stand on to use this object (XZ direction from the object).
+    // Zero = any side. Example: reception phone/computer = (-1,0,0) = behind the desk.
+    glm::vec3 useFromSide{0.0f};
 };
 
 struct DirLightData {
