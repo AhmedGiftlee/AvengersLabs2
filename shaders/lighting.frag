@@ -1,8 +1,4 @@
 #version 430 core
-// ====================================================================================
-//  lighting.frag  —  [LIGHT] Phong lighting: directional + point + spot, textures, tint
-//  [HORROR] colours come from Lighting.cpp   [CAMERA] cutaway discards walls in Top/Front/Side
-// ====================================================================================
 // Foundation lighting fragment shader.
 // Combines Lab 5 CalcDirLight / CalcPointLight / CalcSpotLight with Lab 4 Mesh
 // sampler naming (material.texture_diffuse1 / material.texture_specular1).

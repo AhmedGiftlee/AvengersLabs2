@@ -1,4 +1,3 @@
-// [LIGHT] [HORROR] Lights — see Lighting.cpp.
 #ifndef AVENGERS_LIGHTING_H
 #define AVENGERS_LIGHTING_H
 

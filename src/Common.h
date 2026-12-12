@@ -1,9 +1,3 @@
-// ====================================================================================
-//  Common.h  —  SHARED DATA TYPES used by every file
-//  [STATE] AppState = the whole game state. [ANIM] AnimationType = list of object animations.
-//  [INTERACT] SceneObject = one drawable object + its interaction settings (range, angle, camera).
-//  [LIGHT] DirLightData / PointLightData / SpotLightData = light values sent to the shader.
-// ====================================================================================
 #ifndef AVENGERS_COMMON_H
 #define AVENGERS_COMMON_H
 

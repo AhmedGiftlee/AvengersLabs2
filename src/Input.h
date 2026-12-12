@@ -1,4 +1,3 @@
-// [KEYS] [MOVE] Keyboard — see Input.cpp.
 #ifndef AVENGERS_INPUT_H
 #define AVENGERS_INPUT_H
 

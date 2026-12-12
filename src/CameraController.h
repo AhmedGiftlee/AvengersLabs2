@@ -1,4 +1,3 @@
-// [CAMERA] [HORROR] Cameras + shake settings — see CameraController.cpp.
 #ifndef AVENGERS_CAMERA_CONTROLLER_H
 #define AVENGERS_CAMERA_CONTROLLER_H
 

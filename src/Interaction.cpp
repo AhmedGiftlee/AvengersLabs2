@@ -1,8 +1,3 @@
-// ====================================================================================
-//  Interaction.cpp  —  THE E KEY                                              (Yousef)
-//  [INTERACT] can the player use an object (range + angle + side), start, update, reset, prompt
-//  [911] phone digits + the 911 scare   [AUDIO] sound for each interaction
-// ====================================================================================
 #include "Interaction.h"
 #include "Animation.h"
 #include "CameraController.h"
@@ -37,10 +32,8 @@ FocusCameraPose focusPoseFor(const SceneObject& object)
 
 // Shared ending for normal finish and cancel:
 // reset object -> release override -> restore previous camera mode -> clear state.
-// ====================================================================================
-//  [INTERACT] RESET AFTER AN INTERACTION
-//  Object back to its start state, camera back to normal navigation, player back to where he stood.
-// ====================================================================================
+// [INTERACT] Runs when an interaction ends: the object goes back to how it started, the camera
+// goes back to normal navigation and the player goes back to the spot he was standing on.
 void finishInteraction(AppState& app, SceneInfo& scene)
 {
     // Hena bn3mel reset lel object ba3d el animation
@@ -143,11 +136,10 @@ void updateScene2PhoneRing(const AppState& app, const SceneInfo& scene)
 
 namespace Interaction {
 
-// ====================================================================================
-//  [INTERACT] CAN THE PLAYER USE AN OBJECT?  distance <= interactionRange
-//  + facing angle <= viewAngleThresholdDeg + (optional) standing on useFromSide. Nearest one wins.
-//  Used by the E key AND by the prompt, so the prompt only shows when E will work.
-// ====================================================================================
+// [INTERACT] Can the player use an object? He must be within interactionRange, facing it within
+// viewAngleThresholdDeg, and (for the reception phone/computer) on the useFromSide side.
+// If more than one object passes, the nearest one wins. The E key and the prompt both use this,
+// so the prompt only appears when pressing E will actually work.
 int findNearestEligible(const SceneInfo& scene, const PlayerState& player)
 {
     const glm::vec3 forward = Player::forwardXZ(player);
@@ -194,10 +186,9 @@ int findNearestEligible(const SceneInfo& scene, const PlayerState& player)
     return bestIndex;
 }
 
-// ====================================================================================
-//  [INTERACT] E PRESSED: start an interaction (or put back a held phone / paper / drawer)
-//  Saves the camera + player, moves the camera to the object close-up, plays the sound.
-// ====================================================================================
+// [INTERACT] E was pressed: start the nearest usable interaction, or put back a phone / paper /
+// drawer that is being held. We save the camera and player, move the camera to the close-up
+// and play the object's sound.
 void tryStart(AppState& app, SceneInfo& scene)
 {
     // Wa2t el 911 call / el message, E ma7sabsh (mayenfa3sh ye2fel el phone)
@@ -248,10 +239,8 @@ void tryStart(AppState& app, SceneInfo& scene)
     hideBodyBehindCamera(app.player, pose);
 }
 
-// ====================================================================================
-//  [INTERACT] [ANIM] EVERY FRAME: advance the animation
-//  Normal objects play once then reset. holdUntilKeyPressed objects stop at the end until E again.
-// ====================================================================================
+// [INTERACT] [ANIM] Every frame we move the animation forward. Normal objects play once and then
+// reset; holdUntilKeyPressed objects (phone, paper, drawer, monitor) stop at the end until E again.
 void update(AppState& app, SceneInfo& scene, float deltaTime)
 {
     if (!app.interaction.active)
@@ -310,9 +299,7 @@ bool isActive(const AppState& app)
     return app.interaction.active;
 }
 
-// ====================================================================================
-//  [UI] [INTERACT] "PRESS E TO INTERACT WITH ..." PROMPT + soft glow on that object
-// ====================================================================================
+// [UI] [INTERACT] Decides the "PRESS E TO INTERACT WITH ..." text and makes that object glow softly.
 void updatePrompt(AppState& app, SceneInfo& scene, float timeSec)
 {
     updateScene2PhoneRing(app, scene);
@@ -356,19 +343,17 @@ bool isPhoneOpen(const AppState& app)
     return app.interaction.active && app.interaction.activeType == AnimationType::PhonePickup;
 }
 
-// ====================================================================================
-//  [911] [PHONE] SCENE 1 PHONE KEYPAD: 0-9 dial, Backspace delete, Enter call
-//  Enter on 911 starts the scare; any other number shows "PHONE IS BLOCKED NOW".
-// ====================================================================================
+// [911] [PHONE] The Scene 1 phone keypad: 0-9 type a digit, Backspace deletes, Enter calls.
+// Calling 911 starts the scare; any other number just shows "PHONE IS BLOCKED NOW".
 void processPhoneKeys(GLFWwindow* window, AppState& app)
 {
     // Bn-update el edge state kol frame 7atta law el phone ma2fool,
     // 3ashan zorar mados abl ma nerfa3 el phone mayet7esebsh.
     bool digitPressed[10] = {};
-    for (int d = 0; d < 10; ++d) {
-        const bool down = glfwGetKey(window, GLFW_KEY_0 + d) == GLFW_PRESS
-                       || glfwGetKey(window, GLFW_KEY_KP_0 + d) == GLFW_PRESS;
-        digitPressed[d] = keyEdge(down, s_digitWasDown[d]);
+    for (int digit = 0; digit < 10; ++digit) {
+        const bool down = glfwGetKey(window, GLFW_KEY_0 + digit) == GLFW_PRESS
+                       || glfwGetKey(window, GLFW_KEY_KP_0 + digit) == GLFW_PRESS;
+        digitPressed[digit] = keyEdge(down, s_digitWasDown[digit]);
     }
     const bool backspacePressed =
         keyEdge(glfwGetKey(window, GLFW_KEY_BACKSPACE) == GLFW_PRESS, s_backspaceWasDown);
@@ -382,8 +367,8 @@ void processPhoneKeys(GLFWwindow* window, AppState& app)
         return;
 
     InteractionState& phone = app.interaction;
-    for (int d = 0; d < 10; ++d) {
-        if (!digitPressed[d])
+    for (int digit = 0; digit < 10; ++digit) {
+        if (!digitPressed[digit])
             continue;
         // Ba3d "blocked" ay rakam gdeed bybda2 number gdeed
         if (phone.phoneCallBlocked) {
@@ -391,9 +376,9 @@ void processPhoneKeys(GLFWwindow* window, AppState& app)
             phone.phoneCallBlocked = false;
         }
         if (phone.phoneDigits.size() < MAX_PHONE_DIGITS)
-            phone.phoneDigits += static_cast<char>('0' + d);
+            phone.phoneDigits += static_cast<char>('0' + digit);
         // Kol rakam leeh beep (DTMF tone zay el telefon el 7a2y2y)
-        Audio::playDigit(d);
+        Audio::playDigit(digit);
     }
 
     if (backspacePressed && !phone.phoneDigits.empty()) {
@@ -419,11 +404,10 @@ bool isScareRunning(const AppState& app)
     return app.scare.stage == 1 || app.scare.stage == 2;
 }
 
-// ====================================================================================
-//  [911] [HORROR] THE 911 SCARE  (timings: SCARE_MESSAGE_SEC / SCARE_HORROR_SEC at the top)
-//  stage 1 call sound -> stage 2 monitor "YOU SHOULDN'T HAVE DONE THAT" + shake + scream
-//  -> stage 3 horror mode for 5 s -> back to normal.
-// ====================================================================================
+// [911] [HORROR] The 911 scare in three stages: first the call sound plays, then the camera looks
+// at the monitor which shakes and shows "YOU SHOULDN'T HAVE DONE THAT" with a scream, and then
+// horror mode turns on for 5 seconds before everything goes back to normal.
+// The timings are SCARE_MESSAGE_SEC and SCARE_HORROR_SEC at the top of this file.
 void updateScare(AppState& app, SceneInfo& scene1, float deltaTime)
 {
     ScareState& scare = app.scare;
@@ -469,13 +453,13 @@ void updateScare(AppState& app, SceneInfo& scene1, float deltaTime)
     if (scare.stage == 2) {
         // Stage 2: el monitor byetraza3 gamed (violent shake) w 3aleh el message
         SceneObject& monitor = scene1.objects[monitorIndex];
-        const float t = scare.timer;
-        monitor.animPositionOffset = glm::vec3(0.03f * std::sin(t * 53.0f),
-                                               0.02f * std::sin(t * 71.0f + 1.0f),
-                                               0.03f * std::cos(t * 61.0f));
-        monitor.animRotationOffsetDeg = glm::vec3(3.0f * std::sin(t * 67.0f),
-                                                  4.0f * std::sin(t * 43.0f),
-                                                  5.0f * std::cos(t * 59.0f));
+        const float time = scare.timer;
+        monitor.animPositionOffset = glm::vec3(0.03f * std::sin(time * 53.0f),
+                                               0.02f * std::sin(time * 71.0f + 1.0f),
+                                               0.03f * std::cos(time * 61.0f));
+        monitor.animRotationOffsetDeg = glm::vec3(3.0f * std::sin(time * 67.0f),
+                                                  4.0f * std::sin(time * 43.0f),
+                                                  5.0f * std::cos(time * 59.0f));
         if (scare.timer < SCARE_MESSAGE_SEC)
             return;
 

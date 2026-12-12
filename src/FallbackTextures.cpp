@@ -1,6 +1,3 @@
-// ====================================================================================
-//  FallbackTextures.cpp  —  [MODEL] magenta = missing texture, grey = default specular
-// ====================================================================================
 #include "FallbackTextures.h"
 
 #include <glad/glad.h>
@@ -9,13 +6,13 @@ namespace {
     unsigned int s_specular = 0;
     unsigned int s_missingDiffuse = 0;
 
-    unsigned int makeSolidRgba(unsigned char r, unsigned char g, unsigned char b, unsigned char a)
+    unsigned int makeSolidRgba(unsigned char r, unsigned char g, unsigned char b, unsigned char alpha)
     {
         unsigned int id = 0;
         glGenTextures(1, &id);
         glBindTexture(GL_TEXTURE_2D, id);
-        unsigned char px[] = { r, g, b, a };
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, px);
+        unsigned char pixel[] = { r, g, b, alpha };
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixel);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
         glBindTexture(GL_TEXTURE_2D, 0);

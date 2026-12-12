@@ -1,4 +1,3 @@
-// [SCENE1] Waiting room — see Scene1.cpp.
 #ifndef AVENGERS_SCENE1_H
 #define AVENGERS_SCENE1_H
 

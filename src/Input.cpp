@@ -1,7 +1,3 @@
-// ====================================================================================
-//  Input.cpp  —  KEYBOARD                                                    (Ahmed)
-//  [MOVE] WASD walk + arrow keys look (held keys)   [KEYS] 1/2 scenes, H horror, E, L, F1-F4 (one press)
-// ====================================================================================
 #include "Input.h"
 #include "Player.h"
 #include "CameraController.h"
@@ -29,10 +25,8 @@ namespace {
 
 namespace Input {
 
-// ====================================================================================
-//  [KEYS] [SCENE1] [SCENE2] SWITCH SCENE (keys 1 / 2)
-//  Cancels any interaction, then puts the player at the new scene spawn point.
-// ====================================================================================
+// [KEYS] [SCENE1] [SCENE2] Keys 1 and 2 switch scenes. First we cancel any interaction that is
+// running, then we put the player at the spawn point of the new scene.
 void switchScene(AppState& state, SceneId id)
 {
     // Law el player 8ayar el scene, bn3mel cancel lel interaction + release override
@@ -59,11 +53,9 @@ void switchScene(AppState& state, SceneId id)
     // previousPerspective / horrorEnabled intentionally preserved.
 }
 
-// ====================================================================================
-//  [MOVE] HELD KEYS: WASD walking (facing-relative) + ARROW KEYS looking
-//  turnSpeedDeg = how fast the arrows turn. Walking speed is PlayerState::moveSpeed (Common.h).
-//  Walking goes through Collision::movePlayer so walls/furniture block the player.
-// ====================================================================================
+// [MOVE] Keys you hold down: WASD walks relative to where the player faces, the arrows turn and
+// look up/down. turnSpeedDeg is how fast the arrows turn; walking speed is PlayerState::moveSpeed.
+// Walking goes through Collision::movePlayer so walls and furniture stop the player.
 void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bounds)
 {
     // Hena bn7aded el direction el player basess feha (XZ only — pitch does not fly)
@@ -99,10 +91,8 @@ void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bou
     Player::clampToBounds(state.player, bounds);
 }
 
-// ====================================================================================
-//  [KEYS] ONE-PRESS KEYS: E interact, L light intensity, 1/2 scenes, H horror, F1-F4 views
-//  To change a key: replace the GLFW_KEY_... in the matching line below.
-// ====================================================================================
+// [KEYS] Keys that act once per press (E, L, 1/2, H, F1-F4). Holding them does not repeat.
+// To use a different key, just change the GLFW_KEY_... in the matching line.
 void processEdgeTriggered(GLFWwindow* window, AppState& state)
 {
     auto edge = [](bool down, bool& wasDown) {

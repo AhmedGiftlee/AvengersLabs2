@@ -1,8 +1,3 @@
-// ====================================================================================
-//  Scene.cpp  —  SHARED SCENE SYSTEM                              (Mostafa / Mohamed)
-//  [DRAW] drawObject = model matrix (translate, rotate, scale) for every object
-//  [PLAYER] loadPlayerModel = Detective player model   [SCENE1] [SCENE2] spawn points + walk bounds
-// ====================================================================================
 #include "Scene.h"
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -23,25 +18,23 @@ namespace SceneSystem {
 LoadedScene& scene1() { return g_scene1; }
 LoadedScene& scene2() { return g_scene2; }
 
-// ====================================================================================
-//  [DRAW] [ANIM] DRAW ONE OBJECT
-//  Model matrix = base transform + animation offsets (+ fan spin). Order: translate, rotate Y, X, Z, scale.
-// ====================================================================================
+// [DRAW] [ANIM] Draws one object. Its model matrix is the base transform plus the animation
+// offsets (and the fan spin), applied in this order: translate, rotate Y, X, Z, then scale.
 void drawObject(Shader& shader, Model& model, const SceneObject& object)
 {
-    glm::mat4 m(1.0f);
+    glm::mat4 matrix(1.0f);
     const glm::vec3 pos = object.basePosition + object.animPositionOffset;
     // spinAngleDeg = continuous fan spin (Yousef); zero for every other object.
     const glm::vec3 rot = object.baseRotationDeg + object.animRotationOffsetDeg
         + glm::vec3(0.0f, object.spinAngleDeg, 0.0f);
     const glm::vec3 scl = object.baseScale + object.animScaleOffset;
 
-    m = glm::translate(m, pos);
-    m = glm::rotate(m, glm::radians(rot.y), glm::vec3(0.0f, 1.0f, 0.0f));
-    m = glm::rotate(m, glm::radians(rot.x), glm::vec3(1.0f, 0.0f, 0.0f));
-    m = glm::rotate(m, glm::radians(rot.z), glm::vec3(0.0f, 0.0f, 1.0f));
-    m = glm::scale(m, scl);
-    shader.setMat4("model", m);
+    matrix = glm::translate(matrix, pos);
+    matrix = glm::rotate(matrix, glm::radians(rot.y), glm::vec3(0.0f, 1.0f, 0.0f));
+    matrix = glm::rotate(matrix, glm::radians(rot.x), glm::vec3(1.0f, 0.0f, 0.0f));
+    matrix = glm::rotate(matrix, glm::radians(rot.z), glm::vec3(0.0f, 0.0f, 1.0f));
+    matrix = glm::scale(matrix, scl);
+    shader.setMat4("model", matrix);
 
     // Kol object by7ot objectTint beta3o abl el draw — default (1,1,1) = no tint change.
     // Uniform name is objectTint; C++ field is SceneObject::animColor.
@@ -60,10 +53,8 @@ void setActiveScene(SceneId id)
     g_active = id;
 }
 
-// ====================================================================================
-//  [PLAYER] DETECTIVE PLAYER MODEL
-//  Loads Detective.fbx, centres it, puts its feet at the origin and scales it to 1.8 units tall.
-// ====================================================================================
+// [PLAYER] Loads the Detective player model, centres it, puts its feet on the floor and scales
+// it to 1.8 units tall so it matches the rooms.
 void loadPlayerModel(LoadedScene& scene)
 {
     const std::string modelPath =

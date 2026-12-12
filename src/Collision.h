@@ -1,4 +1,3 @@
-// [COLLISION] Walls + furniture blocking — see Collision.cpp.
 #ifndef AVENGERS_COLLISION_H
 #define AVENGERS_COLLISION_H
 

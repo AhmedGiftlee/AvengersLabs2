@@ -1,8 +1,3 @@
-// ====================================================================================
-//  UI.cpp  —  2D OVERLAY                                                    (Ahmed + Yousef)
-//  [UI] the 4 view buttons (F1-F4), status line, pixel font, interaction panels:
-//  "PRESS E" prompt, phone dial panel, "HELP ME PLEASE", hints
-// ====================================================================================
 #include "UI.h"
 
 #include <glad/glad.h>
@@ -59,21 +54,21 @@ namespace {
     void pushQuad(std::vector<UiVertex>& verts,
                   float x0, float y0, float x1, float y1,
                   float u0, float v0, float u1, float v1,
-                  float r, float g, float b, float a)
+                  float r, float g, float b, float alpha)
     {
-        verts.push_back({ x0, y0, u0, v0, r, g, b, a });
-        verts.push_back({ x1, y0, u1, v0, r, g, b, a });
-        verts.push_back({ x1, y1, u1, v1, r, g, b, a });
-        verts.push_back({ x0, y0, u0, v0, r, g, b, a });
-        verts.push_back({ x1, y1, u1, v1, r, g, b, a });
-        verts.push_back({ x0, y1, u0, v1, r, g, b, a });
+        verts.push_back({ x0, y0, u0, v0, r, g, b, alpha });
+        verts.push_back({ x1, y0, u1, v0, r, g, b, alpha });
+        verts.push_back({ x1, y1, u1, v1, r, g, b, alpha });
+        verts.push_back({ x0, y0, u0, v0, r, g, b, alpha });
+        verts.push_back({ x1, y1, u1, v1, r, g, b, alpha });
+        verts.push_back({ x0, y1, u0, v1, r, g, b, alpha });
     }
 
     void pushSolid(std::vector<UiVertex>& verts,
                    float x0, float y0, float x1, float y1,
-                   float r, float g, float b, float a)
+                   float r, float g, float b, float alpha)
     {
-        pushQuad(verts, x0, y0, x1, y1, 0.0f, 0.0f, 0.0f, 0.0f, r, g, b, a);
+        pushQuad(verts, x0, y0, x1, y1, 0.0f, 0.0f, 0.0f, 0.0f, r, g, b, alpha);
     }
 
     const int kGlyphW = 5;
@@ -87,13 +82,13 @@ namespace {
 
     using Glyph = unsigned char[7];
 
-    bool lookupGlyph(char c, Glyph& out)
+    bool lookupGlyph(char character, Glyph& out)
     {
         auto set = [&](unsigned char r0, unsigned char r1, unsigned char r2,
                        unsigned char r3, unsigned char r4, unsigned char r5, unsigned char r6) {
             out[0]=r0; out[1]=r1; out[2]=r2; out[3]=r3; out[4]=r4; out[5]=r5; out[6]=r6;
         };
-        switch (c) {
+        switch (character) {
         case ' ': set(0,0,0,0,0,0,0); return true;
         case '0': set(0x0E,0x11,0x13,0x15,0x19,0x11,0x0E); return true;
         case '1': set(0x04,0x0C,0x04,0x04,0x04,0x04,0x0E); return true;
@@ -144,12 +139,12 @@ namespace {
         }
     }
 
-    int atlasIndexFor(char c)
+    int atlasIndexFor(char character)
     {
-        if (c >= 'a' && c <= 'z')
-            c = static_cast<char>(c - 32);
+        if (character >= 'a' && character <= 'z')
+            character = static_cast<char>(character - 32);
         for (int i = 0; kAtlasChars[i]; ++i)
-            if (kAtlasChars[i] == c)
+            if (kAtlasChars[i] == character)
                 return i;
         return 0;
     }
@@ -161,17 +156,17 @@ namespace {
         std::vector<unsigned char> pixels(static_cast<size_t>(texW * texH), 0);
 
         for (int i = 0; kAtlasChars[i]; ++i) {
-            Glyph g{};
-            lookupGlyph(kAtlasChars[i], g);
+            Glyph glyph{};
+            lookupGlyph(kAtlasChars[i], glyph);
             const int col = i % kAtlasCols;
             const int row = i / kAtlasCols;
-            const int ox = col * kCell;
-            const int oy = row * kCell;
-            for (int gy = 0; gy < kGlyphH; ++gy) {
-                for (int gx = 0; gx < kGlyphW; ++gx) {
-                    if (g[gy] & (1 << (kGlyphW - 1 - gx))) {
-                        const int py = oy + (kGlyphH - 1 - gy);
-                        pixels[static_cast<size_t>(py * texW + (ox + gx))] = 255;
+            const int cellX = col * kCell;
+            const int cellY = row * kCell;
+            for (int glyphRow = 0; glyphRow < kGlyphH; ++glyphRow) {
+                for (int glyphColumn = 0; glyphColumn < kGlyphW; ++glyphColumn) {
+                    if (glyph[glyphRow] & (1 << (kGlyphW - 1 - glyphColumn))) {
+                        const int pixelY = cellY + (kGlyphH - 1 - glyphRow);
+                        pixels[static_cast<size_t>(pixelY * texW + (cellX + glyphColumn))] = 255;
                     }
                 }
             }
@@ -194,30 +189,30 @@ namespace {
 
     float textWidth(const char* text, float scale)
     {
-        const float cw = static_cast<float>(kGlyphW) * scale;
-        int n = static_cast<int>(std::strlen(text));
-        if (n <= 0) return 0.0f;
-        return n * cw + (n - 1) * scale;
+        const float charWidth = static_cast<float>(kGlyphW) * scale;
+        int length = static_cast<int>(std::strlen(text));
+        if (length <= 0) return 0.0f;
+        return length * charWidth + (length - 1) * scale;
     }
 
     void pushText(std::vector<UiVertex>& verts, float x, float y, float scale,
-                  const char* text, float r, float g, float b, float a)
+                  const char* text, float r, float g, float b, float alpha)
     {
-        const float cw = static_cast<float>(kGlyphW) * scale;
-        const float ch = static_cast<float>(kGlyphH) * scale;
+        const float charWidth = static_cast<float>(kGlyphW) * scale;
+        const float charHeight = static_cast<float>(kGlyphH) * scale;
         const float atlasW = static_cast<float>(kAtlasCols * kCell);
         const float atlasH = static_cast<float>(kAtlasRows * kCell);
         float cursor = x;
-        for (const char* p = text; *p; ++p) {
-            const int idx = atlasIndexFor(*p);
+        for (const char* letter = text; *letter; ++letter) {
+            const int idx = atlasIndexFor(*letter);
             const int col = idx % kAtlasCols;
             const int row = idx / kAtlasCols;
             const float u0 = (col * kCell) / atlasW;
             const float v0 = (row * kCell) / atlasH;
             const float u1 = (col * kCell + kGlyphW) / atlasW;
             const float v1 = (row * kCell + kGlyphH) / atlasH;
-            pushQuad(verts, cursor, y, cursor + cw, y + ch, u0, v0, u1, v1, r, g, b, a);
-            cursor += cw + scale;
+            pushQuad(verts, cursor, y, cursor + charWidth, y + charHeight, u0, v0, u1, v1, r, g, b, alpha);
+            cursor += charWidth + scale;
         }
     }
 
@@ -232,17 +227,16 @@ namespace {
         return scale;
     }
 
-    // ---- Yousef: phone dial panel + monitor hint (drawn while an interaction is open) ----
+    // One line of text in the bottom panel (text, size, colour).
     struct PanelLine {
         std::string text;
         float scale;
         float r, g, b;
     };
 
-    // ====================================================================================
-    //  [UI] [INTERACT] BOTTOM PANEL TEXT: prompt, phone dial, 911 calling, HELP ME PLEASE, hints
-    //  Change a message or its colour/size in the lines.push_back calls below.
-    // ====================================================================================
+    // [UI] [INTERACT] The text panel at the bottom of the screen: the prompt, the phone dial, the 911
+    // call, HELP ME PLEASE and the hints. To change a message, its colour or its size, edit the
+    // lines.push_back calls.
     void pushInteractionPanel(std::vector<UiVertex>& solids, std::vector<UiVertex>& glyphs,
                               const AppState& state, int framebufferWidth)
     {
@@ -303,10 +297,10 @@ namespace {
         // First line at the top of the panel, each line centered.
         float y = y0 + panelH - 12.0f;
         for (const PanelLine& line : lines) {
-            const float h = static_cast<float>(kGlyphH) * line.scale;
-            y -= h;
-            const float w = textWidth(line.text.c_str(), line.scale);
-            const float lineX = x0 + (panelW - w) * 0.5f;
+            const float lineHeight = static_cast<float>(kGlyphH) * line.scale;
+            y -= lineHeight;
+            const float lineWidth = textWidth(line.text.c_str(), line.scale);
+            const float lineX = x0 + (panelW - lineWidth) * 0.5f;
             pushText(glyphs, lineX, y, line.scale, line.text.c_str(),
                      line.r, line.g, line.b, 1.0f);
             y -= 10.0f;
@@ -393,10 +387,10 @@ void computeCameraButtonLayout(int framebufferWidth, int framebufferHeight,
     }
 }
 
-bool glyphRows(char c, unsigned char rows[7])
+bool glyphRows(char character, unsigned char rows[7])
 {
     Glyph glyph{};
-    const bool found = lookupGlyph(c, glyph);
+    const bool found = lookupGlyph(character, glyph);
     for (int i = 0; i < 7; ++i)
         rows[i] = glyph[i];
     return found;
@@ -458,33 +452,32 @@ void processMouse(GLFWwindow* window, AppState& state, int framebufferWidth, int
     if (!edge)
         return;
 
-    double mx = 0.0, my = 0.0;
-    glfwGetCursorPos(window, &mx, &my);
+    double mouseX = 0.0, mouseY = 0.0;
+    glfwGetCursorPos(window, &mouseX, &mouseY);
     int winW = 0, winH = 0;
     glfwGetWindowSize(window, &winW, &winH);
     if (winW <= 0 || winH <= 0)
         return;
 
     // Window → framebuffer (DPI). Same layout helper as draw — hitboxes match rects.
-    const float fbx = static_cast<float>(mx)
+    const float fbx = static_cast<float>(mouseX)
         * (static_cast<float>(framebufferWidth) / static_cast<float>(winW));
     const float fby = static_cast<float>(framebufferHeight)
-        - static_cast<float>(my)
+        - static_cast<float>(mouseY)
         * (static_cast<float>(framebufferHeight) / static_cast<float>(winH));
 
     UiButtonRect buttons[4];
     computeCameraButtonLayout(framebufferWidth, framebufferHeight, buttons);
-    for (const UiButtonRect& b : buttons) {
-        if (fbx >= b.x && fbx <= b.x + b.w && fby >= b.y && fby <= b.y + b.h) {
-            CameraController::applyCameraButton(state, b.id);
+    for (const UiButtonRect& button : buttons) {
+        if (fbx >= button.x && fbx <= button.x + button.w && fby >= button.y && fby <= button.y + button.h) {
+            CameraController::applyCameraButton(state, button.id);
             break;
         }
     }
 }
 
-// ====================================================================================
-//  [UI] DRAW THE OVERLAY: buttons, status line (scene / camera / horror), panels
-// ====================================================================================
+// [UI] Draws the 2D overlay on top of the 3D scene: the 4 view buttons, the status line
+// (scene / camera / horror) and the text panel.
 void draw(const AppState& state, int framebufferWidth, int framebufferHeight)
 {
     if (!s_ready || !s_shader || framebufferWidth <= 0 || framebufferHeight <= 0)
@@ -498,28 +491,28 @@ void draw(const AppState& state, int framebufferWidth, int framebufferHeight)
     solids.reserve(256);
     glyphs.reserve(512);
 
-    for (const UiButtonRect& b : buttons) {
-        const bool active = buttonActive(b.id, state.cameraView);
+    for (const UiButtonRect& button : buttons) {
+        const bool active = buttonActive(button.id, state.cameraView);
         if (active)
-            pushSolid(solids, b.x, b.y, b.x + b.w, b.y + b.h, 0.20f, 0.45f, 0.75f, 0.92f);
+            pushSolid(solids, button.x, button.y, button.x + button.w, button.y + button.h, 0.20f, 0.45f, 0.75f, 0.92f);
         else
-            pushSolid(solids, b.x, b.y, b.x + b.w, b.y + b.h, 0.08f, 0.08f, 0.12f, 0.78f);
+            pushSolid(solids, button.x, button.y, button.x + button.w, button.y + button.h, 0.08f, 0.08f, 0.12f, 0.78f);
 
-        const float t = std::min(2.0f, b.h * 0.08f);
-        const float br = active ? 0.85f : 0.35f;
-        const float bg = active ? 0.95f : 0.40f;
-        const float bb = active ? 1.00f : 0.50f;
-        pushSolid(solids, b.x, b.y, b.x + b.w, b.y + t, br, bg, bb, 1.0f);
-        pushSolid(solids, b.x, b.y + b.h - t, b.x + b.w, b.y + b.h, br, bg, bb, 1.0f);
-        pushSolid(solids, b.x, b.y, b.x + t, b.y + b.h, br, bg, bb, 1.0f);
-        pushSolid(solids, b.x + b.w - t, b.y, b.x + b.w, b.y + b.h, br, bg, bb, 1.0f);
+        const float borderThickness = std::min(2.0f, button.h * 0.08f);
+        const float borderRed = active ? 0.85f : 0.35f;
+        const float borderGreen = active ? 0.95f : 0.40f;
+        const float borderBlue = active ? 1.00f : 0.50f;
+        pushSolid(solids, button.x, button.y, button.x + button.w, button.y + borderThickness, borderRed, borderGreen, borderBlue, 1.0f);
+        pushSolid(solids, button.x, button.y + button.h - borderThickness, button.x + button.w, button.y + button.h, borderRed, borderGreen, borderBlue, 1.0f);
+        pushSolid(solids, button.x, button.y, button.x + borderThickness, button.y + button.h, borderRed, borderGreen, borderBlue, 1.0f);
+        pushSolid(solids, button.x + button.w - borderThickness, button.y, button.x + button.w, button.y + button.h, borderRed, borderGreen, borderBlue, 1.0f);
 
-        const float scale = labelScaleForWidth(b.label, b.w);
-        const float tw = textWidth(b.label, scale);
-        const float th = static_cast<float>(kGlyphH) * scale;
-        const float tx = b.x + (b.w - tw) * 0.5f;
-        const float ty = b.y + (b.h - th) * 0.5f;
-        pushText(glyphs, tx, ty, scale, b.label, 1.0f, 1.0f, 1.0f, 1.0f);
+        const float scale = labelScaleForWidth(button.label, button.w);
+        const float labelWidth = textWidth(button.label, scale);
+        const float labelHeight = static_cast<float>(kGlyphH) * scale;
+        const float labelX = button.x + (button.w - labelWidth) * 0.5f;
+        const float labelY = button.y + (button.h - labelHeight) * 0.5f;
+        pushText(glyphs, labelX, labelY, scale, button.label, 1.0f, 1.0f, 1.0f, 1.0f);
     }
 
     // Optional status — shrink/hide if it would crowd a tiny window.
@@ -540,7 +533,7 @@ void draw(const AppState& state, int framebufferWidth, int framebufferHeight)
     if ((state.interaction.active || !state.interaction.prompt.empty()) && framebufferHeight >= 200)
         pushInteractionPanel(solids, glyphs, state, framebufferWidth);
 
-    // ---- Save every GL state the overlay changes ----
+    // Save every OpenGL setting the overlay changes, so the 3D drawing is not affected next frame.
     GLboolean depthWas = GL_FALSE;
     glGetBooleanv(GL_DEPTH_TEST, &depthWas);
     GLboolean blendWas = GL_FALSE;
@@ -590,7 +583,7 @@ void draw(const AppState& state, int framebufferWidth, int framebufferHeight)
     uploadDraw(solids, 0);
     uploadDraw(glyphs, 1);
 
-    // ---- Restore ----
+    // Put the saved OpenGL settings back.
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, tex0Was);
     glActiveTexture(activeTexWas);

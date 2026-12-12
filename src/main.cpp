@@ -1,28 +1,3 @@
-// =====================================================================================
-//  main.cpp  —  PROGRAM START + GAME LOOP                                   (Ahmed)
-// =====================================================================================
-//  PROJECT MAP — "WHERE DO I EDIT ...?"  Search the [TAG] in the file shown.
-//  Every file uses the same [TAG] comments, so Ctrl+F on a tag finds all related code.
-//
-//  [MOVE]       WASD walking, arrow keys looking, walk speed ....... Input.cpp, Player.cpp
-//  [KEYS]       which key does what (E, 1/2, H, L, F1-F4, Esc) ...... Input.cpp, main.cpp
-//  [CAMERA]     first/third person, Top/Front/Side views, shake .... CameraController.cpp
-//  [COLLISION]  walls, furniture blocking, camera not in walls ..... Collision.cpp
-//  [UI]         on-screen buttons, "PRESS E" prompt, phone panel ... UI.cpp
-//  [LIGHT]      directional/point/spot lights, L intensity ......... Lighting.cpp, lighting.frag
-//  [HORROR]     H key effects: camera shake / red lights / wobble .. CameraController, Lighting, Animation
-//  [SCENE1]     waiting room layout + its 4 interactions ........... Scene1.cpp
-//  [SCENE2]     Dr Room layout, props + its 4 interactions ......... Scene2.cpp
-//  [INTERACT]   E key: range, viewing angle, hold, reset, prompt ... Interaction.cpp
-//  [ANIM]       how each object moves (door, phone, paper, chair ..) Animation.cpp
-//  [PROPS]      split parts, fans, monitor screen, paper text,
-//               blood, drawer tools, ringing phone ................. InteractiveProps.cpp
-//  [911]        Scene 1 911 call scare (call -> message -> horror) .. Interaction.cpp, InteractiveProps.cpp
-//  [AUDIO]      music, footsteps, beeps, scream, chime, swoosh ..... Audio.cpp (+ scripts/generate_audio.py)
-//  [MODEL]      loading .obj/.glb files, textures ................. model.h, mesh.h, Scene.cpp
-//  [PLAYER]     Detective player model, spawn ..................... Scene.cpp, Player.cpp
-//  [DRAW]       drawing every object each frame ................... main.cpp (game loop), Scene.cpp
-// =====================================================================================
 #include <glad/glad.h>
 #include <GLFW/glfw3.h>
 
@@ -61,17 +36,17 @@ struct SceneRenderSetup {
 static SceneRenderSetup g_scene1Render{};
 static SceneRenderSetup g_scene2Render{};
 
-// =====================================================================================
-//  [CAMERA] SCENE SIZE FOR TOP / FRONT / SIDE VIEWS (+ CUTAWAY so walls don't block them)
-// =====================================================================================
+// [CAMERA] The Top / Front / Side views need to know how big each room is so they can fit the
+// whole room on screen. We measure it once at start-up. The cutaway functions below hide the
+// roof or a wall in those views so you can see inside the room.
 static glm::mat4 baseObjectMatrix(const SceneObject& object)
 {
-    glm::mat4 m(1.0f);
-    m = glm::translate(m, object.basePosition);
-    m = glm::rotate(m, glm::radians(object.baseRotationDeg.y), glm::vec3(0.0f, 1.0f, 0.0f));
-    m = glm::rotate(m, glm::radians(object.baseRotationDeg.x), glm::vec3(1.0f, 0.0f, 0.0f));
-    m = glm::rotate(m, glm::radians(object.baseRotationDeg.z), glm::vec3(0.0f, 0.0f, 1.0f));
-    return glm::scale(m, object.baseScale);
+    glm::mat4 matrix(1.0f);
+    matrix = glm::translate(matrix, object.basePosition);
+    matrix = glm::rotate(matrix, glm::radians(object.baseRotationDeg.y), glm::vec3(0.0f, 1.0f, 0.0f));
+    matrix = glm::rotate(matrix, glm::radians(object.baseRotationDeg.x), glm::vec3(1.0f, 0.0f, 0.0f));
+    matrix = glm::rotate(matrix, glm::radians(object.baseRotationDeg.z), glm::vec3(0.0f, 0.0f, 1.0f));
+    return glm::scale(matrix, object.baseScale);
 }
 
 // Measures every vertex once at start-up: the box the fixed views must show + the room shell top.
@@ -134,17 +109,15 @@ static bool hideWholeObjectForCutaway(const AppState& app, const SceneObject& ob
         || (app.cameraView == CameraViewMode::Side && object.id == "windows_cube_012");
 }
 
-// =====================================================================================
-//  [PLAYER] [DRAW] DRAW THE DETECTIVE PLAYER MODEL at the player position, facing his yaw
-// =====================================================================================
+// [PLAYER] [DRAW] Draws the Detective model where the player stands, turned the way he faces.
 static void drawPlayerModel(Shader& shader, LoadedScene& scene, const PlayerState& player)
 {
     if (scene.playerModelIndex < 0 || scene.playerModelIndex >= static_cast<int>(scene.models.size()))
         return;
-    glm::mat4 m = glm::translate(glm::mat4(1.0f), player.position);
+    glm::mat4 matrix = glm::translate(glm::mat4(1.0f), player.position);
     // yawDeg = -90 faces -Z; -yaw - 90 turns the model's front to the walking direction.
-    m = glm::rotate(m, glm::radians(-player.yawDeg - 90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
-    shader.setMat4("model", m);
+    matrix = glm::rotate(matrix, glm::radians(-player.yawDeg - 90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    shader.setMat4("model", matrix);
     shader.setVec3("objectTint", glm::vec3(1.0f));
     scene.models[scene.playerModelIndex]->Draw(shader);
 }
@@ -167,10 +140,8 @@ static bool logShaderStatus(const char* label, const Shader& shader)
     return linked;
 }
 
-// =====================================================================================
-//  [KEYS] ONE-PRESS KEYS EACH FRAME: Esc, 1/2, H, F1-F4 (Input.cpp), mouse buttons (UI.cpp),
-//         L light intensity, E interact, phone digits
-// =====================================================================================
+// [KEYS] Checks the keys that act once per press, every frame: Esc, 1/2, H and F1-F4 (in Input.cpp),
+// mouse clicks on the view buttons (UI.cpp), L for light intensity, E to interact and the phone digits.
 static void processAppInput(GLFWwindow* window, int fbW, int fbH)
 {
     // [KEYS] Esc quits — but not while the Scene 1 phone is up (E hangs up instead).
@@ -188,11 +159,15 @@ static void processAppInput(GLFWwindow* window, int fbW, int fbH)
     Interaction::processPhoneKeys(window, g_app); // [911] digits / Enter / Backspace on the phone
 }
 
+// How to find things in this project: every important part of the code has a [TAG] in its comment,
+// so search for the tag (Ctrl+Shift+F) to jump to it. For example [PAPER] finds the paper's
+// animation, its Scene 2 settings and its text. The tags we use are [MOVE], [KEYS], [CAMERA],
+// [COLLISION], [UI], [LIGHT], [HORROR], [SCENE1], [SCENE2], [INTERACT], [ANIM], [PROPS], [911],
+// [AUDIO], [MODEL], [PLAYER], [DRAW], and one per object: [DOOR], [PHONE], [COMPUTER], [FAN],
+// [PHONE2], [PAPER], [CHAIR], [DRAWER].
 int main()
 {
-    // =================================================================================
-    //  [STARTUP] WINDOW + OPENGL 4.3 CORE
-    // =================================================================================
+    // [STARTUP] Open the window and create an OpenGL 4.3 core context.
     if (!glfwInit()) {
         std::cerr << "Failed to init GLFW\n";
         return -1;
@@ -221,9 +196,7 @@ int main()
     glfwSwapInterval(1);
     std::cout << "OpenGL version: " << glGetString(GL_VERSION) << std::endl;
 
-    // =================================================================================
-    //  [STARTUP] SHADERS + BOTH SCENES + UI + AUDIO
-    // =================================================================================
+    // [STARTUP] Load the shaders, both scenes, the UI and the sounds.
     FallbackTextures::init();
     Shader modelShader("shaders/model.vert", "shaders/model.frag");          // unlit (monitor screen)
     Shader lightingShader("shaders/lighting.vert", "shaders/lighting.frag"); // [LIGHT] everything else
@@ -259,10 +232,8 @@ int main()
     std::cout << "Controls: WASD, arrows, E interact, F1-F4 / buttons, 1/2 scenes, "
                  "L light intensity, H horror mode, Esc quit." << std::endl;
 
-    // =================================================================================
-    //  [LOOP] GAME LOOP — runs once per frame
-    //  order: input -> interactions/animations -> collision + walking -> lights -> draw -> UI
-    // =================================================================================
+    // [LOOP] The game loop runs once per frame in this order: read input, update interactions and
+    // animations, move the player with collision, work out the lights, then draw the scene and the UI.
     float lastFrame = 0.0f;
     SceneId lastAudioScene = g_app.activeScene; // [AUDIO] swoosh when this changes
     while (!glfwWindowShouldClose(window)) {
@@ -272,7 +243,7 @@ int main()
         lastFrame = currentFrame;
         CameraController::setElapsedTime(currentFrame);
 
-        // ---- [LOOP] 1. INPUT (one-press keys) --------------------------------------
+        // [LOOP] Step 1: read the one-press keys (and play the swoosh if the scene changed).
         glfwGetFramebufferSize(window, &fbW, &fbH);
         processAppInput(window, fbW, fbH);
         if (g_app.activeScene != lastAudioScene) { // [AUDIO] swoosh on scene switch (1/2)
@@ -280,7 +251,7 @@ int main()
             lastAudioScene = g_app.activeScene;
         }
 
-        // ---- [LOOP] 2. INTERACTIONS + ANIMATIONS ------------------------------------
+        // [LOOP] Step 2: update interactions, the 911 scare, the prompt, horror wobble, fans and the ringing phone.
         Interaction::update(g_app, SceneSystem::activeScene().info, g_app.deltaTime);       // [INTERACT]
         Interaction::updateScare(g_app, SceneSystem::scene1().info, g_app.deltaTime);       // [911]
         Interaction::updatePrompt(g_app, SceneSystem::activeScene().info, currentFrame);    // [UI] prompt + glow
@@ -289,7 +260,7 @@ int main()
         InteractiveProps::updateFans(SceneSystem::scene1().info, g_app.fanOn, g_app.deltaTime); // [PROPS] fans
         InteractiveProps::updateRingingPhone(SceneSystem::scene2().info, g_app, currentFrame);  // [PROPS] ring
 
-        // ---- [LOOP] 3. COLLISION + WALKING (WASD / arrows) -------------------------
+        // [LOOP] Step 3: rebuild collision boxes, then walk/look with WASD and the arrows.
         Collision::rebuildSolids(SceneSystem::activeScene()); // after animations (moving doors)
         const glm::vec3 positionBeforeMove = g_app.player.position;
         Input::processHeldKeys(window, g_app, SceneSystem::activeScene().info.bounds); // [MOVE]
@@ -298,12 +269,12 @@ int main()
             && !Interaction::isActive(g_app) && !Interaction::isScareRunning(g_app);
         Audio::update(g_app.deltaTime, playerWalking);
 
-        // ---- [LOOP] 4. LIGHTS FOR THIS FRAME (horror + L intensity) -----------------
+        // [LOOP] Step 4: lights for this frame (horror colours + L intensity).
         SceneLighting frameLights = Lighting::evaluateForFrame(
             SceneSystem::activeScene().info.lights, g_app.horrorEnabled, currentFrame);
         Lighting::applyIntensity(frameLights, g_strongLighting);
 
-        // ---- [LOOP] 5. CAMERA -------------------------------------------------------
+        // [LOOP] Step 5: build the camera for the current view.
         glClearColor(0.08f, 0.08f, 0.1f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         LoadedScene& scene = SceneSystem::activeScene();
@@ -312,7 +283,7 @@ int main()
         CameraFrame cam = CameraController::buildFrame(g_app, renderSetup.viewBounds, fbW, fbH);
         const glm::vec3 renderCameraPosition = glm::vec3(glm::inverse(cam.view)[3]);
 
-        // ---- [LOOP] 6. [DRAW] EVERY SCENE OBJECT WITH THE LIGHTING SHADER ------------
+        // [LOOP] Step 6: [DRAW] every object of the scene with the lighting shader.
         lightingShader.use();
         lightingShader.setMat4("projection", cam.projection);
         lightingShader.setMat4("view", cam.view);
@@ -340,7 +311,7 @@ int main()
             SceneSystem::drawObject(lightingShader, *scene.models[obj.modelIndex], obj);
         }
 
-        // ---- [LOOP] 7. [PLAYER] BODY: hidden in first person, shown otherwise ----------
+        // [LOOP] Step 7: [PLAYER] draw the body (hidden in first person so it does not block the view).
         lightingShader.setInt("cutawayMode", 0);
         lightingShader.setBool("windowMesh", false);
         lightingShader.setVec3("emissionColor", glm::vec3(0.0f));
@@ -349,13 +320,13 @@ int main()
         if (Player::shouldDrawBody(g_app))
             drawPlayerModel(lightingShader, scene, g_app.player);
 
-        // ---- [LOOP] 8. [PROPS] MONITOR SCREEN (unlit, it glows) -----------------------
+        // [LOOP] Step 8: [PROPS] draw the monitor screen with the unlit shader because a screen glows.
         modelShader.use();
         modelShader.setMat4("projection", cam.projection);
         modelShader.setMat4("view", cam.view);
         InteractiveProps::drawMonitorScreen(modelShader, scene.info, g_app);
 
-        // ---- [LOOP] 9. [UI] 2D OVERLAY ON TOP (buttons, prompt, panels) -------------
+        // [LOOP] Step 9: [UI] draw the 2D overlay on top (buttons, prompt, panels).
         UI::draw(g_app, fbW, fbH);
 
         glfwSwapBuffers(window);

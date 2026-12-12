@@ -1,4 +1,3 @@
-// [INTERACT] [911] E key logic — see Interaction.cpp.
 #ifndef AVENGERS_INTERACTION_H
 #define AVENGERS_INTERACTION_H
 

@@ -1,8 +1,3 @@
-// ====================================================================================
-//  Collision.cpp  —  WALLS + FURNITURE BLOCKING                                (Ahmed)
-//  [COLLISION] boxes (AABBs) around walls + furniture, player cannot walk through them,
-//  third-person camera is pulled in front of walls
-// ====================================================================================
 #include "Collision.h"
 
 #include <algorithm>
@@ -77,19 +72,19 @@ namespace {
             + glm::vec3(0.0f, object.spinAngleDeg, 0.0f);
         const glm::vec3 scl = object.baseScale + object.animScaleOffset;
 
-        glm::mat4 m(1.0f);
-        m = glm::translate(m, pos);
-        m = glm::rotate(m, glm::radians(rot.y), glm::vec3(0.0f, 1.0f, 0.0f));
-        m = glm::rotate(m, glm::radians(rot.x), glm::vec3(1.0f, 0.0f, 0.0f));
-        m = glm::rotate(m, glm::radians(rot.z), glm::vec3(0.0f, 0.0f, 1.0f));
-        m = glm::scale(m, scl);
-        return m;
+        glm::mat4 matrix(1.0f);
+        matrix = glm::translate(matrix, pos);
+        matrix = glm::rotate(matrix, glm::radians(rot.y), glm::vec3(0.0f, 1.0f, 0.0f));
+        matrix = glm::rotate(matrix, glm::radians(rot.x), glm::vec3(1.0f, 0.0f, 0.0f));
+        matrix = glm::rotate(matrix, glm::radians(rot.z), glm::vec3(0.0f, 0.0f, 1.0f));
+        matrix = glm::scale(matrix, scl);
+        return matrix;
     }
 
-    void expandAabb(Aabb& box, const glm::vec3& p)
+    void expandAabb(Aabb& box, const glm::vec3& point)
     {
-        box.min = glm::min(box.min, p);
-        box.max = glm::max(box.max, p);
+        box.min = glm::min(box.min, point);
+        box.max = glm::max(box.max, point);
     }
 
     Aabb aabbFromLocalCorners(const glm::vec3& localMin, const glm::vec3& localMax,
@@ -117,15 +112,15 @@ namespace {
             box.min = box.max = glm::vec3(0.0f);
             return box;
         }
-        for (const Vertex& v : mesh.vertices)
-            expandAabb(box, v.Position);
+        for (const Vertex& vertex : mesh.vertices)
+            expandAabb(box, vertex.Position);
         return box;
     }
 
     // Four thin wall slabs along SceneBounds — playable interior stays empty.
     void appendWallSlabs(const SceneBounds& bounds, std::vector<CollisionSolid>& out)
     {
-        const float t = 0.30f;
+        const float thickness = 0.30f;
         const float y0 = -1.2f;
         const float y1 = 3.2f;
         const float x0 = bounds.minX;
@@ -133,20 +128,20 @@ namespace {
         const float z0 = bounds.minZ;
         const float z1 = bounds.maxZ;
 
-        auto add = [&](const glm::vec3& mn, const glm::vec3& mx, const char* id) {
-            CollisionSolid s;
-            s.world.min = mn;
-            s.world.max = mx;
-            s.objectId = id;
-            s.architecture = true;
-            out.push_back(s);
+        auto add = [&](const glm::vec3& minCorner, const glm::vec3& maxCorner, const char* id) {
+            CollisionSolid solid;
+            solid.world.min = minCorner;
+            solid.world.max = maxCorner;
+            solid.objectId = id;
+            solid.architecture = true;
+            out.push_back(solid);
         };
 
         // Hena bn3mel 4 walls men el SceneBounds (mesh shell AABB kan hyamlah el room)
-        add(glm::vec3(x0 - t, y0, z0), glm::vec3(x0 + t, y1, z1), "wall_slab_-X");
-        add(glm::vec3(x1 - t, y0, z0), glm::vec3(x1 + t, y1, z1), "wall_slab_+X");
-        add(glm::vec3(x0, y0, z0 - t), glm::vec3(x1, y1, z0 + t), "wall_slab_-Z");
-        add(glm::vec3(x0, y0, z1 - t), glm::vec3(x1, y1, z1 + t), "wall_slab_+Z");
+        add(glm::vec3(x0 - thickness, y0, z0), glm::vec3(x0 + thickness, y1, z1), "wall_slab_-X");
+        add(glm::vec3(x1 - thickness, y0, z0), glm::vec3(x1 + thickness, y1, z1), "wall_slab_+X");
+        add(glm::vec3(x0, y0, z0 - thickness), glm::vec3(x1, y1, z0 + thickness), "wall_slab_-Z");
+        add(glm::vec3(x0, y0, z1 - thickness), glm::vec3(x1, y1, z1 + thickness), "wall_slab_+Z");
     }
 
     // Walking body band — furniture must reach into this band (not just clip the head).
@@ -161,18 +156,18 @@ namespace {
     Aabb shrinkPlayerBox(const Aabb& box)
     {
         Aabb out = box;
-        const float s = s_player.skin;
-        out.min.x += s;
-        out.min.z += s;
-        out.max.x -= s;
-        out.max.z -= s;
+        const float skin = s_player.skin;
+        out.min.x += skin;
+        out.min.z += skin;
+        out.max.x -= skin;
+        out.max.z -= skin;
         if (out.min.x > out.max.x) {
-            const float m = 0.5f * (out.min.x + out.max.x);
-            out.min.x = out.max.x = m;
+            const float middle = 0.5f * (out.min.x + out.max.x);
+            out.min.x = out.max.x = middle;
         }
         if (out.min.z > out.max.z) {
-            const float m = 0.5f * (out.min.z + out.max.z);
-            out.min.z = out.max.z = m;
+            const float middle = 0.5f * (out.min.z + out.max.z);
+            out.min.z = out.max.z = middle;
         }
         return out;
     }
@@ -184,11 +179,11 @@ namespace {
         for (const CollisionSolid& solid : boxes) {
             if (!solid.world.valid() || !Collision::aabbOverlap(test, solid.world))
                 continue;
-            const float ox = std::min(test.max.x - solid.world.min.x,
+            const float overlapX = std::min(test.max.x - solid.world.min.x,
                                       solid.world.max.x - test.min.x);
-            const float oz = std::min(test.max.z - solid.world.min.z,
+            const float overlapZ = std::min(test.max.z - solid.world.min.z,
                                       solid.world.max.z - test.min.z);
-            score += std::max(0.0f, std::min(ox, oz));
+            score += std::max(0.0f, std::min(overlapX, overlapZ));
         }
         return score;
     }
@@ -241,11 +236,11 @@ namespace {
         if (!model)
             return;
 
-        const glm::mat4 M = objectWorldMatrix(object);
+        const glm::mat4 worldMatrix = objectWorldMatrix(object);
         int meshIndex = 0;
         for (const Mesh& mesh : model->meshes) {
             const Aabb local = meshLocalAabb(mesh);
-            const Aabb world = aabbFromLocalCorners(local.min, local.max, M);
+            const Aabb world = aabbFromLocalCorners(local.min, local.max, worldMatrix);
             ++meshIndex;
             if (!world.valid() || (!keepOverheadForCamera
                 && !isFurnitureSizedMesh(world, scene.info.bounds, feetY)))
@@ -306,18 +301,18 @@ namespace {
         }
     }
 
-    glm::vec3 pushPointOutsideAabb(const glm::vec3& p, const Aabb& box, float margin)
+    glm::vec3 pushPointOutsideAabb(const glm::vec3& point, const Aabb& box, float margin)
     {
         // Push along the axis with the smallest escape distance.
-        const float dxMin = p.x - box.min.x;
-        const float dxMax = box.max.x - p.x;
-        const float dyMin = p.y - box.min.y;
-        const float dyMax = box.max.y - p.y;
-        const float dzMin = p.z - box.min.z;
-        const float dzMax = box.max.z - p.z;
+        const float dxMin = point.x - box.min.x;
+        const float dxMax = box.max.x - point.x;
+        const float dyMin = point.y - box.min.y;
+        const float dyMax = box.max.y - point.y;
+        const float dzMin = point.z - box.min.z;
+        const float dzMax = box.max.z - point.z;
 
         const float best = std::min({dxMin, dxMax, dyMin, dyMax, dzMin, dzMax});
-        glm::vec3 out = p;
+        glm::vec3 out = point;
         if (best == dxMin) out.x = box.min.x - margin;
         else if (best == dxMax) out.x = box.max.x + margin;
         else if (best == dyMin) out.y = box.min.y - margin;
@@ -327,31 +322,31 @@ namespace {
         return out;
     }
 
-    bool pointInsideAnySolid(const glm::vec3& p, const std::vector<CollisionSolid>& boxes)
+    bool pointInsideAnySolid(const glm::vec3& point, const std::vector<CollisionSolid>& boxes)
     {
         for (const CollisionSolid& solid : boxes) {
-            if (solid.world.valid() && Collision::pointInsideAabb(p, solid.world))
+            if (solid.world.valid() && Collision::pointInsideAabb(point, solid.world))
                 return true;
         }
         return false;
     }
 
-    glm::vec3 pushOutOfAllSolids(glm::vec3 p, const std::vector<CollisionSolid>& boxes, float margin)
+    glm::vec3 pushOutOfAllSolids(glm::vec3 point, const std::vector<CollisionSolid>& boxes, float margin)
     {
         for (int pass = 0; pass < 6; ++pass) {
             bool moved = false;
             for (const CollisionSolid& solid : boxes) {
                 if (!solid.world.valid())
                     continue;
-                if (!Collision::pointInsideAabb(p, solid.world))
+                if (!Collision::pointInsideAabb(point, solid.world))
                     continue;
-                p = pushPointOutsideAabb(p, solid.world, margin);
+                point = pushPointOutsideAabb(point, solid.world, margin);
                 moved = true;
             }
             if (!moved)
                 break;
         }
-        return p;
+        return point;
     }
 
     // Eye must be finite, outside every solid, and not coincident with the look-at focus.
@@ -455,15 +450,15 @@ namespace {
             return freed;
         if (!pointInsideAnySolid(freed, boxes) && std::isfinite(freed.x)) {
             // Outside but coincident with focus — separate without re-entering solids.
-            for (float d : {0.05f, 0.1f, 0.2f, 0.4f}) {
-                const glm::vec3 sepCand = freed - boomDir * d;
+            for (float distance : {0.05f, 0.1f, 0.2f, 0.4f}) {
+                const glm::vec3 sepCand = freed - boomDir * distance;
                 if (isUsableCameraEye(sepCand, focus, boxes))
                     return sepCand;
             }
         }
         if (!pointInsideAnySolid(focus, boxes) && std::isfinite(focus.x)) {
-            for (float d : {0.05f, 0.1f, 0.2f}) {
-                const glm::vec3 sepCand = focus - boomDir * d;
+            for (float distance : {0.05f, 0.1f, 0.2f}) {
+                const glm::vec3 sepCand = focus - boomDir * distance;
                 if (isUsableCameraEye(sepCand, focus, boxes))
                     return sepCand;
             }
@@ -499,18 +494,18 @@ Aabb playerAabbAt(const glm::vec3& feetPosition)
     return box;
 }
 
-bool aabbOverlap(const Aabb& a, const Aabb& b)
+bool aabbOverlap(const Aabb& first, const Aabb& second)
 {
-    return a.min.x <= b.max.x && a.max.x >= b.min.x
-        && a.min.y <= b.max.y && a.max.y >= b.min.y
-        && a.min.z <= b.max.z && a.max.z >= b.min.z;
+    return first.min.x <= second.max.x && first.max.x >= second.min.x
+        && first.min.y <= second.max.y && first.max.y >= second.min.y
+        && first.min.z <= second.max.z && first.max.z >= second.min.z;
 }
 
-bool pointInsideAabb(const glm::vec3& p, const Aabb& box)
+bool pointInsideAabb(const glm::vec3& point, const Aabb& box)
 {
-    return p.x >= box.min.x && p.x <= box.max.x
-        && p.y >= box.min.y && p.y <= box.max.y
-        && p.z >= box.min.z && p.z <= box.max.z;
+    return point.x >= box.min.x && point.x <= box.max.x
+        && point.y >= box.min.y && point.y <= box.max.y
+        && point.z >= box.min.z && point.z <= box.max.z;
 }
 
 bool playerOverlapsSolids(const Aabb& playerBox, const std::vector<CollisionSolid>& boxes)
@@ -535,18 +530,18 @@ bool segmentHitsAabb(const glm::vec3& from, const glm::vec3& to,
 
     for (int axis = 0; axis < 3; ++axis) {
         const float origin = from[axis];
-        const float d = dir[axis];
+        const float dirComponent = dir[axis];
         const float bMin = box.min[axis];
         const float bMax = box.max[axis];
 
-        if (std::abs(d) < 1e-8f) {
+        if (std::abs(dirComponent) < 1e-8f) {
             if (origin < bMin || origin > bMax)
                 return false;
             continue;
         }
 
-        float t1 = (bMin - origin) / d;
-        float t2 = (bMax - origin) / d;
+        float t1 = (bMin - origin) / dirComponent;
+        float t2 = (bMax - origin) / dirComponent;
         if (t1 > t2)
             std::swap(t1, t2);
         tMin = std::max(tMin, t1);
@@ -571,19 +566,18 @@ Aabb computeObjectWorldAabb(const LoadedScene& scene, const SceneObject& object)
     if (!model || model->meshes.empty())
         return world;
 
-    const glm::mat4 M = objectWorldMatrix(object);
+    const glm::mat4 worldMatrix = objectWorldMatrix(object);
     for (const Mesh& mesh : model->meshes) {
         const Aabb local = meshLocalAabb(mesh);
-        const Aabb part = aabbFromLocalCorners(local.min, local.max, M);
+        const Aabb part = aabbFromLocalCorners(local.min, local.max, worldMatrix);
         world.min = glm::min(world.min, part.min);
         world.max = glm::max(world.max, part.max);
     }
     return world;
 }
 
-// ====================================================================================
-//  [COLLISION] BUILD THE BLOCKING BOXES for the active scene (every frame, after animations)
-// ====================================================================================
+// [COLLISION] Here we rebuild the list of blocking boxes for the current scene. It runs every frame
+// after the animations, so a door that is opening blocks the player where it is right now.
 void rebuildSolids(const LoadedScene& scene)
 {
     s_solids.clear();
@@ -637,9 +631,8 @@ void rebuildSolids(const LoadedScene& scene)
     }
 }
 
-// ====================================================================================
-//  [COLLISION] [MOVE] WALK WITH COLLISION: X and Z tested separately so the player slides along walls
-// ====================================================================================
+// [COLLISION] [MOVE] Walking with collision: we try the X step and the Z step separately, so if
+// one direction hits a wall the other one still works and the player slides along the wall.
 void movePlayer(PlayerState& player, const glm::vec3& worldMoveDir, float deltaTime,
                 const SceneBounds& bounds,
                 const std::vector<CollisionSolid>& boxes)
