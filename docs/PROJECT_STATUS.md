@@ -1,6 +1,11 @@
 # Project status
 
-Last updated: 2026-12-11 (Ahmed final screenshot automation cleanup; Debug/Release rebuild and startup verified)
+Last updated: 2026-12-12 (Scene 2 glass textures)
+
+## Scene 2 glass textures — 2026-12-12
+
+- Added glass textures to the wall bulb and fluorescent tube. The original Dr Room GLB is unchanged.
+- Debug and Release x64 builds passed. A temporary Debug test found an image texture on each of the 54 Scene 2 object entries and captured both lamps under weak, strong and horror lighting.
 
 ## Final screenshot cleanup — 2026-12-11
 
