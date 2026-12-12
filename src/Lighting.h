@@ -24,8 +24,8 @@ namespace Lighting {
     void updateRoomSources(Shader& shader, const SceneInfo& scene);
     VisibleSource visibleSource(const SceneObject& object, const SceneLighting& lights);
 
-    // L animates only the current frame, including during horror mode.
-    void updateAnimatedIntensities(SceneLighting& frame, float timeSec);
+    // Apply the selected brightness to a fresh frame, including during horror mode.
+    void applyIntensity(SceneLighting& frame, bool strong);
 
     // Build per-frame lights from the active scene's normal settings + horror flag.
     // Does not write back into the scene's stored normal lights.

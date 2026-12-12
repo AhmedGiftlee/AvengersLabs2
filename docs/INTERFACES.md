@@ -302,7 +302,7 @@ Until then: cyan proxy in TP/fixed/override; hidden in FP.
 
 `Lighting::configureSceneSources` aims the Scene 1 central spotlight down at the aisle and positions the warm point light above reception. The monitor starts off and its power interaction is independent of the lights. The window, ceiling lights and supporting surfaces stay fixed so the horror animation cannot hide a source.
 
-`main.cpp` evaluates horror lighting on a frame copy, then applies optional color animation to all three lights. `Lighting::updateRoomSources` selects the current room opening before the light uniforms are uploaded.
+`main.cpp` starts with weak lighting and toggles the shared level once per L press. After the horror effect, `Lighting::applyIntensity` scales the diffuse and specular colors of each source on the frame copy. Ambient light stays unchanged. The fixtures use the scaled diffuse colors for their glow. `Lighting::updateRoomSources` selects the current room opening before the light uniforms are uploaded.
 
 The lighting shader uses `waitingRoom` and `openingCenter` to project parallel light through the Scene 1 panes or the Scene 2 vent. Only the window mesh sets `windowMesh`. The draw loop clears that flag and the fixture emission before drawing the player. `drawObject` still sets `objectTint` before `Model::Draw`.
 

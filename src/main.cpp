@@ -30,7 +30,7 @@
 #include "Collision.h"
 
 static AppState g_app{};
-static bool g_lightingAnimationEnabled = false; // Press L to animate all three light types.
+static bool g_strongLighting = false; // Start weak and toggle once per L press.
 
 struct SceneRenderSetup {
     SceneViewBounds viewBounds{};
@@ -229,15 +229,21 @@ static bool runHorrorLightingStateTests()
         return glm::length(a - b) < 1e-5f;
     };
 
-    // Test animation without changing the saved scene lights.
-    SceneLighting animated = s1.info.lights;
-    Lighting::updateAnimatedIntensities(animated, 1.0f);
-    if (nearlyEqual(animated.directional.diffuse, s1.info.lights.directional.diffuse) ||
-        nearlyEqual(animated.spot.diffuse, s1.info.lights.spot.diffuse) ||
-        nearlyEqual(animated.point.diffuse, s1Point) ||
-        !nearlyEqual(s1.info.lights.point.diffuse, s1Point)) {
-        std::cerr << "Lighting test fail: animation must change only the frame copy\n";
-        ok = false;
+    // Only the direct lights and their reflections should change with L.
+    for (const LoadedScene* scene : {&s1, &s2}) {
+        SceneLighting weak = Lighting::evaluateForFrame(scene->info.lights, false, 0.0f);
+        SceneLighting strong = weak;
+        Lighting::applyIntensity(weak, false);
+        Lighting::applyIntensity(strong, true);
+        if (!nearlyEqual(strong.directional.ambient, weak.directional.ambient) ||
+            !nearlyEqual(strong.point.ambient, weak.point.ambient) ||
+            !nearlyEqual(strong.spot.ambient, weak.spot.ambient) ||
+            !nearlyEqual(strong.directional.diffuse, weak.directional.diffuse * 2.0f) ||
+            !nearlyEqual(strong.point.diffuse, weak.point.diffuse * 2.0f) ||
+            !nearlyEqual(strong.spot.diffuse, weak.spot.diffuse * 2.0f)) {
+            std::cerr << "Lighting test fail: L should double direct light and preserve ambient light\n";
+            ok = false;
+        }
     }
 
     {
@@ -335,9 +341,8 @@ static void processAppInput(GLFWwindow* window, int fbW, int fbH)
     UI::processMouse(window, g_app, fbW, fbH);
 
     if (Input::wasLightingPressed()) {
-        g_lightingAnimationEnabled = !g_lightingAnimationEnabled;
-        std::cout << "Lighting animation: "
-                  << (g_lightingAnimationEnabled ? "ON" : "OFF") << std::endl;
+        g_strongLighting = !g_strongLighting;
+        std::cout << "Light intensity: " << (g_strongLighting ? "STRONG" : "WEAK") << std::endl;
     }
 
     if (Input::wasInteractPressed())
@@ -1824,7 +1829,7 @@ int main()
 
 Collision::rebuildSolids(SceneSystem::activeScene());
 
-std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/2 scenes, L toggle lighting animation (starts OFF), H horror mode, Esc quit."
+std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/2 scenes, L weak/strong lighting (starts WEAK), H horror mode, Esc quit."
           << std::endl;
 
     CameraViewMode lastLoggedView = g_app.cameraView;
@@ -1871,11 +1876,10 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
             && !Interaction::isActive(g_app) && !Interaction::isScareRunning(g_app);
         Audio::update(g_app.deltaTime, playerWalking);
 
-        // Apply L after H so the animation also affects the horror lights.
+        // Apply the selected level after the horror effect without changing the saved lights.
         SceneLighting frameLights = Lighting::evaluateForFrame(
             SceneSystem::activeScene().info.lights, g_app.horrorEnabled, currentFrame);
-        if (g_lightingAnimationEnabled)
-            Lighting::updateAnimatedIntensities(frameLights, currentFrame);
+        Lighting::applyIntensity(frameLights, g_strongLighting);
 
         if (g_app.cameraView != lastLoggedView) {
             std::cout << "Camera mode: " << cameraModeName(g_app.cameraView) << std::endl;

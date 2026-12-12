@@ -44,7 +44,7 @@ Owners: Ahmed | Yousef | Mostafa | Mohamed | Team
 | R29 | Player movable in every view; return to normal navigation | 3 | Ahmed | Move under Top/Front/Side | pending |
 | R30 | ≥3 light sources, each different type (dir/point/spot) | 3 | Mohamed | Visual each type | code done; Scene 2 each type captured in temporary isolated-light builds |
 | R31 | Lighting calculated in shaders; visible on textured models | 3 | Mohamed | Lit textures | code and Scene 2 textured-wall capture pass |
-| R32 | Light color intensities change (keys or automatic) | 3 | Mohamed | Intensity animation | code done; starts OFF and L toggles it; manual key check pending |
+| R32 | Light color intensities change (keys or automatic) | 3 | Mohamed | Keyboard intensity control | Starts weak. L switches all three lights between weak and strong. |
 | R33 | Horror toggle any scene/anytime | 4 | Ahmed input + all systems | H key both scenes | pending |
 | R34 | Horror: camera movement | 4 | Ahmed | Shake visible | pending |
 | R35 | Horror: light effects & animations | 4 | Mohamed | Creepy lights | code and startup state tests pass; manual visual check pending |
