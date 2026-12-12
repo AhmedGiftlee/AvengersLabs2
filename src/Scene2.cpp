@@ -94,6 +94,34 @@ void addSeparateProps(LoadedScene& scene, float floorY)
     }
 }
 
+// The bulb and tube have no UVs, so project the glass texture across their length and width.
+void textureGlass(Model& model, const char* file)
+{
+    const unsigned int image = TextureFromFile(file, model.directory, "texture_diffuse");
+    if (!image || image == FallbackTextures::missingDiffuse())
+        return;
+
+    for (Mesh& mesh : model.meshes) {
+        glm::vec2 halfSize(0.001f);
+        for (Vertex& vertex : mesh.vertices) {
+            const glm::vec3& p = vertex.Position;
+            vertex.TexCoords = glm::vec2(p.x, p.y + p.z);
+            halfSize = glm::max(halfSize, glm::abs(vertex.TexCoords));
+        }
+        for (Vertex& vertex : mesh.vertices)
+            vertex.TexCoords = 0.5f + 0.49f * vertex.TexCoords / halfSize;
+        mesh.updateVertexData();
+
+        // Replace only the solid color created by the model loader.
+        for (Texture& texture : mesh.textures) {
+            if (texture.path == "<generated-material-texture>") {
+                glDeleteTextures(1, &texture.id);
+                texture = {image, "texture_diffuse", file};
+            }
+        }
+    }
+}
+
 bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 {
     std::vector<std::unique_ptr<Model>> nodeModels;
@@ -107,6 +135,9 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
                   << nodeModels.size() << '\n';
         return false;
     }
+
+    textureGlass(*nodeModels[6], "bulb_glass.png");
+    textureGlass(*nodeModels[9], "tube_glass.png");
 
     const float roomScale = 2.60f;
     const glm::vec3 roomCenter = nodePositions[0];

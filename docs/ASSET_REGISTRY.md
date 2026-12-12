@@ -68,6 +68,8 @@ The Dr Room GLB in the repository working copy is loaded by C++ Assimp code as o
 
 ### Scene 2 Dr Room loading (C++)
 
+The wall bulb (node 06) uses `bulb_glass.png` and the fluorescent tube (node 09) uses `tube_glass.png`. Both are original textures generated procedurally in C++ and stored beside the GLB in `assets/models/scene2/dr_room/`. Scene2.cpp supplies their missing texture coordinates at load time.
+
 ### Scene 2 interactions (Yousef, 2026-12-11)
 
 | Object | Source | Interaction |
