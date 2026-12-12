@@ -43,16 +43,23 @@ struct SpotLight {
 };
 
 in vec3 FragPos;
+in vec3 localPos;
 in vec3 Normal;
 in vec2 TexCoords;
 
 uniform vec3 viewPos;
+uniform bool waitingRoom;
+uniform bool windowMesh;
+uniform vec3 openingCenter;
 uniform DirLight dirLight;
 uniform PointLight pointLight;
 uniform SpotLight spotLight;
 uniform Material material;
 // Per-object tint from SceneObject::animColor (default 1,1,1).
 uniform vec3 objectTint;
+uniform vec3 emissionColor;
+uniform vec3 emissionPosition;
+uniform float emissionRadius;
 // 0 = normal, 1 = roof, 2 = +Z wall, 3 = +X wall.
 // Applied only to the named room shell objects by main.cpp.
 uniform int cutawayMode;
@@ -61,6 +68,13 @@ uniform float cutawayLimit;
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir);
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir);
 vec3 CalcSpotLight(SpotLight light, vec3 normal, vec3 fragPos, vec3 viewDir);
+
+// The three glass panes are 6 units apart in the waiting-room model.
+float paneLight(vec2 yz)
+{
+    float z = min(abs(yz.y), abs(abs(yz.y) - 6.0));
+    return 1.0 - smoothstep(0.0, 0.12, max(abs(yz.x) - 0.84, z - 1.41));
+}
 
 void main()
 {
@@ -75,11 +89,27 @@ void main()
     vec3 norm = normalize(Normal);
     vec3 viewDir = normalize(viewPos - FragPos);
 
+    // Draw the night sky on the glass and keep the wooden frame textured.
+    if (windowMesh && abs(localPos.x + 0.00064) < 0.001 && abs(norm.x) > 0.9) {
+        float angle = length(viewDir - normalize(dirLight.direction));
+        float moon = 1.0 - smoothstep(0.060, 0.065, angle);
+        float halo = 0.38 * exp(-7.0 * angle);
+        float sky = mix(0.24, 0.065, smoothstep(-0.9, 0.9, localPos.y));
+        FragColor = vec4(dirLight.diffuse * (sky * 0.65 + halo + moon * 1.7), 1.0);
+        return;
+    }
+
     vec3 result = CalcDirLight(dirLight, norm, viewDir);
     result += CalcPointLight(pointLight, norm, FragPos, viewDir);
     result += CalcSpotLight(spotLight, norm, FragPos, viewDir);
 
-    FragColor = vec4(result * objectTint, 1.0);
+    // The tube has its own mesh, while round bulbs use a small glowing area.
+    float emissionMask = 1.0;
+    if (emissionRadius > 0.0) {
+        float distanceToSource = length(FragPos - emissionPosition);
+        emissionMask = 1.0 - smoothstep(emissionRadius * 0.35, emissionRadius, distanceToSource);
+    }
+    FragColor = vec4(result * objectTint + emissionColor * emissionMask, 1.0);
 }
 
 vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir)
@@ -93,7 +123,22 @@ vec3 CalcDirLight(DirLight light, vec3 normal, vec3 viewDir)
     vec3 ambient = light.ambient * tex;
     vec3 diffuse = light.diffuse * diff * tex;
     vec3 specular = light.specular * spec * spMap;
-    return ambient + diffuse + specular;
+    // Trace parallel rays back to the window or vent on the side wall.
+    float travel = (openingCenter.x - FragPos.x) / lightDir.x;
+    vec3 hit = FragPos + travel * lightDir - openingCenter;
+    float exposure;
+    if (waitingRoom) {
+        exposure = mix(0.06, 1.0, paneLight(hit.yz));
+    } else {
+        // Light the opening behind the grille and project the slats onto the floor.
+        vec3 offset = FragPos - openingCenter;
+        if (offset.x < 0.012 && abs(offset.y) < 0.14 && abs(offset.z) < 0.185)
+            return light.diffuse * 0.46 * (1.0 - smoothstep(-0.01, 0.012, offset.x));
+        float vent = 1.0 - smoothstep(0.0, 0.032, max(abs(hit.y) - 0.14, abs(hit.z) - 0.185));
+        float slats = smoothstep(0.0, 0.55, abs(sin(hit.y * 100.0)));
+        exposure = 0.035 + vent * (0.18 + 2.2 * slats);
+    }
+    return ambient + (diffuse + specular) * exposure;
 }
 
 vec3 CalcPointLight(PointLight light, vec3 normal, vec3 fragPos, vec3 viewDir)

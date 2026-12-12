@@ -4,9 +4,30 @@
 
 namespace Lighting {
 
+namespace {
+const char* const SCENE1_DIRECTIONAL_ID = "windows_cube_012";
+const char* const CENTRAL_LAMP_ID = "circular_lights_cylinder_005";
+const char* const RECEPTION_LIGHT_ID = "cylinder_cylinder_006";
+const char* const VENT_ID = "dr_room_node_03";
+const char* const BULB_ID = "dr_room_node_06";
+const char* const TUBE_ID = "dr_room_node_09";
+
+const SceneObject* findObject(const SceneInfo& scene, const char* id)
+{
+    for (const SceneObject& object : scene.objects) {
+        if (object.id == id)
+            return &object;
+    }
+    return nullptr;
+}
+}
+
 void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3& viewPos)
 {
     shader.setVec3("viewPos", viewPos);
+    shader.setVec3("emissionColor", glm::vec3(0.0f));
+    shader.setVec3("emissionPosition", glm::vec3(0.0f));
+    shader.setFloat("emissionRadius", 0.0f);
 
     shader.setVec3("dirLight.direction", lights.directional.direction);
     shader.setVec3("dirLight.ambient", lights.directional.ambient);
@@ -35,29 +56,123 @@ void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3&
     shader.setFloat("material.shininess", 32.0f);
 }
 
-void updateAnimatedIntensities(SceneLighting& normalLights, float timeSec)
+void configureSceneSources(SceneInfo& scene)
 {
-    const float r = std::sin(timeSec * 2.0f);
-    const float g = std::sin(timeSec * 0.7f);
-    const float b = std::sin(timeSec * 1.3f);
-    const glm::vec3 color(
-        (r + 1.0f) * 0.5f,
-        (g + 1.0f) * 0.5f,
-        (b + 1.0f) * 0.5f);
-    normalLights.point.diffuse = color * 0.8f;
-    normalLights.point.ambient = normalLights.point.diffuse * 0.2f;
+    if (scene.id == SceneId::Scene1) {
+        // Parallel moonlight enters from the +X windows and travels down across the seats.
+        SceneLighting& lights = scene.lights;
+        lights.directional.direction = glm::normalize(glm::vec3(-1.0f, -0.42f, 0.16f));
+        lights.directional.ambient = glm::vec3(0.13f, 0.16f, 0.23f);
+        lights.directional.diffuse = glm::vec3(1.05f, 1.85f, 3.5f);
+        lights.directional.specular = glm::vec3(0.16f, 0.24f, 0.36f);
+
+        // The recessed reception light spreads warm light around the counter.
+        lights.point.ambient = glm::vec3(0.18f, 0.12f, 0.06f);
+        lights.point.specular = glm::vec3(0.55f, 0.38f, 0.22f);
+        lights.point.linear = 0.045f;
+        lights.point.quadratic = 0.038f;
+
+        // The central lamp casts a soft cone straight down onto the waiting room floor.
+        lights.spot.direction = glm::vec3(0.0f, -1.0f, 0.0f);
+        lights.spot.diffuse = glm::vec3(1.65f, 1.8f, 2.0f);
+        lights.spot.specular = glm::vec3(0.14f);
+        lights.spot.cutOffDeg = 14.0f;
+        lights.spot.outerCutOffDeg = 25.0f;
+
+        // Keep the fixtures attached to the walls and ceiling during horror mode.
+        for (SceneObject& object : scene.objects) {
+            if (object.id == "wall_cube_008" || object.id == "ceiling_cube_009" ||
+                object.id == SCENE1_DIRECTIONAL_ID || object.id == CENTRAL_LAMP_ID ||
+                object.id == RECEPTION_LIGHT_ID)
+                object.skipHorrorMotion = true;
+
+            if (object.id == CENTRAL_LAMP_ID)
+                lights.spot.position = object.basePosition + glm::vec3(0.0f, -0.055f, 0.0f);
+            // This lens is part of a mesh containing all the small ceiling lights.
+            if (object.id == RECEPTION_LIGHT_ID)
+                lights.point.position = object.basePosition + glm::vec3(-2.6962f, -0.02f, -1.6013f);
+        }
+        return;
+    }
+
+    SceneLighting& lights = scene.lights;
+    // Cool parallel rays pass through the vent on the left wall.
+    lights.directional.direction = glm::normalize(glm::vec3(1.0f, -0.48f, -0.04f));
+    lights.directional.ambient = glm::vec3(0.38f, 0.42f, 0.50f);
+    lights.directional.diffuse = glm::vec3(1.5f, 3.1f, 5.0f);
+    lights.directional.specular = glm::vec3(0.12f, 0.22f, 0.36f);
+
+    // The warm bulb above the cabinet lights the nearby wall in all directions.
+    if (const SceneObject* bulb = findObject(scene, BULB_ID))
+        lights.point.position = bulb->basePosition + glm::vec3(0.02f, 0.0f, 0.0f);
+    lights.point.diffuse = glm::vec3(0.8f, 0.7f, 0.6f);
+    lights.point.ambient = glm::vec3(0.3f, 0.17f, 0.08f);
+    lights.point.specular = glm::vec3(0.5f, 0.32f, 0.15f);
+    lights.point.constant = 0.45f;
+    lights.point.quadratic = 0.12f;
+
+    // A wide, soft cone shines down from the fluorescent tube onto the stool.
+    if (const SceneObject* tube = findObject(scene, TUBE_ID))
+        lights.spot.position = tube->basePosition + glm::vec3(0.0f, -0.025f, 0.0f);
+    lights.spot.direction = glm::vec3(0.0f, -1.0f, 0.0f);
+    lights.spot.diffuse = glm::vec3(1.65f, 2.05f, 1.88f);
+    lights.spot.specular = glm::vec3(0.32f);
+    lights.spot.cutOffDeg = 19.0f;
+    lights.spot.outerCutOffDeg = 29.0f;
+}
+
+void updateRoomSources(Shader& shader, const SceneInfo& scene)
+{
+    const bool waitingRoom = scene.id == SceneId::Scene1;
+    shader.setBool("waitingRoom", waitingRoom);
+    const SceneObject* opening = findObject(scene, waitingRoom ? SCENE1_DIRECTIONAL_ID : VENT_ID);
+    shader.setVec3("openingCenter", opening ? opening->basePosition : glm::vec3(-7.4f, 3.74f, -1.24f));
+}
+
+VisibleSource visibleSource(const SceneObject& object, const SceneLighting& lights)
+{
+    if (object.id == CENTRAL_LAMP_ID)
+        return {lights.spot.diffuse, lights.spot.position, 0.25f};
+    if (object.id == RECEPTION_LIGHT_ID)
+        return {lights.point.diffuse * 1.65f, lights.point.position, 0.08f};
+    if (object.id == BULB_ID)
+        return {lights.point.diffuse * 1.55f, lights.point.position, 0.115f};
+    if (object.id == TUBE_ID)
+        return {lights.spot.diffuse * 0.56f};
+    return {};
+}
+
+void updateAnimatedIntensities(SceneLighting& frame, float timeSec)
+{
+    // Cycle the three color channels at different speeds without losing each light's color.
+    const glm::vec3 color = 0.65f + 0.45f * glm::vec3(
+        std::sin(timeSec * 2.0f), std::sin(timeSec * 0.7f), std::sin(timeSec * 1.3f));
+    frame.directional.diffuse *= color;
+    frame.point.diffuse *= color;
+    frame.spot.diffuse *= color;
+    frame.directional.specular *= color;
+    frame.point.specular *= color;
+    frame.spot.specular *= color;
+    frame.point.ambient *= color;
 }
 
 SceneLighting evaluateForFrame(const SceneLighting& normalLights, bool horrorEnabled, float timeSec)
 {
-    // Each scene keeps its normal lights, and horror uses only this temporary copy.
+    // Dim broad room fill so the local fixture lights read clearly.
     SceneLighting frame = normalLights;
+    frame.directional.ambient *= 0.5f;
+    frame.directional.diffuse *= 0.6f;
+    frame.point.ambient *= 0.5f;
     if (!horrorEnabled)
         return frame;
 
-    const float pulse = 0.2f + 0.8f * (0.5f + 0.5f * std::sin(timeSec * 6.0f));
-    frame.directional.diffuse = glm::vec3(pulse * 0.15f, 0.0f, 0.0f);
-    frame.point.diffuse = glm::vec3(pulse, 0.05f, 0.05f);
+    // All three sources pulse red together in horror mode.
+    const float pulse = 0.65f + 0.35f * std::sin(timeSec * 6.0f);
+    const glm::vec3 red = glm::vec3(1.0f, 0.055f, 0.035f) * pulse;
+    frame.directional.diffuse = red * 0.85f;
+    frame.point.diffuse = red;
+    frame.spot.diffuse = red * normalLights.spot.diffuse.r;
+    frame.directional.specular = frame.point.specular = frame.spot.specular = red * 0.3f;
     frame.point.ambient = frame.point.diffuse * 0.15f;
     return frame;
 }

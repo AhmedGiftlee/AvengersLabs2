@@ -21,6 +21,17 @@ Last updated: 2026-12-09 (Scene 2 separate props removed; targets incomplete)
 Last updated: 2026-12-09 (fixed camera cutaway implementation and startup validation)
 Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
+## Visible light sources in both scenes — 2026-12-12
+
+- Scene 1 projects parallel blue moonlight through the three window panes onto the seats and floor. The central ceiling lamp casts a soft white spotlight down onto the aisle.
+- The recessed point light above reception spreads warm light around the counter and phone. The monitor starts off. E boots it and a second E at the shutdown prompt switches it off. The existing phone scare can also display its message.
+- In both rooms, H makes all three lights pulse red. L starts or stops color and brightness animation, including in horror mode. Both switches start off. The fixtures and their supporting walls and ceilings stay aligned while other objects move.
+- Scene 2 uses the vent for parallel blue light, the bulb above the cabinet for warm point light, and the long fluorescent tube for a downward spotlight around the stool. The bulb stays in its socket when the room is resized.
+- The broad room fill is reduced in both scenes, and source emission is limited to a small area on each model instead of making the whole model glow.
+- Debug and Release x64 built in their standard output folders. Debug still reports the existing LNK4098 warning.
+- Automated Debug captures passed all nine startup suites and showed the three sources in each scene. Tests covered monitor shutdown and restart, each Scene 2 light disabled separately, and both rooms in horror mode. The normal views matched their original screenshots after switching back. Manual keyboard checks remain separate.
+- No commit or push was made.
+
 ## Interaction audio update — 2026-12-12
 
 - Added Scene 1 fan, computer, and door effects; the existing Scene 1 phone audio remains unchanged.
@@ -49,7 +60,7 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 ## Historical verified snapshot — 2026-12-10
 
 - Mohamed's Scene 2 now uses the same normal `SceneLighting` values as Scene 1. The lighting shader applies directional, point, and spot lights to textured models and receives the camera eye calculated from the current render view, including camera overrides.
-- Lighting animation starts off; `L` toggles the point-light color animation. The startup check confirms the helper changes only a temporary copy. Horror lighting also uses a temporary copy from `AppState::horrorEnabled`, so switching scenes or toggling horror does not overwrite either scene's saved normal lights. State tests passed in both builds.
+- Lighting animation starts off. `L` toggles color animation for the directional, point and spot lights. The startup check confirms the helper changes only a temporary copy. Horror lighting also uses a temporary copy from `AppState::horrorEnabled`, so switching scenes or toggling horror does not overwrite either scene's saved normal lights.
 - Temporary Debug demo builds captured the normal combined Scene 2 lighting plus directional-only, point-only, and spot-only views on the textured wall. All three types are clearly distinguishable in those captures. The demo-only startup/isolation code was removed; the normal build keeps all three types active together.
 - On this machine, the ignored `assets/local_downloads/scene2_dr_room/Opration_Theater.glb` loaded 51 mesh-bearing nodes as separate Scene 2 objects. The first node has the `operating_room` ID used by fixed-view cutaway logic, and the player spawn is at the room center. Textured room surfaces and contents were visible in the local run. The sink bounds now meet the inner +Z wall (Z=4.149 against Z=4.15), and the pipe node is anchored to the sink in the layout.
 - That local GLB is not in Git. A clean clone uses the tracked combined fallback room, so it does not reproduce the 51 separate local nodes unless the model is supplied locally.

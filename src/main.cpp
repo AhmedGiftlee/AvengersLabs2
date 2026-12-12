@@ -30,7 +30,7 @@
 #include "Collision.h"
 
 static AppState g_app{};
-static bool g_lightingAnimationEnabled = false; // Press L to animate the point light intensity.
+static bool g_lightingAnimationEnabled = false; // Press L to animate all three light types.
 
 struct SceneRenderSetup {
     SceneViewBounds viewBounds{};
@@ -232,7 +232,9 @@ static bool runHorrorLightingStateTests()
     // Test animation without changing the saved scene lights.
     SceneLighting animated = s1.info.lights;
     Lighting::updateAnimatedIntensities(animated, 1.0f);
-    if (nearlyEqual(animated.point.diffuse, s1Point) ||
+    if (nearlyEqual(animated.directional.diffuse, s1.info.lights.directional.diffuse) ||
+        nearlyEqual(animated.spot.diffuse, s1.info.lights.spot.diffuse) ||
+        nearlyEqual(animated.point.diffuse, s1Point) ||
         !nearlyEqual(s1.info.lights.point.diffuse, s1Point)) {
         std::cerr << "Lighting test fail: animation must change only the frame copy\n";
         ok = false;
@@ -240,7 +242,9 @@ static bool runHorrorLightingStateTests()
 
     {
         SceneLighting f1 = Lighting::evaluateForFrame(s1.info.lights, true, 1.0f);
-        if (nearlyEqual(f1.point.diffuse, s1Point)) {
+        if (nearlyEqual(f1.directional.diffuse, s1.info.lights.directional.diffuse) ||
+            nearlyEqual(f1.spot.diffuse, s1.info.lights.spot.diffuse) ||
+            nearlyEqual(f1.point.diffuse, s1Point)) {
             std::cerr << "Horror test fail: Scene1 horror frame should differ from normal\n";
             ok = false;
         }
@@ -389,6 +393,7 @@ int main()
         std::cerr << "Failed to load foundation smoke-test scenes\n";
         return -1;
     }
+    Lighting::configureSceneSources(SceneSystem::scene1().info);
 
     // El player mesh feeh dera3 w lebsa; el collision width byemassel el body mesh kol el silhouette.
     const LoadedScene& playerScene = SceneSystem::scene1();
@@ -1866,13 +1871,11 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
             && !Interaction::isActive(g_app) && !Interaction::isScareRunning(g_app);
         Audio::update(g_app.deltaTime, playerWalking);
 
-        // Derive temporary horror lights; do not mutate SceneInfo::lights.
-        // Animate a temporary copy so both scenes keep their authored light settings.
-        SceneLighting frameLights = SceneSystem::activeScene().info.lights;
+        // Apply L after H so the animation also affects the horror lights.
+        SceneLighting frameLights = Lighting::evaluateForFrame(
+            SceneSystem::activeScene().info.lights, g_app.horrorEnabled, currentFrame);
         if (g_lightingAnimationEnabled)
             Lighting::updateAnimatedIntensities(frameLights, currentFrame);
-        frameLights = Lighting::evaluateForFrame(
-            frameLights, g_app.horrorEnabled, currentFrame);
 
         if (g_app.cameraView != lastLoggedView) {
             std::cout << "Camera mode: " << cameraModeName(g_app.cameraView) << std::endl;
@@ -1893,6 +1896,7 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
         lightingShader.use();
         lightingShader.setMat4("projection", cam.projection);
         lightingShader.setMat4("view", cam.view);
+        Lighting::updateRoomSources(lightingShader, scene.info);
         Lighting::applyUniforms(lightingShader, frameLights, renderCameraPosition);
 
         for (const SceneObject& obj : scene.info.objects) {
@@ -1900,6 +1904,11 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
                 continue;
             if (hideWholeObjectForCutaway(g_app, obj))
                 continue;
+            const Lighting::VisibleSource source = Lighting::visibleSource(obj, frameLights);
+            lightingShader.setBool("windowMesh", obj.id == "windows_cube_012");
+            lightingShader.setVec3("emissionColor", source.color);
+            lightingShader.setVec3("emissionPosition", source.position);
+            lightingShader.setFloat("emissionRadius", source.radius);
             const int cutawayMode = cutawayModeFor(g_app, obj);
             lightingShader.setInt("cutawayMode", cutawayMode);
             if (cutawayMode != 0) {
@@ -1913,6 +1922,10 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
 
         // Player body: hidden in FP; shown in TP / fixed / interaction override.
         lightingShader.setInt("cutawayMode", 0);
+        lightingShader.setBool("windowMesh", false);
+        lightingShader.setVec3("emissionColor", glm::vec3(0.0f));
+        lightingShader.setVec3("emissionPosition", glm::vec3(0.0f));
+        lightingShader.setFloat("emissionRadius", 0.0f);
         if (Player::shouldDrawBody(g_app))
             drawPlayerRepresentation(lightingShader, scene, g_app.player);
 

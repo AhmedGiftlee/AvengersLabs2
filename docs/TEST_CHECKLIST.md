@@ -135,10 +135,12 @@ Scene 1 and Scene 2 each have four E-interaction targets configured in source. S
 | L1 | Directional visible | Contribution clear | **PASS capture** — Scene 2 textured wall rendered with only directional light enabled in a temporary Debug build |
 | L2 | Point visible | Contribution clear | **PASS capture** — Scene 2 textured wall rendered with only point light enabled in a temporary Debug build |
 | L3 | Spot visible | Contribution clear | **PASS capture** — Scene 2 textured wall rendered with only spotlight enabled in a temporary Debug build |
-| L4 | Intensity change | L key or auto | animation helper test **PASS** in Debug/Release; animation starts OFF and L toggles it ON/OFF. Manual key press and before/after color change still need acceptance |
+| L4 | Intensity change | L animates all three light types in each scene | **PASS capture** — simulated key presses covered L alone, H alone, both together and restoration. Animation starts off. |
+| L5 | Scene 1 visible lights | Moonlight through windows, central spotlight on the aisle and warm point light above reception | **PASS capture** — disabled each ceiling light separately in a temporary build. The monitor started off and the E interaction switched it on and off independently. |
+| L6 | Scene 2 visible lights | Vent stripes on the floor, warm glow around the cabinet and downward pool around the stool | **PASS capture** — each effect disappeared when its light was disabled separately in a temporary Debug build. The original normal view returned after horror mode and a scene switch. |
 | H1 | Horror both scenes | Toggle anytime | flag + camera **PASS** console; visual **NOT VERIFIED** by agent; lights/objects pending teammates |
 | H2 | Horror camera | Shake/offset all modes | console C01–C15 **PASS** (Batch 3); visual **NOT VERIFIED** — Ahmed VS |
-| H3 | Horror lights | Creepy change + restore | state logic **PASS** in Debug/Release startup tests; visible horror-light change/restore still needs manual acceptance |
+| H3 | Horror lights | Creepy change + restore | **PASS capture** — both rooms rendered in horror mode. The normal Scene 1 seating view matched its original screenshot after returning. Manual keyboard check pending. |
 | H4 | Horror objects | Autonomous motion | pending (Yousef) |
 
 ## Ahmed Batch 3 horror camera checklist
