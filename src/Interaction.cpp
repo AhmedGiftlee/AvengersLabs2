@@ -73,6 +73,9 @@ const size_t MAX_PHONE_DIGITS = 12;
 // Which object (scene * 1000 + index) showed the prompt last frame (-1 = none), for the chime.
 int s_lastPromptKey = -1;
 
+// With useFromSide set, the player must be at least this far on that side of the object.
+const float USE_SIDE_MARGIN = 0.2f;
+
 // How far behind the focus camera the player body waits during a close-up.
 const float BODY_BEHIND_CAMERA = 0.9f;
 
@@ -147,6 +150,14 @@ int findNearestEligible(const SceneInfo& scene, const PlayerState& player)
         // Law el player b3eed, el interaction mesh hat7sal
         if (dist > object.interactionRange)
             continue;
+
+        // Side check: ba3d el objects (phone / computer el reception) mayenfa3sh
+        // yet3amal ma3aha gher men wara el desk. dot(object->player, side) lazem > 0.2
+        if (glm::length(object.useFromSide) > 0.001f) {
+            const glm::vec3 side = glm::normalize(glm::vec3(object.useFromSide.x, 0.0f, object.useFromSide.z));
+            if (glm::dot(-toObject, side) < USE_SIDE_MARGIN)
+                continue; // el player wa2ef odam el desk
+        }
 
         // Angle check bel dot product: dot(forward, dir) = cos(angle).
         // cos akbar = angle as8ar. Law el player wa2ef 3al object nafso (dist ~ 0) nesma7.
