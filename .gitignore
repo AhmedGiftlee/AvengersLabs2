@@ -100,3 +100,6 @@ assets/local_downloads/
 /third_party/lib/
 /third_party/bin/
 /assets/models/backpack/
+
+# Local test screenshots (never commit)
+_shots/

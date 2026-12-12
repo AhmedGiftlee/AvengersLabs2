@@ -111,6 +111,7 @@
     <ClCompile Include="src\Scene2.cpp" />
     <ClCompile Include="src\Lighting.cpp" />
     <ClCompile Include="src\InteractiveProps.cpp" />
+    <ClCompile Include="src\Audio.cpp" />
     <ClCompile Include="src\FallbackTextures.cpp" />
     <ClCompile Include="src\Collision.cpp" />
   </ItemGroup>
@@ -133,6 +134,7 @@
     <ClInclude Include="src\Scene2.h" />
     <ClInclude Include="src\Lighting.h" />
     <ClInclude Include="src\InteractiveProps.h" />
+    <ClInclude Include="src\Audio.h" />
     <ClInclude Include="src\Collision.h" />
   </ItemGroup>
   <ItemGroup>

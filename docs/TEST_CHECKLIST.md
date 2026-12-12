@@ -228,3 +228,14 @@ Scene 1 and Scene 2 each have four E-interaction targets configured in source. S
 | Release x64 rebuild + startup suites | **PASS**; no warnings |
 | Scene 1 visual | **PASS** — Detective visible in the waiting room |
 | Scene 2 visual | **Pending** — automation key input did not switch the visible app; direct manual view remains to confirm framing and textures |
+
+## Interaction audio — 2026-12-12
+
+| Check | Result |
+|-------|--------|
+| C++ interaction audio utility compiles with Visual Studio 2026 | **PASS** |
+| Eight new WAV assets are mono, 22050 Hz, 16-bit PCM | **PASS** |
+| Scene 2 phone scream duration | **PASS** — exactly 5.00 seconds from the supplied MP4 |
+| Debug x64 project build | **PASS** — existing LNK4098 warning |
+| Release x64 project build | **PASS** |
+| Audible effects and proximity ring in the running app | **Pending manual Visual Studio playback** |

@@ -51,6 +51,18 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 - `syringe/`, `scissors/` and `stethoscope/` are Grab3D models ([syringe](https://grab3d.com/models/props/syringe/), [scissors](https://grab3d.com/models/props/scissors/), [stethoscope](https://grab3d.com/models/props/stethoscope/)), CC0 1.0 (public domain); each folder keeps the original `LICENSE.txt`.
 - The blood stains are painted onto copies of their textures in code (`InteractiveProps.cpp`); the files on disk are unchanged.
 
+### Game audio (assets/audio/)
+
+- Most existing game audio is synthesized by `scripts/generate_audio.py`.
+- `computer_typing.wav`, `door_creak.wav`, `chair_roll.wav`, `paper_rustle.wav` and `drawer_slide.wav` are mono WAV conversions made by the C++ utility `scripts/generate_interaction_audio.cpp` from the checked-in MP3 previews in `assets/audio/source/`.
+- Computer recording: “computer keyboard, few keystrokes 2” by FOSSarts, [Freesound sound 740436](https://freesound.org/people/FOSSarts/sounds/740436/), CC0.
+- Door recording: “Edit suite door creak cropped” by stib, [Freesound sound 825504](https://freesound.org/people/stib/sounds/825504/), CC0.
+- Chair recording: “10 Office chair - slip in to office table” by 16HPanskaBenda_Jonas, [Freesound sound 503634](https://freesound.org/people/16HPanskaBenda_Jonas/sounds/503634/), CC0.
+- Paper recording: “Pickup_Note_02.wav” by scholzi982, [Freesound sound 566188](https://freesound.org/people/scholzi982/sounds/566188/), CC0.
+- Drawer recording: “solid wood armoire bottom drawer opening 1” by FOSSarts, [Freesound sound 740188](https://freesound.org/people/FOSSarts/sounds/740188/), CC0.
+- `call_911.wav` contains speech produced by the Windows built-in text-to-speech voice (Microsoft Zira via `System.Speech`), filtered to sound like a phone line.
+- Playback uses the Windows MCI API (`winmm.lib`), part of the Windows SDK.
+
 ### Shared Detective player model (`assets/models/player/detective/`)
 
 - Detective model #2883906 is listed on [CGTrader](https://www.cgtrader.com/free-3d-models/character/man/low-poly-detective) as free under its Royalty Free License (No AI).
