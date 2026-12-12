@@ -87,7 +87,8 @@ The original music, footsteps, keypad, and UI sounds use scripts/generate_audio.
 
 | File | Description | Source | Status |
 |------|-------------|--------|--------|
-| `music_jazz.wav` | 40 s light jazz loop (electric piano, walking bass, ride/brushes, vibraphone) | Generated | acquired |
+| `background.mp3` | Serenity from Resident Evil 4, 94 s loop with trailing silence trimmed | MP3 supplied by Mohamed | Installed locally, redistribution rights unverified |
+| `music_jazz.wav` | Fallback 40 s light jazz loop (electric piano, walking bass, ride/brushes, vibraphone) | Generated | acquired |
 | `footstep_1..3.wav` | Footsteps | Generated | acquired |
 | `dtmf_0..9.wav` | Keypad beeps (DTMF tone pairs) | Generated | acquired |
 | `call_911.wav` | Ringback + operator "Nine one one, what's your emergency?" | Generated + Windows TTS | acquired |

@@ -34,6 +34,8 @@ Coordinator: Ahmed Hesham (`feature/ahmed-player-camera`)
 
 ## Interaction audio update — 2026-12-12
 
+- Both rooms share one background track at 90/1000. Mohamed's local copy uses Serenity (`assets/audio/background.mp3`). The generated jazz remains available as a fallback. Interaction sound levels are unchanged.
+
 - Added Scene 1 fan, computer, and door effects; the existing Scene 1 phone audio remains unchanged.
 - Added Scene 2 proximity ringing, the supplied phone scream trimmed to exactly five seconds, and drawer, paper, and chair effects.
 - The new WAV assets and the C++ audio utility are in the repository. Debug x64 and Release x64 builds pass; Debug reports the existing LNK4098 warning.

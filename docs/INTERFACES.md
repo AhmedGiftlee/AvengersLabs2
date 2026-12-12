@@ -268,7 +268,7 @@ Hooks in other members' files:
 
 | Sound | When |
 |-------|------|
-| `music_jazz.wav` | Whole game (loop) |
+| `background.mp3`, `background.wav`, then `music_jazz.wav` | The first playable track in `assets/audio/` loops across both rooms at 90/1000. Restart the game after adding a track. |
 | `footstep_1..3.wav` | Every 0.42 s while the player walks (not during close-ups / the scare) |
 | `dtmf_0..9.wav` | Each digit typed on the Scene 1 phone |
 | `call_911.wav` | Enter on 911: ring + "Nine one one, what's your emergency?" |
