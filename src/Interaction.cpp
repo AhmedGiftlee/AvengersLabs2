@@ -3,6 +3,7 @@
 #include "CameraController.h"
 #include "Player.h"
 #include "InteractiveProps.h"
+#include "Audio.h"
 
 #include <cmath>
 #include <glm/glm.hpp>
@@ -69,11 +70,14 @@ bool keyEdge(bool down, bool& wasDown)
 
 const size_t MAX_PHONE_DIGITS = 12;
 
+// Which object (scene * 1000 + index) showed the prompt last frame (-1 = none), for the chime.
+int s_lastPromptKey = -1;
+
 // How far behind the focus camera the player body waits during a close-up.
 const float BODY_BEHIND_CAMERA = 0.9f;
 
-// 911 scare timings (seconds)
-const float SCARE_CALL_SEC = 4.0f;     // room for the 911 call sound
+// 911 scare timings (seconds). The call stage lasts as long as the 911 call sound
+// (Audio::callLengthSec, 4 s if audio is off).
 const float SCARE_MESSAGE_SEC = 3.5f;  // monitor message + violent shake
 const float SCARE_HORROR_SEC = 5.0f;   // horror mode turns itself off after this
 
@@ -254,8 +258,16 @@ void updatePrompt(AppState& app, SceneInfo& scene, float timeSec)
 
     // Nafs el test beta3 E (distance + angle) 3ashan el prompt yetla3 bas lama E hatshta3'al
     const int index = findNearestEligible(scene, app.player);
-    if (index < 0)
+    if (index < 0) {
+        s_lastPromptKey = -1;
         return;
+    }
+
+    // Chime mara wa7da lama object gdeed ye2bal E (mesh kol frame)
+    const int promptKey = static_cast<int>(scene.id) * 1000 + index;
+    if (promptKey != s_lastPromptKey)
+        Audio::playInteractChime();
+    s_lastPromptKey = promptKey;
 
     SceneObject& target = scene.objects[index];
     const std::string name = target.interactName.empty() ? "THIS" : target.interactName;
@@ -303,6 +315,8 @@ void processPhoneKeys(GLFWwindow* window, AppState& app)
         }
         if (phone.phoneDigits.size() < MAX_PHONE_DIGITS)
             phone.phoneDigits += static_cast<char>('0' + d);
+        // Kol rakam leeh beep (DTMF tone zay el telefon el 7a2y2y)
+        Audio::playDigit(d);
     }
 
     if (backspacePressed && !phone.phoneDigits.empty()) {
@@ -315,7 +329,8 @@ void processPhoneKeys(GLFWwindow* window, AppState& app)
         if (phone.phoneDigits == "911" && app.scare.stage == 0) {
             app.scare.stage = 1;
             app.scare.timer = 0.0f;
-            // TODO (sound): play the 911 call sound here — the scare waits SCARE_CALL_SEC for it.
+            // Ring + "Nine one one, what's your emergency?" — the scare waits for it to finish
+            Audio::play911Call();
         } else {
             phone.phoneCallBlocked = true;
         }
@@ -349,7 +364,7 @@ void updateScare(AppState& app, SceneInfo& scene1, float deltaTime)
 
     if (scare.stage == 1) {
         // Stage 1: "CALLING..." — el phone fel eed lehad ma el sound ye5las
-        if (scare.timer < SCARE_CALL_SEC)
+        if (scare.timer < Audio::callLengthSec())
             return;
         if (app.interaction.active)
             finishInteraction(app, scene1); // el phone yet2fel lewa7do
@@ -362,6 +377,8 @@ void updateScare(AppState& app, SceneInfo& scene1, float deltaTime)
         CameraController::requestOverride(pose);
         scare.savedPlayer = app.player;
         hideBodyBehindCamera(app.player, pose);
+        // El scream ma3 "YOU SHOULDN'T HAVE DONE THAT"
+        Audio::playScream();
         scare.stage = 2;
         scare.timer = 0.0f;
         return;

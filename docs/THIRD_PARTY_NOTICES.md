@@ -51,6 +51,12 @@ This repo does **not** currently vendor full upstream LICENSE files extracted fr
 - `syringe/`, `scissors/` and `stethoscope/` are Grab3D models ([syringe](https://grab3d.com/models/props/syringe/), [scissors](https://grab3d.com/models/props/scissors/), [stethoscope](https://grab3d.com/models/props/stethoscope/)), CC0 1.0 (public domain); each folder keeps the original `LICENSE.txt`.
 - The blood stains are painted onto copies of their textures in code (`InteractiveProps.cpp`); the files on disk are unchanged.
 
+### Game audio (assets/audio/)
+
+- Synthesized by `scripts/generate_audio.py`; no third-party recordings or samples are used.
+- `call_911.wav` contains speech produced by the Windows built-in text-to-speech voice (Microsoft Zira via `System.Speech`), filtered to sound like a phone line.
+- Playback uses the Windows MCI API (`winmm.lib`), part of the Windows SDK.
+
 ### Shared Detective player model (`assets/models/player/detective/`)
 
 - Detective model #2883906 is listed on [CGTrader](https://www.cgtrader.com/free-3d-models/character/man/low-poly-detective) as free under its Royalty Free License (No AI).

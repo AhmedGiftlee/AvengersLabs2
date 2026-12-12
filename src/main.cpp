@@ -26,6 +26,7 @@
 #include "Lighting.h"
 #include "FallbackTextures.h"
 #include "InteractiveProps.h"
+#include "Audio.h"
 #include "Collision.h"
 
 static AppState g_app{};
@@ -319,7 +320,6 @@ static const char* cameraModeName(CameraViewMode mode)
     return "?";
 }
 
-#include "zz_debug_shots.inl"
 static void processAppInput(GLFWwindow* window, int fbW, int fbH)
 {
     // Esc does not quit while the phone is up (players press it to "close" the phone; E hangs up).
@@ -1813,6 +1813,7 @@ int main()
     {
         std::cout << "Shader 'ui' linked=" << (UI::isReady() ? "yes" : "NO") << std::endl;
     }
+    Audio::init(); // light jazz starts here; the game stays silent if audio is unavailable
     if (!InteractiveProps::initScreen())
         std::cerr << "Monitor screen textures failed — screen stays black\n";
 
@@ -1834,6 +1835,7 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
     Collision::setDiagnosticsEnabled(collisionDebug && collisionDebug[0] == '1');
 #endif
     float lastFrame = 0.0f;
+    SceneId lastAudioScene = g_app.activeScene; // swoosh when this changes
     while (!glfwWindowShouldClose(window)) {
         const float currentFrame = static_cast<float>(glfwGetTime());
         g_app.deltaTime = currentFrame - lastFrame;
@@ -1843,6 +1845,11 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
 
         glfwGetFramebufferSize(window, &fbW, &fbH);
         processAppInput(window, fbW, fbH);
+        // Swoosh lama el player ye8ayar ben scene 1 w 2 (keys 1/2)
+        if (g_app.activeScene != lastAudioScene) {
+            Audio::playSwoosh();
+            lastAudioScene = g_app.activeScene;
+        }
         Interaction::update(g_app, SceneSystem::activeScene().info, g_app.deltaTime);
         Interaction::updateScare(g_app, SceneSystem::scene1().info, g_app.deltaTime);
         Interaction::updatePrompt(g_app, SceneSystem::activeScene().info, currentFrame);
@@ -1852,7 +1859,12 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
 
         // Rebuild after animations so moving doors/props use current transforms.
         Collision::rebuildSolids(SceneSystem::activeScene());
+        const glm::vec3 positionBeforeMove = g_app.player.position;
         Input::processHeldKeys(window, g_app, SceneSystem::activeScene().info.bounds);
+        // Footsteps bas lama el player byetmesha fe3lan (mesh wa2t el close-up / el scare)
+        const bool playerWalking = glm::length(g_app.player.position - positionBeforeMove) > 1e-4f
+            && !Interaction::isActive(g_app) && !Interaction::isScareRunning(g_app);
+        Audio::update(g_app.deltaTime, playerWalking);
 
         // Derive temporary horror lights; do not mutate SceneInfo::lights.
         // Animate a temporary copy so both scenes keep their authored light settings.
@@ -1912,7 +1924,6 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
 
         // UI after 3D — restores depth/blend so the next frame's 3D stays correct.
         UI::draw(g_app, fbW, fbH);
-        dbgScript(window, fbW, fbH);
 
 
         glfwSwapBuffers(window);
@@ -1921,6 +1932,7 @@ std::cout << "Ahmed collision ready. Controls: WASD, arrows, F1-F4 / buttons, 1/
 
     UI::shutdown();
     InteractiveProps::shutdownScreen();
+    Audio::shutdown();
     shutdownPlayerProxyMesh();
     SceneSystem::shutdownScenes();
     FallbackTextures::shutdown();

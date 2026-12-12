@@ -1,0 +1,138 @@
+#include "Audio.h"
+
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <mmsystem.h>
+
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+#pragma comment(lib, "winmm.lib")
+
+namespace {
+    bool s_ready = false;
+    float s_callSec = 4.0f;     // fallback if the length cannot be read
+    float s_stepTimer = 0.0f;
+    int s_nextStep = 0;
+    float s_musicCheckTimer = 0.0f;
+
+    const float STEP_INTERVAL = 0.42f; // seconds between footsteps while walking
+    const int STEP_SOUNDS = 3;
+
+    // Sends one MCI command (e.g. "play music from 0"). Optional text result.
+    bool send(const std::string& command, std::string* result = nullptr)
+    {
+        char buffer[256] = {};
+        const MCIERROR error = mciSendStringA(command.c_str(), buffer, sizeof(buffer), nullptr);
+        if (error != 0) {
+            char message[256] = {};
+            mciGetErrorStringA(error, message, sizeof(message));
+            std::cerr << "Audio: '" << command << "' failed: " << message << '\n';
+            return false;
+        }
+        if (result)
+            *result = buffer;
+        return true;
+    }
+
+    // Opens assets/audio/<file> under a short name (alias). mpegvideo supports volume + repeat.
+    bool openSound(const std::string& file, const std::string& alias, int volume)
+    {
+        char fullPath[MAX_PATH] = {};
+        GetFullPathNameA(("assets/audio/" + file).c_str(), MAX_PATH, fullPath, nullptr);
+        if (!send("open \"" + std::string(fullPath) + "\" type mpegvideo alias " + alias))
+            return false;
+        send("setaudio " + alias + " volume to " + std::to_string(volume)); // 0..1000
+        return true;
+    }
+
+    void playFromStart(const std::string& alias)
+    {
+        if (s_ready)
+            send("play " + alias + " from 0");
+    }
+}
+
+namespace Audio {
+
+bool init()
+{
+    // Law el music mesh mawgooda (aw mafeesh sound device), el game yeshta3'al men 3'eer sot
+    s_ready = openSound("music_jazz.wav", "music", 300);
+    if (!s_ready) {
+        std::cerr << "Audio: off (run scripts/generate_audio.py if assets/audio is missing)\n";
+        return false;
+    }
+
+    for (int i = 0; i < STEP_SOUNDS; ++i)
+        openSound("footstep_" + std::to_string(i + 1) + ".wav", "step" + std::to_string(i), 550);
+    for (int d = 0; d < 10; ++d)
+        openSound("dtmf_" + std::to_string(d) + ".wav", "dtmf" + std::to_string(d), 700);
+    openSound("call_911.wav", "call", 1000);
+    openSound("scream.wav", "scream", 1000);
+    openSound("interact_chime.wav", "chime", 600);
+    openSound("swoosh.wav", "swoosh", 800);
+
+    // El scare byestanna tool el call sound bel zabt
+    std::string length;
+    if (send("set call time format milliseconds") && send("status call length", &length)) {
+        const float ms = static_cast<float>(std::atof(length.c_str()));
+        if (ms > 500.0f)
+            s_callSec = ms / 1000.0f;
+    }
+
+    // Light jazz throughout the game
+    send("play music repeat");
+    std::cout << "Audio: ready (911 call " << s_callSec << " s)\n";
+    return true;
+}
+
+void shutdown()
+{
+    if (s_ready)
+        send("close all");
+    s_ready = false;
+}
+
+void update(float deltaTime, bool playerWalking)
+{
+    if (!s_ready)
+        return;
+
+    // Safety: law el music we2fet (ba3d el loop), nebda2ha tany
+    s_musicCheckTimer += deltaTime;
+    if (s_musicCheckTimer > 1.0f) {
+        s_musicCheckTimer = 0.0f;
+        std::string mode;
+        if (send("status music mode", &mode) && mode == "stopped")
+            send("play music from 0");
+    }
+
+    // Footsteps: wa7da kol STEP_INTERVAL wa2t el mashy; awel 5atwa fawran
+    if (!playerWalking) {
+        s_stepTimer = 0.0f;
+        return;
+    }
+    s_stepTimer -= deltaTime;
+    if (s_stepTimer <= 0.0f) {
+        playFromStart("step" + std::to_string(s_nextStep));
+        s_nextStep = (s_nextStep + 1) % STEP_SOUNDS; // 3 variations so it is not repetitive
+        s_stepTimer = STEP_INTERVAL;
+    }
+}
+
+void playDigit(int digit)
+{
+    if (digit >= 0 && digit <= 9)
+        playFromStart("dtmf" + std::to_string(digit));
+}
+
+void play911Call() { playFromStart("call"); }
+float callLengthSec() { return s_callSec; }
+void playScream() { playFromStart("scream"); }
+void playInteractChime() { playFromStart("chime"); }
+void playSwoosh() { playFromStart("swoosh"); }
+
+} // namespace Audio
