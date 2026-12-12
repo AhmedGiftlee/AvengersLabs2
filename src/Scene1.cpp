@@ -177,8 +177,11 @@ void configureInteractions(LoadedScene& scene)
             object.interactName = "THE PHONE";
             object.animationDurationSec = 0.8f; // time to lift the handset
             object.holdUntilKeyPressed = true;
-            object.focusCamera.position = object.basePosition + glm::vec3(1.2f, 0.65f, -0.1f);
-            object.focusCamera.target = object.basePosition + glm::vec3(0.1f, 0.2f, -0.1f);
+            // Only usable from behind the desk (receptionist side, -X)
+            object.useFromSide = glm::vec3(-1.0f, 0.0f, 0.0f);
+            // Camera on the receptionist side, so the handset is lifted toward the player
+            object.focusCamera.position = object.basePosition + glm::vec3(-1.2f, 0.65f, -0.1f);
+            object.focusCamera.target = object.basePosition + glm::vec3(-0.1f, 0.2f, -0.1f);
         } else if (object.id == InteractiveProps::MONITOR_ID) {
             ++found;
             object.interactive = true;
@@ -187,6 +190,8 @@ void configureInteractions(LoadedScene& scene)
             object.interactName = "THE COMPUTER";
             object.animationDurationSec = 3.0f; // off -> boot logo -> desktop
             object.holdUntilKeyPressed = true;
+            // Only usable from behind the desk (where the screen faces)
+            object.useFromSide = glm::vec3(-1.0f, 0.0f, 0.0f);
             // Screen center is ~0.43 above the base; camera sits 0.95 in front of it,
             // on the receptionist side (-X) because the screen faces the desk chairs.
             object.focusCamera.position = object.basePosition + glm::vec3(-1.0f, 0.45f, 0.0f);
