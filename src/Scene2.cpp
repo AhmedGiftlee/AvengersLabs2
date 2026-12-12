@@ -1,4 +1,5 @@
 #include "Scene2.h"
+#include "Lighting.h"
 #include "InteractiveProps.h"
 
 #include <iostream>
@@ -90,6 +91,9 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
         if ((partIndex >= 16 && partIndex <= 18) ||
             (partIndex >= 20 && partIndex <= 30))
             anchorIndex = 19;
+        // Keep the bulb in its socket when the wall moves outward.
+        else if (partIndex == 6)
+            anchorIndex = 12;
         else if (partIndex == 33)
             anchorIndex = 14;
         else if (partIndex == 32)
@@ -132,6 +136,10 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
         if (!addLoadedModelObject(scene, id, std::move(nodeModels[partIndex]),
                                   nodePositions[partIndex]))
             return false;
+
+        // Keep the room shell aligned with its vent, bulb, socket and ceiling lamp.
+        if (partIndex == 0 || partIndex == 3 || partIndex == 6 || partIndex == 12 || partIndex == 8 || partIndex == 9)
+            scene.info.objects.back().skipHorrorMotion = true;
     }
 
     std::cout << "Scene2: loaded " << nodeModels.size()
@@ -244,10 +252,8 @@ void configureInteractions(LoadedScene& scene)
 
 void configureLighting(LoadedScene& scene)
 {
-    // Match Scene 1's defaults so both scenes are easy to compare.
     scene.info.lights = SceneLighting{};
-    scene.info.lights.point.diffuse = glm::vec3(0.8f, 0.7f, 0.6f);
-
+    Lighting::configureSceneSources(scene.info);
 }
 
 } // namespace Scene2

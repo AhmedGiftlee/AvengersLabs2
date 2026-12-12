@@ -13,10 +13,19 @@
 // - AppState::horrorEnabled is the single shared toggle.
 // - evaluateForFrame() derives a temporary working copy from that scene's normal lights.
 namespace Lighting {
-    void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3& viewPos);
+    struct VisibleSource {
+        glm::vec3 color{0.0f};
+        glm::vec3 position{0.0f};
+        float radius = 0.0f;
+    };
 
-    // Optional intensity animation of authored lights (L key / auto) — mutates normal lights intentionally.
-    void updateAnimatedIntensities(SceneLighting& normalLights, float timeSec);
+    void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3& viewPos);
+    void configureSceneSources(SceneInfo& scene);
+    void updateRoomSources(Shader& shader, const SceneInfo& scene);
+    VisibleSource visibleSource(const SceneObject& object, const SceneLighting& lights);
+
+    // L animates only the current frame, including during horror mode.
+    void updateAnimatedIntensities(SceneLighting& frame, float timeSec);
 
     // Build per-frame lights from the active scene's normal settings + horror flag.
     // Does not write back into the scene's stored normal lights.

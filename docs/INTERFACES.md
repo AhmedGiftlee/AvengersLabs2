@@ -300,7 +300,13 @@ Until then: cyan proxy in TP/fixed/override; hidden in FP.
 
 ## Scene / Lighting — Mostafa / Mohamed
 
-Unchanged from foundation. `drawObject` still sets `objectTint` then `Model::Draw`.
+`Lighting::configureSceneSources` aims the Scene 1 central spotlight down at the aisle and positions the warm point light above reception. The monitor starts off and its power interaction is independent of the lights. The window, ceiling lights and supporting surfaces stay fixed so the horror animation cannot hide a source.
+
+`main.cpp` evaluates horror lighting on a frame copy, then applies optional color animation to all three lights. `Lighting::updateRoomSources` selects the current room opening before the light uniforms are uploaded.
+
+The lighting shader uses `waitingRoom` and `openingCenter` to project parallel light through the Scene 1 panes or the Scene 2 vent. Only the window mesh sets `windowMesh`. The draw loop clears that flag and the fixture emission before drawing the player. `drawObject` still sets `objectTint` before `Model::Draw`.
+
+Scene 2 uses Dr Room nodes 03 (vent), 06 (bulb) and 09 (tube). The bulb follows socket 12 when the room expands. These fixtures and the tube housing (08) stay fixed during horror mode. A zero emission radius applies the emission color to the full mesh, used for the separate glass tube.
 
 ### Fixed camera cutaway handoff (Ahmed, 2026-12-09)
 
