@@ -9,13 +9,13 @@
 #include <sstream>
 #include <iostream>
 
-// Manage one linked GLSL program and the named inputs it receives from C++.
+// Load a GLSL program and send named values to it from C++.
 class Shader
 {
 public:
     unsigned int ID;
 
-    // Read, compile, and link the vertex and fragment shader files.
+    // Read the two shader files, compile them and link them into one program.
     Shader(const char* vertexPath, const char* fragmentPath)
     {
 
@@ -72,13 +72,13 @@ public:
 
     }
 
-    // Select this program before setting its uniforms or drawing.
+    // Select this shader before sending values or drawing.
     void use() const
     {
         glUseProgram(ID);
     }
 
-    // Ask OpenGL whether the two shader stages linked successfully.
+    // Check whether the two shader stages linked successfully.
     bool isLinked() const
     {
         GLint success = 0;
@@ -86,32 +86,32 @@ public:
         return success == GL_TRUE;
     }
 
-    // Send a true/false value to the GLSL uniform named name.
+    // Send a true/false setting, such as waitingRoom.
     void setBool(const std::string& name, bool value) const
     {
         glUniform1i(glGetUniformLocation(ID, name.c_str()), (int)value);
     }
-    // Send an integer, often used for a texture slot or shader mode.
+    // Send a whole number, such as a texture slot or camera mode.
     void setInt(const std::string& name, int value) const
     {
         glUniform1i(glGetUniformLocation(ID, name.c_str()), value);
     }
-    // Send one decimal value, such as a light cutoff or radius.
+    // Send one decimal number, such as a light radius.
     void setFloat(const std::string& name, float value) const
     {
         glUniform1f(glGetUniformLocation(ID, name.c_str()), value);
     }
-    // Send a three-number vector, such as a light colour or position.
+    // Send three numbers together, such as a light color or position.
     void setVec3(const std::string& name, const glm::vec3& value) const
     {
         glUniform3fv(glGetUniformLocation(ID, name.c_str()), 1, &value[0]);
     }
-    // Same as the vector version, with X, Y, and Z passed separately.
+    // Send X, Y and Z when they are given separately.
     void setVec3(const std::string& name, float x, float y, float z) const
     {
         glUniform3f(glGetUniformLocation(ID, name.c_str()), x, y, z);
     }
-    // Send a 4-by-4 transform matrix, such as model, view, or projection.
+    // Send a matrix that places an object or sets up the camera view.
     void setMat4(const std::string& name, const glm::mat4& mat) const
     {
         glUniformMatrix4fv(glGetUniformLocation(ID, name.c_str()), 1, GL_FALSE, &mat[0][0]);
@@ -119,7 +119,7 @@ public:
 
 private:
 
-    // Print the GPU's error message when a shader stage or program fails.
+    // Print the error if a shader fails to compile or link.
     void checkCompileErrors(GLuint shader, std::string type)
     {
         GLint success;

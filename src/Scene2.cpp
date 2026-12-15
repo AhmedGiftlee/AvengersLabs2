@@ -13,7 +13,7 @@ namespace Scene2 {
 
 namespace {
 
-// Load a separate model and save its ID, model slot, and transform in the scene.
+// Load a model from a file and save its position, rotation and size in the room.
 bool addModelObject(LoadedScene& scene, const std::string& id, const std::string& path,
                     const glm::vec3& position, const glm::vec3& rotationDeg,
                     const glm::vec3& scale)
@@ -37,7 +37,7 @@ bool addModelObject(LoadedScene& scene, const std::string& id, const std::string
     return true;
 }
 
-// Register an already-loaded room part using its position from the imported file.
+// Place a room part that has already been loaded.
 bool addLoadedModelObject(LoadedScene& scene, const std::string& id,
                           std::unique_ptr<Model> model,
                           const glm::vec3& position)
@@ -58,6 +58,7 @@ bool addLoadedModelObject(LoadedScene& scene, const std::string& id,
     return true;
 }
 
+// Add the table, stand, monitor, trolley, microscope and specimen container.
 void addSeparateProps(LoadedScene& scene, float floorY)
 {
     const float scale = 1.25f;
@@ -92,7 +93,7 @@ void addSeparateProps(LoadedScene& scene, float floorY)
     }
 }
 
-// Give bulb and tube meshes usable texture coordinates, then apply the glass image.
+// Give the bulb and tube texture coordinates and apply their glass images.
 void textureGlass(Model& model, const char* file)
 {
     const unsigned int image = TextureFromFile(file, model.directory, "texture_diffuse");
@@ -121,7 +122,7 @@ void textureGlass(Model& model, const char* file)
     }
 }
 
-// Split the imported room into objects, widen its shell, and reposition attached parts.
+// Split the room into movable parts, widen the shell and reposition its contents.
 bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 {
     // These lists use matching indices: each part, its position, and its imported name.
@@ -141,7 +142,7 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
     textureGlass(*nodeModels[9], "tube_glass.png");
 
     // Widen the room on X and Z while keeping its height unchanged.
-    const float roomScale = 2.60f;
+    const float roomScale = 2.60f; // Widen the room along X and Z.
     const glm::vec3 roomCenter = nodePositions[0];
     for (Mesh& mesh : nodeModels[0]->meshes) {
         for (Vertex& vertex : mesh.vertices) {
@@ -156,11 +157,11 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 
     // Keep original positions so each part can be moved from the same starting layout.
     const std::vector<glm::vec3> originalPositions = nodePositions;
-    const float sinkWallPushZ = 0.27f;
+    const float sinkWallPushZ = 0.27f; // Move the sink parts toward the wall.
 
     for (std::size_t partIndex = 1; partIndex < nodePositions.size(); ++partIndex) {
         // Attached parts follow their wall or fixture anchor when the room is widened.
-        int anchorIndex = -1;
+        int anchorIndex = -1; // Follow this part when moving an attached object; -1 means none.
         if ((partIndex >= 16 && partIndex <= 18) ||
             (partIndex >= 20 && partIndex <= 30))
             anchorIndex = 19;
@@ -223,7 +224,7 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 
 }
 
-// Set up the Dr Room, its walking area, its lights, and its player model.
+// Load Scene 2, set the walking area and spawn, then prepare its props and lights.
 bool load(LoadedScene& out)
 {
     if (!SceneSystem::initScene2(out))
@@ -240,6 +241,7 @@ bool load(LoadedScene& out)
 
     out.info.id = SceneId::Scene2;
 
+    // The player starts here; bounds below limit walking on the floor.
     out.info.playerSpawn = glm::vec3(0.32f, roomFloorY, 0.0f); // Start the player inside the room.
     out.info.bounds = SceneBounds{-7.05f, 6.65f, -3.85f, 4.15f}; // Limit walking to the floor area.
     out.info.objects.clear();
@@ -330,7 +332,7 @@ void configureInteractions(LoadedScene& scene)
                   << ", configured " << found << '\n';
 }
 
-// Start from default light records, then place Scene 2's lights at its fixtures.
+// Start with default lights, then set their positions and colors in Lighting.cpp.
 void configureLighting(LoadedScene& scene)
 {
     scene.info.lights = SceneLighting{};

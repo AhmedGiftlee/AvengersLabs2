@@ -28,6 +28,7 @@ static AppState g_app{};
 // L switches only the light sources between weak and strong; the game starts weak.
 static bool g_strongLighting = false;
 
+// Room measurements used to frame the camera views.
 struct SceneRenderSetup {
     SceneViewBounds viewBounds{};
     glm::vec3 roomMax{0.0f};
@@ -35,6 +36,7 @@ struct SceneRenderSetup {
 static SceneRenderSetup g_scene1Render{};
 static SceneRenderSetup g_scene2Render{};
 
+// Combine an object's saved position, rotation and size into one matrix.
 static glm::mat4 baseObjectMatrix(const SceneObject& object)
 {
     glm::mat4 matrix(1.0f);
@@ -45,6 +47,7 @@ static glm::mat4 baseObjectMatrix(const SceneObject& object)
     return glm::scale(matrix, object.baseScale);
 }
 
+// Find the room's outer limits so fixed camera views can frame it.
 static SceneRenderSetup measureSceneForCameras(const LoadedScene& scene)
 {
     SceneRenderSetup setup;
@@ -76,6 +79,7 @@ static SceneRenderSetup measureSceneForCameras(const LoadedScene& scene)
     return setup;
 }
 
+// Choose which part of the room shell to hide in a fixed camera view.
 static int cutawayModeFor(const AppState& app, const SceneObject& object)
 {
 
@@ -91,6 +95,7 @@ static int cutawayModeFor(const AppState& app, const SceneObject& object)
     return 0;
 }
 
+// Check whether a fixed view should hide this whole object.
 static bool hideWholeObjectForCutaway(const AppState& app, const SceneObject& object)
 {
     if (CameraController::hasOverride() || app.activeScene != SceneId::Scene1)
@@ -101,6 +106,7 @@ static bool hideWholeObjectForCutaway(const AppState& app, const SceneObject& ob
         || (app.cameraView == CameraViewMode::Side && object.id == "windows_cube_012");
 }
 
+// Place and draw the detective at the player's position.
 static void drawPlayerModel(Shader& shader, LoadedScene& scene, const PlayerState& player)
 {
     if (scene.playerModelIndex < 0 || scene.playerModelIndex >= static_cast<int>(scene.models.size()))
@@ -118,6 +124,7 @@ static void framebufferSizeCallback(GLFWwindow* , int width, int height)
     glViewport(0, 0, width, height);
 }
 
+// Report whether the shader linked successfully.
 static bool logShaderStatus(const char* label, const Shader& shader)
 {
     const bool linked = shader.isLinked();
@@ -130,6 +137,7 @@ static bool logShaderStatus(const char* label, const Shader& shader)
     return linked;
 }
 
+// Handle app actions, including the L brightness toggle.
 static void processAppInput(GLFWwindow* window, int fbW, int fbH)
 {
 
@@ -148,6 +156,7 @@ static void processAppInput(GLFWwindow* window, int fbW, int fbH)
     Interaction::processPhoneKeys(window, g_app);
 }
 
+// Start the game, load the rooms and draw the active scene each frame.
 int main()
 {
 
@@ -248,9 +257,10 @@ int main()
         Audio::update(g_app.deltaTime, playerWalking);
 
         // Make this frame's lights, then apply horror effects and the L brightness choice.
+        // Prepare the active room lights for this frame.
         SceneLighting frameLights = Lighting::evaluateForFrame(
             SceneSystem::activeScene().info.lights, g_app.horrorEnabled, currentFrame);
-        Lighting::applyIntensity(frameLights, g_strongLighting);
+        Lighting::applyIntensity(frameLights, g_strongLighting); // Apply weak or strong brightness.
 
         glClearColor(0.08f, 0.08f, 0.1f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
@@ -260,6 +270,7 @@ int main()
         CameraFrame cam = CameraController::buildFrame(g_app, renderSetup.viewBounds, fbW, fbH);
         const glm::vec3 renderCameraPosition = glm::vec3(glm::inverse(cam.view)[3]);
 
+        // Send the camera and current room lights to the shader.
         lightingShader.use();
         lightingShader.setMat4("projection", cam.projection);
         lightingShader.setMat4("view", cam.view);
@@ -286,6 +297,7 @@ int main()
 
                 lightingShader.setFloat("cutawayLimit", roomEdge - (cutawayMode == 3 ? 1.0f : 0.18f));
             }
+            // Draw this model using the object placement and current lights.
             SceneSystem::drawObject(lightingShader, *scene.models[obj.modelIndex], obj);
         }
 

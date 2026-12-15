@@ -19,15 +19,15 @@ namespace SceneSystem {
 LoadedScene& scene1() { return g_scene1; }
 LoadedScene& scene2() { return g_scene2; }
 
-// Combine the object's saved pose with animation, then send its model to the renderer.
+// Combine the object's position, rotation and size with animation, then draw it.
 void drawObject(Shader& shader, Model& model, const SceneObject& object)
 {
-    glm::mat4 matrix(1.0f);
-    const glm::vec3 pos = object.basePosition + object.animPositionOffset;
+    glm::mat4 matrix(1.0f); // Start with no movement, rotation or resizing.
+    const glm::vec3 pos = object.basePosition + object.animPositionOffset; // Add temporary movement.
 
     const glm::vec3 rot = object.baseRotationDeg + object.animRotationOffsetDeg
         + glm::vec3(0.0f, object.spinAngleDeg, 0.0f);
-    const glm::vec3 scl = object.baseScale + object.animScaleOffset;
+    const glm::vec3 scl = object.baseScale + object.animScaleOffset; // Add any temporary size change.
 
     matrix = glm::translate(matrix, pos);
     matrix = glm::rotate(matrix, glm::radians(rot.y), glm::vec3(0.0f, 1.0f, 0.0f));
@@ -41,18 +41,19 @@ void drawObject(Shader& shader, Model& model, const SceneObject& object)
     model.Draw(shader);
 }
 
-// Return the loaded room selected by the scene switch.
+// Return the room currently selected.
 LoadedScene& activeScene()
 {
     return (g_active == SceneId::Scene2) ? g_scene2 : g_scene1;
 }
 
+// Select the room to draw next.
 void setActiveScene(SceneId id)
 {
     g_active = id;
 }
 
-// Load the shared detective model, fit it to a person-sized height, and save its model slot.
+// Load the detective, resize it to person height and save it for either room.
 void loadPlayerModel(LoadedScene& scene)
 {
     const std::string modelPath =
@@ -109,6 +110,7 @@ void loadPlayerModel(LoadedScene& scene)
     std::cout << sceneName << ": loaded Detective as a static player model.\n";
 }
 
+// Prepare the first room's starting settings.
 bool initScene1(LoadedScene& out)
 {
 
@@ -123,6 +125,7 @@ bool initScene1(LoadedScene& out)
     return true;
 }
 
+// Prepare starting settings that Scene2::load will replace with its room values.
 bool initScene2(LoadedScene& out)
 {
     out = LoadedScene{};
@@ -135,6 +138,7 @@ bool initScene2(LoadedScene& out)
     return true;
 }
 
+// Clear both stored rooms when the game ends.
 void shutdownScenes()
 {
     g_scene1 = LoadedScene{};

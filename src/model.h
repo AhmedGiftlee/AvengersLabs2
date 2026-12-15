@@ -27,27 +27,27 @@
 unsigned int TextureFromFile(const char* path, const std::string& directory,
                              const std::string& typeName);
 
-// A model owns the drawable meshes imported from one asset or room node.
+// A model holds the drawable pieces and textures loaded from an asset or room part.
 class Model {
 public:
-    std::vector<Texture> textures_loaded;
-    std::vector<Mesh>    meshes;
-    std::string directory;
+    std::vector<Texture> textures_loaded; // Reuse textures already loaded for this model.
+    std::vector<Mesh>    meshes; // Drawable pieces of the model.
+    std::string directory; // Folder used to find the model's images.
 
-    // Import one asset and collect its meshes into this model.
+    // Load a model from its file path.
     Model(const std::string& path)
     {
         loadModel(path);
     }
 
-    // Draw every mesh that belongs to this model.
+    // Draw every piece of the model using the shader.
     void Draw(Shader& shader)
     {
         for (unsigned int i = 0; i < meshes.size(); i++)
             meshes[i].Draw(shader);
     }
 
-    // Import Scene 2 with a separate model, position, and name for each room part.
+    // Load separate room parts, saving each part's position and name for Scene 2.
     static bool loadNodeParts(const std::string& path,
                               std::vector<std::unique_ptr<Model>>& models,
                               std::vector<glm::vec3>& positions,
@@ -77,7 +77,7 @@ public:
 private:
     Model() = default;
 
-    // Decode image data stored inside the imported model file.
+    // Turn an image stored inside the model file into a GPU texture.
     static unsigned int textureFromEmbedded(const aiTexture* texture)
     {
         unsigned char* imageData = nullptr;
@@ -137,7 +137,7 @@ private:
         return textureID;
     }
 
-    // Walk the imported node tree and append each drawable node to the output lists.
+    // Visit each imported part, center its vertices and save its original position.
     static void loadNodePartsRecursive(aiNode* node, const aiScene* scene,
                                        const aiMatrix4x4& parentTransform,
                                        const std::string& modelDirectory,
@@ -186,7 +186,7 @@ private:
                                    positions, names);
     }
 
-    // Make a small image from a material colour when the asset has no diffuse image.
+    // Make a small colored texture when the model has no diffuse image.
     static unsigned int createDiffuseColorTexture(const aiColor3D& color)
     {
         const int size = 64;
@@ -230,7 +230,7 @@ private:
         return textureID;
     }
 
-    // Create texture coordinates only when an imported mesh has no useful UVs.
+    // Give the mesh image coordinates if its imported coordinates are missing.
     static void generateBoxUVs(std::vector<Vertex>& vertices)
     {
         glm::vec2 uvMin(1e9f), uvMax(-1e9f);
@@ -253,7 +253,7 @@ private:
         }
     }
 
-    // Load a complete asset as one model, as used for props and the fallback room.
+    // Load a whole asset as one model, such as a separate prop.
     void loadModel(const std::string& path)
     {
         Assimp::Importer importer;
@@ -273,7 +273,7 @@ private:
         processNode(scene->mRootNode, scene);
     }
 
-    // Gather this node's meshes and then visit all of its children.
+    // Collect this part's meshes, then visit its smaller parts.
     void processNode(aiNode* node, const aiScene* scene)
     {
         for (unsigned int i = 0; i < node->mNumMeshes; i++)
@@ -285,7 +285,7 @@ private:
             processNode(node->mChildren[i], scene);
     }
 
-    // Convert Assimp's vertices, triangle indices, and material into a project Mesh.
+    // Convert imported corners, triangles and textures into a Mesh.
     Mesh processMesh(aiMesh* mesh, const aiScene* scene,
                      const aiMatrix4x4& transform)
     {
@@ -356,7 +356,7 @@ private:
         return Mesh(vertices, indices, textures);
     }
 
-    // Load or reuse the material images of one type, such as diffuse or specular.
+    // Load or reuse a material's color or highlight image.
     std::vector<Texture> loadMaterialTextures(aiMaterial* mat, aiTextureType type,
                                                const std::string& typeName,
                                                const aiScene* scene)
@@ -397,7 +397,7 @@ private:
     }
 };
 
-// Read a model image from disk and return its OpenGL texture handle.
+// Load an image from disk for OpenGL, or return a replacement if it is missing.
 inline unsigned int TextureFromFile(const char* path, const std::string& directory,
                                     const std::string& typeName)
 {

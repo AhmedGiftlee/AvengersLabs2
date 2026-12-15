@@ -27,8 +27,7 @@ struct Texture {  // A material can reference more than one image.
     std::string path;  // Remember the source for caching or placeholder replacement.
 };
 
-// A Mesh is one drawable piece of a model: its own vertices, indices, and
-// the textures that go with it. A Model is just a collection of these.
+// A mesh is one drawable piece of a model, with corners, triangles and textures.
 class Mesh {  // Manage one group of indexed triangles and its material.
 public:  // Other project files can access the following members.
     std::vector<Vertex>       vertices;  // CPU copy of the corners that Scene2 can modify.
@@ -36,14 +35,14 @@ public:  // Other project files can access the following members.
     std::vector<Texture>      textures;  // The images to bind before drawing this surface.
     unsigned int VAO;  // Remember the attribute layout and the index buffer.
 
-    // Store the mesh data, then create the GPU buffers and vertex layout.
+    // Store the corners, triangle numbers and textures, then prepare them for drawing.
     Mesh(std::vector<Vertex> vertices, std::vector<unsigned int> indices, std::vector<Texture> textures)
         : vertices(std::move(vertices)), indices(std::move(indices)), textures(std::move(textures))
     {
         setupMesh();
     }
 
-    // Upload edited CPU vertices again; Scene 2 uses this after resizing room geometry.
+    // Send changed corners to the GPU after Scene 2 resizes the room.
     void updateVertexData()
     {
         glBindBuffer(GL_ARRAY_BUFFER, VBO);
@@ -51,7 +50,7 @@ public:  // Other project files can access the following members.
         glBindBuffer(GL_ARRAY_BUFFER, 0);
     }
 
-    // Bind this mesh's images and draw its indexed triangles.
+    // Select the images, then draw the triangles using the corner numbers.
     void Draw(Shader& shader)
     {
         unsigned int diffuseId = 0;
@@ -91,7 +90,7 @@ public:  // Other project files can access the following members.
 private:
     unsigned int VBO, EBO;
 
-    // Create GPU buffers and tell OpenGL where each vertex attribute is stored.
+    // Send corners and triangle numbers to the GPU and explain how to read each corner.
     void setupMesh()
     {
         glGenVertexArrays(1, &VAO);
