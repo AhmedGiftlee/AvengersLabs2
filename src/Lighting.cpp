@@ -1,30 +1,33 @@
 #include "Lighting.h"
 
-#include <cmath>
+#include <cmath> //provides math tools. Later, this file uses std::cos.
 
 namespace Lighting {
 
-namespace {
+namespace {//private to this file
 const char* const SCENE1_DIRECTIONAL_ID = "windows_cube_012";
 const char* const CENTRAL_LAMP_ID = "circular_lights_cylinder_005";
 const char* const RECEPTION_LIGHT_ID = "cylinder_cylinder_006";
 const char* const VENT_ID = "dr_room_node_03";
 const char* const BULB_ID = "dr_room_node_06";
 const char* const TUBE_ID = "dr_room_node_09";
+//these are the labels for each souce of light in 2 scenes
+//reminder dt used is a pointer to fixed text that this code cannot change or replace
 
-const SceneObject* findObject(const SceneInfo& scene, const char* id)
+const SceneObject* findObject(const SceneInfo& scene, const char* id)//helper that searches a scene for one object by its ID.
 {
-    for (const SceneObject& object : scene.objects) {
+    for (const SceneObject& object : scene.objects) {//scene onject is from common.h btw
         if (object.id == id)
             return &object;
     }
     return nullptr;
 }
 }
-
-// [LIGHT] Send the 3 lights to the lighting shader.
+//for me: shader is a program on the graphics card that calculates how objects look. It needs information, such as the light colors and camera position.
+// sends the current lighting values from C++ to the shader. It doesn't calculate the lighting itself. The GLSL shader uses these values later when it draws the room.
 void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3& viewPos)
-{
+{ //setVec3(name, value) sends a three-number value, such as a position, direction, or color, to the shader location named name
+  //setFloat(name, value) sends one number, such as shininess or a light cutoff, to the shader location named name. 
     shader.setVec3("viewPos", viewPos);
     shader.setVec3("emissionColor", glm::vec3(0.0f));
     shader.setVec3("emissionPosition", glm::vec3(0.0f));
@@ -55,10 +58,10 @@ void applyUniforms(Shader& shader, const SceneLighting& lights, const glm::vec3&
     shader.setVec3("spotLight.specular", lights.spot.specular);
 
     shader.setFloat("material.shininess", 32.0f);
+    //terms of shader are in lighting.frag
 }
 
-// [LIGHT] Where each scene's lights are and what colour they are. Change brightness or colour here.
-void configureSceneSources(SceneInfo& scene)
+void configureSceneSources(SceneInfo& scene)//receives one scene and changes the light settings stored in that scene.
 {
     if (scene.id == SceneId::Scene1) {
         // Parallel moonlight enters from the +X windows and travels down across the seats.
@@ -81,17 +84,17 @@ void configureSceneSources(SceneInfo& scene)
         lights.spot.cutOffDeg = 14.0f;
         lights.spot.outerCutOffDeg = 25.0f;
 
-        // Keep the fixtures attached to the walls and ceiling during horror mode.
+        // Keep light sources in place
         for (SceneObject& object : scene.objects) {
             if (object.id == "wall_cube_008" || object.id == "ceiling_cube_009" ||
                 object.id == SCENE1_DIRECTIONAL_ID || object.id == CENTRAL_LAMP_ID ||
                 object.id == RECEPTION_LIGHT_ID)
                 object.skipHorrorMotion = true;
 
-            if (object.id == CENTRAL_LAMP_ID)
+            if (object.id == CENTRAL_LAMP_ID) //put the spotlight at the lamp's position, then move it down by 0.055 units
                 lights.spot.position = object.basePosition + glm::vec3(0.0f, -0.055f, 0.0f);
             // Use the recessed lens to the right of the fan when facing reception.
-            if (object.id == RECEPTION_LIGHT_ID)
+            if (object.id == RECEPTION_LIGHT_ID)//calculate the point light's position from that object's position
                 lights.point.position = object.basePosition + glm::vec3(-5.3924f, -0.02f, -4.8039f);
         }
         return;
@@ -123,17 +126,17 @@ void configureSceneSources(SceneInfo& scene)
     lights.spot.outerCutOffDeg = 29.0f;
 }
 
-void updateRoomSources(Shader& shader, const SceneInfo& scene)
+void updateRoomSources(Shader& shader, const SceneInfo& scene)//tells the shader which room is being drawn and where its window or vent is
 {
     const bool waitingRoom = scene.id == SceneId::Scene1;
-    shader.setBool("waitingRoom", waitingRoom);
+    shader.setBool("waitingRoom", waitingRoom); //Send that value to the shader. The name "waitingRoom" must match the waitingRoom variable declared in lighting.frag. The shader uses it to choose the Scene 1 windowlight calculation or the Scene 2 vent-light calculation.
     const SceneObject* opening = findObject(scene, waitingRoom ? SCENE1_DIRECTIONAL_ID : VENT_ID);
-    shader.setVec3("openingCenter", opening ? opening->basePosition : glm::vec3(-7.4f, 3.74f, -1.24f));
+    shader.setVec3("openingCenter", opening ? opening->basePosition : glm::vec3(-7.4f, 3.74f, -1.24f));//The shader uses this position as the reference point when calculating how directional rays travel through the opening.
 }
 
 VisibleSource visibleSource(const SceneObject& object, const SceneLighting& lights)
 {
-    // Leave room for the glow to brighten when L switches to strong.
+    // function decides whether the current object should look like it is glowing. It returns three values: glow color, glow position, and glow radius.
     if (object.id == CENTRAL_LAMP_ID)
         return {lights.spot.diffuse * 0.56f, lights.spot.position, 0.25f};
     if (object.id == RECEPTION_LIGHT_ID)
@@ -145,10 +148,9 @@ VisibleSource visibleSource(const SceneObject& object, const SceneLighting& ligh
     return {};
 }
 
-// [LIGHT] [KEYS] L key: strong = direct light x2.
+//adjusts the brightness of the three lights for the current frame. (L button)
 void applyIntensity(SceneLighting& frame, bool strong)
 {
-    // Change direct light and reflections while keeping the room's ambient light steady.
     const float intensity = strong ? 1.5f : 0.75f;
     frame.directional.diffuse *= intensity;
     frame.directional.specular *= intensity;
@@ -158,25 +160,23 @@ void applyIntensity(SceneLighting& frame, bool strong)
     frame.spot.specular *= intensity;
 }
 
-// [HORROR] [LIGHT] Horror lights: red, dim, flickering (saved normal lights never change).
+// Horror lights: red, dim, flickering (saved normal lights never change).
 SceneLighting evaluateForFrame(const SceneLighting& normalLights, bool horrorEnabled, float timeSec)
 {
-    // Dim broad room fill so the local fixture lights read clearly.
     SceneLighting frame = normalLights;
     frame.directional.ambient *= 0.5f;
     frame.directional.diffuse *= 0.6f;
     frame.point.ambient *= 0.5f;
     if (!horrorEnabled)
         return frame;
-
-    // All three sources pulse red together in horror mode.
-    const float pulse = 0.65f + 0.35f * std::sin(timeSec * 6.0f);
-    const glm::vec3 red = glm::vec3(1.0f, 0.055f, 0.035f) * pulse;
+    const float pulse = 0.65f + 0.35f * std::sin(timeSec * 6.0f);//pulse is a brightness value that smoothly repeats between dim (0.3) and bright (1.0), sin helps with this
+    const glm::vec3 red = glm::vec3(1.0f, 0.055f, 0.035f) * pulse;//Make a red color and scale its brightness by pulse
+    //setting 3 types red
     frame.directional.diffuse = red * 0.85f;
     frame.point.diffuse = red;
-    frame.spot.diffuse = red * normalLights.spot.diffuse.r;
-    frame.directional.specular = frame.point.specular = frame.spot.specular = red * 0.3f;
-    frame.point.ambient = frame.point.diffuse * 0.15f;
+    frame.spot.diffuse = red * normalLights.spot.diffuse.r;//.r=take the red number
+    frame.directional.specular = frame.point.specular = frame.spot.specular = red * 0.3f;//Give all three lights dimmer red highlights.
+    frame.point.ambient = frame.point.diffuse * 0.15f;//Set the point light’s background glow to 0.15
     return frame;
 }
 

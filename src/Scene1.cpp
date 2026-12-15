@@ -14,7 +14,7 @@ namespace Scene1 {
 
 namespace {
 
-bool parseFloat(const std::string& text, float& value)
+bool parseFloat(const std::string& text, float& value)  // Parse a manifest coordinate before storing it in a GLM position.
 {
     std::istringstream parser(text);
     parser >> value;
@@ -23,69 +23,69 @@ bool parseFloat(const std::string& text, float& value)
 
 // [SCENE1] [MODEL] Loads the waiting room. Each line of scene1_parts.tsv is one part file plus
 // the position where that part goes in the room.
-bool loadParts(LoadedScene& scene)
+bool loadParts(LoadedScene& scene)  // Create the objects whose IDs Lighting.cpp later searches for.
 {
-    const std::string assetDirectory =
-        "assets/models/local_downloads/scene1_waiting_room/";
-    std::ifstream manifest(assetDirectory + "scene1_parts.tsv");
-    if (!manifest) {
+    const std::string assetDirectory =  // Locate the tracked waiting-room parts.
+        "assets/models/local_downloads/scene1_waiting_room/";  // Resolve relative paths from the solution directory.
+    std::ifstream manifest(assetDirectory + "scene1_parts.tsv");  // Open the file listing each part and its original centre.
+    if (!manifest) {  // Stop before creating a partial room when the manifest is unavailable.
         std::cerr << "Scene1: missing tracked split-object manifest at "
                   << assetDirectory << "scene1_parts.tsv\n"
                   << "Restore the Scene 1 model files from the repository.\n";
         return false;
     }
 
-    std::string line;
-    int lineNumber = 0;
-    int floorModelIndex = -1;
-    while (std::getline(manifest, line)) {
-        ++lineNumber;
-        if (line.empty() || line[0] == '#')
-            continue;
+    std::string line;  // Store one row of object information.
+    int lineNumber = 0;  // Count rows to identify malformed entries.
+    int floorModelIndex = -1;  // Remember whether a floor model was found.
+    while (std::getline(manifest, line)) {  // Each data row represents one placed model.
+        ++lineNumber;  // Count comments too so error locations match the source file.
+        if (line.empty() || line[0] == '#')  // Ignore empty rows and comments.
+            continue;  // Go directly to the next row.
 
-        std::vector<std::string> fields;
-        std::istringstream row(line);
-        std::string field;
-        while (std::getline(row, field, '\t'))
-            fields.push_back(field);
+        std::vector<std::string> fields;  // Collect the five expected columns.
+        std::istringstream row(line);  // Read the row as a stream.
+        std::string field;  // Store the current column here.
+        while (std::getline(row, field, '\t'))  // Tabs separate the ID, filename and three coordinates.
+            fields.push_back(field);  // Append the column while keeping its order.
 
-        if (fields.size() != 5) {
+        if (fields.size() != 5) {  // Check the expected column count before indexing the row.
             std::cerr << "Scene1: invalid manifest row " << lineNumber << '\n';
             return false;
         }
 
-        glm::vec3 originalPosition;
-        if (!parseFloat(fields[2], originalPosition.x) ||
-            !parseFloat(fields[3], originalPosition.y) ||
-            !parseFloat(fields[4], originalPosition.z)) {
+        glm::vec3 originalPosition;  // Reconstruct the placement of this exported part.
+        if (!parseFloat(fields[2], originalPosition.x) ||  // Read the horizontal X centre.
+            !parseFloat(fields[3], originalPosition.y) ||  // Read the vertical centre.
+            !parseFloat(fields[4], originalPosition.z)) {  // Read depth and fail if any coordinate is invalid.
             std::cerr << "Scene1: invalid center position on manifest row "
                       << lineNumber << '\n';
             return false;
         }
 
-        const int modelIndex = static_cast<int>(scene.models.size());
-        const std::string modelPath = assetDirectory + fields[1];
-        scene.models.push_back(std::make_unique<Model>(modelPath));
-        if (scene.models.back()->meshes.empty()) {
+        const int modelIndex = static_cast<int>(scene.models.size());  // Use the next geometry slot for this part.
+        const std::string modelPath = assetDirectory + fields[1];  // Combine the folder and model filename.
+        scene.models.push_back(std::make_unique<Model>(modelPath));  // Import the model directly into its owning list.
+        if (scene.models.back()->meshes.empty()) {  // A part without surfaces cannot be drawn.
             std::cerr << "Scene1: failed to load part '" << fields[0]
                       << "' from " << modelPath << '\n';
             return false;
         }
 
-        SceneObject object;
-        object.id = fields[0];
-        object.modelIndex = modelIndex;
+        SceneObject object;  // Describe how this part should appear in the waiting room.
+        object.id = fields[0];  // The exact manifest name links the window and lamp IDs to Lighting.cpp.
+        object.modelIndex = modelIndex;  // Connect the placement to the imported geometry.
         // El script by3mel center lel geometry, fa basePosition bet7ot el part fe makanaha.
-        object.basePosition = originalPosition;
-        object.baseScale = glm::vec3(1.0f);
-        scene.info.objects.push_back(object);
+        object.basePosition = originalPosition;  // Use this centre as the starting point for fixture offsets.
+        object.baseScale = glm::vec3(1.0f);  // Keep the exported size.
+        scene.info.objects.push_back(object);  // Make the record visible to the lighting setup and draw loop.
 
-        if (object.id == "floor_cube_010") {
-            floorModelIndex = modelIndex;
+        if (object.id == "floor_cube_010") {  // Recognise the floor by its stable manifest ID.
+            floorModelIndex = modelIndex;  // Retain its slot for validation.
         }
     }
 
-    if (scene.info.objects.empty() || floorModelIndex < 0) {
+    if (scene.info.objects.empty() || floorModelIndex < 0) {  // Reject an empty room or one with no floor.
         std::cerr << "Scene1: manifest must contain room parts and Floor_Cube.010\n";
         return false;
     }
@@ -97,7 +97,7 @@ bool loadParts(LoadedScene& scene)
 // are inside-out (their normals point out of the room). On the east wall that made them
 // catch the blue moonlight from the +X windows, showing a bright blue strip under the ceiling.
 // Here every top-band wall face is turned to face the room centre, like the rest of the wall.
-void fixWallTopBandNormals(LoadedScene& scene)
+void fixWallTopBandNormals(LoadedScene& scene)  // Repair normal orientation so facing tests light the upper wall correctly.
 {
     for (const SceneObject& object : scene.info.objects) {
         if (object.id != "wall_cube_008" || object.modelIndex < 0)
@@ -135,7 +135,7 @@ void fixWallTopBandNormals(LoadedScene& scene)
 
 // [SCENE1] [PROPS] The two props we added for the interactions: the computer monitor and the fan
 // light switch. To move one, change its position / yaw / scale in loadInteractionProps.
-bool addPropModel(LoadedScene& scene, const std::string& id, const std::string& path,
+bool addPropModel(LoadedScene& scene, const std::string& id, const std::string& path,  // Add a separate interaction model alongside the manifest parts.
                   const glm::vec3& position, float yawDeg, float scale)
 {
     std::unique_ptr<Model> model = std::make_unique<Model>(path);
@@ -155,7 +155,7 @@ bool addPropModel(LoadedScene& scene, const std::string& id, const std::string& 
     return true;
 }
 
-bool loadInteractionProps(LoadedScene& scene)
+bool loadInteractionProps(LoadedScene& scene)  // Load the additional waiting-room interaction assets.
 {
     // Computer monitor on the reception counter, screen facing the receptionist chairs (-X).
     // Desk top is y = 0.508; scale 1.5 matches the room (doors are ~3 units tall).
@@ -176,29 +176,29 @@ bool loadInteractionProps(LoadedScene& scene)
 
 // [SCENE1] Loading order: room parts, then the wall fix, then splitting the fans / phone / door
 // handle, then the extra props, and last the interaction settings.
-bool load(LoadedScene& out)
+bool load(LoadedScene& out)  // Assemble the waiting room before main configures its lights.
 {
     // Expected: out is SceneSystem::scene1().
-    if (!SceneSystem::initScene1(out))
+    if (!SceneSystem::initScene1(out))  // Start from the common defaults, including the warm point colour.
         return false;
-    if (!loadParts(out))
+    if (!loadParts(out))  // Register the fixtures and furniture from the manifest.
         return false;
-    fixWallTopBandNormals(out);
-    SceneSystem::loadPlayerModel(out);
-    InteractiveProps::splitCeilingFans(out);
-    InteractiveProps::splitPhoneHandset(out, InteractiveProps::PHONE_BASE_ID,
-                                        InteractiveProps::PHONE_HANDSET_ID);
-    InteractiveProps::moveDoorHandleToFreeEdge(out);
-    if (!loadInteractionProps(out))
+    fixWallTopBandNormals(out);  // Correct the wall shading before drawing.
+    SceneSystem::loadPlayerModel(out);  // Register the detective independently from room objects.
+    InteractiveProps::splitCeilingFans(out);  // Give each ceiling fan its own pivot.
+    InteractiveProps::splitPhoneHandset(out, InteractiveProps::PHONE_BASE_ID,  // Separate the handset so the base stays on the counter.
+                                        InteractiveProps::PHONE_HANDSET_ID);  // Assign the ID used by the interaction settings.
+    InteractiveProps::moveDoorHandleToFreeEdge(out);  // Make the handle follow the swinging side of the door.
+    if (!loadInteractionProps(out))  // Require the extra interaction props to be available.
         return false;
-    configureInteractions(out);
-    return true;
+    configureInteractions(out);  // Mark usable objects after all their IDs exist.
+    return true;  // Return control to main for light setup.
 }
 
 // [SCENE1] [INTERACT] Settings for the 4 Scene 1 interactions. For each object we set how close
 // the player must be (interactionRange), how directly he must face it (viewAngleThresholdDeg),
 // which animation it plays, how long it takes, and where the close-up camera goes (focusCamera).
-void configureInteractions(LoadedScene& scene)
+void configureInteractions(LoadedScene& scene)  // Set waiting-room interaction properties independently of lighting.
 {
     // Yousef: the four Scene 1 interactions (door, phone, monitor, fan switch).
     glm::vec3 switchPosition(0.0f);

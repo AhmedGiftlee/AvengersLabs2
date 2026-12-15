@@ -7,7 +7,8 @@
 #include <string>
 
 namespace {
-    // Single storage for both scenes. Callers MUST pass scene1()/scene2() into init*.
+
+    // Keep both loaded rooms in one place so scene switching does not reload assets.
     LoadedScene g_scene1;
     LoadedScene g_scene2;
     SceneId g_active = SceneId::Scene1;
@@ -18,13 +19,12 @@ namespace SceneSystem {
 LoadedScene& scene1() { return g_scene1; }
 LoadedScene& scene2() { return g_scene2; }
 
-// [DRAW] [ANIM] Draws one object. Its model matrix is the base transform plus the animation
-// offsets (and the fan spin), applied in this order: translate, rotate Y, X, Z, then scale.
+// Combine the object's saved pose with animation, then send its model to the renderer.
 void drawObject(Shader& shader, Model& model, const SceneObject& object)
 {
     glm::mat4 matrix(1.0f);
     const glm::vec3 pos = object.basePosition + object.animPositionOffset;
-    // spinAngleDeg = continuous fan spin (Yousef); zero for every other object.
+
     const glm::vec3 rot = object.baseRotationDeg + object.animRotationOffsetDeg
         + glm::vec3(0.0f, object.spinAngleDeg, 0.0f);
     const glm::vec3 scl = object.baseScale + object.animScaleOffset;
@@ -36,13 +36,12 @@ void drawObject(Shader& shader, Model& model, const SceneObject& object)
     matrix = glm::scale(matrix, scl);
     shader.setMat4("model", matrix);
 
-    // Kol object by7ot objectTint beta3o abl el draw — default (1,1,1) = no tint change.
-    // Uniform name is objectTint; C++ field is SceneObject::animColor.
     shader.setVec3("objectTint", object.animColor);
 
     model.Draw(shader);
 }
 
+// Return the loaded room selected by the scene switch.
 LoadedScene& activeScene()
 {
     return (g_active == SceneId::Scene2) ? g_scene2 : g_scene1;
@@ -53,8 +52,7 @@ void setActiveScene(SceneId id)
     g_active = id;
 }
 
-// [PLAYER] Loads the Detective player model, centres it, puts its feet on the floor and scales
-// it to 1.8 units tall so it matches the rooms.
+// Load the shared detective model, fit it to a person-sized height, and save its model slot.
 void loadPlayerModel(LoadedScene& scene)
 {
     const std::string modelPath =
@@ -92,12 +90,12 @@ void loadPlayerModel(LoadedScene& scene)
         (minimum.x + maximum.x) * 0.5f,
         minimum.y,
         (minimum.z + maximum.z) * 0.5f);
-    // Center the model, put its feet at the player origin, and scale it to human height.
+
     for (Mesh& mesh : playerModel->meshes) {
         for (Vertex& vertex : mesh.vertices) {
             const glm::vec3 centeredPosition = vertex.Position - modelCenter;
             const glm::vec3 centeredNormal = vertex.Normal;
-            // Flip X and Z so the character faces the same direction as the player.
+
             vertex.Position = glm::vec3(
                 -centeredPosition.x, centeredPosition.y, -centeredPosition.z) * scale;
             vertex.Normal = glm::vec3(
@@ -111,22 +109,20 @@ void loadPlayerModel(LoadedScene& scene)
     std::cout << sceneName << ": loaded Detective as a static player model.\n";
 }
 
-// [SCENE1] Spawn point + walk bounds of the waiting room.
 bool initScene1(LoadedScene& out)
 {
-    // Fill the caller's LoadedScene (must be scene1()). No second hidden copy.
+
     out = LoadedScene{};
     out.info.id = SceneId::Scene1;
     out.info.playerSpawn = glm::vec3(0.0f, -1.0f, 7.0f);
     out.info.bounds = SceneBounds{-9.5f, 7.0f, -8.7f, 9.5f};
-    // Distinct baseline lights per scene so horror tests can detect cross-scene bugs.
+
     out.info.lights = SceneLighting{};
     out.info.lights.point.diffuse = glm::vec3(0.8f, 0.7f, 0.6f);
 
     return true;
 }
 
-// [SCENE2] Defaults for the Dr Room (Scene2.cpp sets the real spawn + bounds).
 bool initScene2(LoadedScene& out)
 {
     out = LoadedScene{};
@@ -134,8 +130,8 @@ bool initScene2(LoadedScene& out)
     out.info.playerSpawn = glm::vec3(0.0f, 0.0f, 7.0f);
     out.info.bounds = SceneBounds{-10.0f, 10.0f, -10.0f, 10.0f};
     out.info.lights = SceneLighting{};
-    out.info.lights.point.diffuse = glm::vec3(0.4f, 0.6f, 0.9f); // different from Scene 1
-    // Scene2.cpp loads the selected room after this shared scene setup.
+    out.info.lights.point.diffuse = glm::vec3(0.4f, 0.6f, 0.9f);
+
     return true;
 }
 
@@ -145,4 +141,4 @@ void shutdownScenes()
     g_scene2 = LoadedScene{};
 }
 
-} // namespace SceneSystem
+}

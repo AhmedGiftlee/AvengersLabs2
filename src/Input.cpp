@@ -10,33 +10,27 @@
 
 namespace {
     bool s_interactPressedEdge = false;
-    bool s_lightingPressedEdge = false;
+    bool s_lightingPressedEdge = false;//whether L was newly pressed this frame.
 
     bool s_eWasDown = false;
     bool s_1WasDown = false;
     bool s_2WasDown = false;
-    bool s_hWasDown = false;
+    bool s_hWasDown = false; //here is h
     bool s_f1WasDown = false;
     bool s_f2WasDown = false;
     bool s_f3WasDown = false;
     bool s_f4WasDown = false;
-    bool s_lWasDown = false;
+    bool s_lWasDown = false; //here is L
 }
 
 namespace Input {
 
-// [KEYS] [SCENE1] [SCENE2] Keys 1 and 2 switch scenes. First we cancel any interaction that is
-// running, then we put the player at the spawn point of the new scene.
 void switchScene(AppState& state, SceneId id)
 {
-    // Law el player 8ayar el scene, bn3mel cancel lel interaction + release override
-    // Prefer harmless no-op if already on that scene (no re-spawn).
+
     if (state.activeScene == id && SceneSystem::activeScene().info.id == id)
         return;
 
-    // Ahmed owns scene-switch integration. Yousef owns Interaction::cancel body.
-    // Baseline cancel clears flags + releaseOverride but does not restore savedView yet
-    // (see docs/YOUSEF_CANCEL_HANDOFF.md). Until then Ahmed restores here.
     const bool wasInteracting = Interaction::isActive(state);
     const CameraViewMode viewBeforeInteraction = state.interaction.savedView;
     if (wasInteracting)
@@ -50,15 +44,12 @@ void switchScene(AppState& state, SceneId id)
 
     Player::resetToSpawn(state.player, SceneSystem::activeScene().info.playerSpawn);
     Player::clampToBounds(state.player, SceneSystem::activeScene().info.bounds);
-    // previousPerspective / horrorEnabled intentionally preserved.
+
 }
 
-// [MOVE] Keys you hold down: WASD walks relative to where the player faces, the arrows turn and
-// look up/down. turnSpeedDeg is how fast the arrows turn; walking speed is PlayerState::moveSpeed.
-// Walking goes through Collision::movePlayer so walls and furniture stop the player.
 void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bounds)
 {
-    // Hena bn7aded el direction el player basess feha (XZ only — pitch does not fly)
+
     const glm::vec3 forward = Player::forwardXZ(state.player);
     const glm::vec3 right = Player::rightXZ(state.player);
 
@@ -69,8 +60,7 @@ void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bou
     if (glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS) move += right;
 
     const float len2 = glm::dot(move, move);
-    // Collision::movePlayer = free move + AABB slide on X/Z + scene bounds.
-    // Player::move still exists for Batch 1 math tests (no solids).
+
     if (len2 > 1e-12f) {
         Collision::movePlayer(state.player, move / std::sqrt(len2), state.deltaTime,
                               bounds, Collision::solids());
@@ -91,8 +81,6 @@ void processHeldKeys(GLFWwindow* window, AppState& state, const SceneBounds& bou
     Player::clampToBounds(state.player, bounds);
 }
 
-// [KEYS] Keys that act once per press (E, L, 1/2, H, F1-F4). Holding them does not repeat.
-// To use a different key, just change the GLFW_KEY_... in the matching line.
 void processEdgeTriggered(GLFWwindow* window, AppState& state)
 {
     auto edge = [](bool down, bool& wasDown) {
@@ -103,18 +91,17 @@ void processEdgeTriggered(GLFWwindow* window, AppState& state)
 
     const bool eDown = glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS;
     s_interactPressedEdge = edge(eDown, s_eWasDown);
+    //here is L
+    const bool lDown = glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS;//Check whether L is down right now. lDown is true while it’s held and false otherwise.
+    s_lightingPressedEdge = edge(lDown, s_lWasDown);//Check whether L just changed from up to down. If so, save true
 
-    const bool lDown = glfwGetKey(window, GLFW_KEY_L) == GLFW_PRESS;
-    s_lightingPressedEdge = edge(lDown, s_lWasDown);
-
-    // Law el player masek el phone (Yousef), 1/2 bykteb arqam fel phone mesh by8ayar el scene.
     const bool phoneOpen = Interaction::isPhoneOpen(state);
     if (edge(glfwGetKey(window, GLFW_KEY_1) == GLFW_PRESS, s_1WasDown) && !phoneOpen)
         switchScene(state, SceneId::Scene1);
+    //switch to scene 2
     if (edge(glfwGetKey(window, GLFW_KEY_2) == GLFW_PRESS, s_2WasDown) && !phoneOpen)
         switchScene(state, SceneId::Scene2);
-
-    // Single shared flag — no separate CameraController horror mirror.
+	//horror mode toggle
     if (edge(glfwGetKey(window, GLFW_KEY_H) == GLFW_PRESS, s_hWasDown))
         state.horrorEnabled = !state.horrorEnabled;
 
@@ -133,9 +120,9 @@ bool wasInteractPressed()
     return s_interactPressedEdge;
 }
 
-bool wasLightingPressed()
+bool wasLightingPressed()//getter only reports the saved press event
 {
     return s_lightingPressedEdge;
 }
 
-} // namespace Input
+}

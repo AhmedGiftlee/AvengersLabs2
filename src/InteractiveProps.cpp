@@ -924,35 +924,35 @@ namespace {
 }
 
 // [SCENE2] [PROPS] Prepare the 4 Scene 2 interactive pieces (phone handset, paper, drawer, chair).
-int prepareScene2Props(LoadedScene& scene)
+int prepareScene2Props(LoadedScene& scene)  // Prepare independent action targets before Scene2 matches their IDs.
 {
-    int ready = 0;
-    if (splitPhoneHandset(scene, PHONE2_BASE_ID, PHONE2_HANDSET_ID))
-        ++ready;
+    int ready = 0;  // Count successful preparations separately from configured objects.
+    if (splitPhoneHandset(scene, PHONE2_BASE_ID, PHONE2_HANDSET_ID))  // Separate the green handset from its stationary base.
+        ++ready;  // Count the phone only if splitting succeeded.
 
     // The top-shelf paper of the rolling cart: a flat sheet above 0.7 that is smaller than the shelf
-    const int paperIndex = splitByBounds(scene, CART_ID, PAPER_ID, [](const glm::vec3& minCorner, const glm::vec3& maxCorner) {
-            return maxCorner.y - minCorner.y < 0.01f && minCorner.y > 0.7f && maxCorner.x - minCorner.x < 0.4f && maxCorner.z - minCorner.z < 0.4f;
-        }, nullptr);
-    if (paperIndex >= 0) {
+    const int paperIndex = splitByBounds(scene, CART_ID, PAPER_ID, [](const glm::vec3& minCorner, const glm::vec3& maxCorner) {  // Search the built-in cart geometry for a loose sheet.
+            return maxCorner.y - minCorner.y < 0.01f && minCorner.y > 0.7f && maxCorner.x - minCorner.x < 0.4f && maxCorner.z - minCorner.z < 0.4f;  // Check thickness, height and footprint to exclude the cart shelves.
+        }, nullptr);  // Finish the shape test and store the resulting index.
+    if (paperIndex >= 0) {  // A nonnegative index identifies the new paper object.
         // El kalam beta3 el doctor byetkteb 3ala el wara2a nafsaha (ma3 dam)
-        applyNotesToPaper(scene, paperIndex);
-        ++ready;
+        applyNotesToPaper(scene, paperIndex);  // Apply the readable note to the separated sheet.
+        ++ready;  // Count the usable paper.
     } else {
         std::cerr << "InteractiveProps: cart top paper not found\n";
     }
 
-    if (buildBloodyDrawer(scene))
-        ++ready;
+    if (buildBloodyDrawer(scene))  // Prepare the drawer independently from the rest of the desk.
+        ++ready;  // Count the drawer on success.
 
     // The office chair is already centered by the node loader, so it spins in place.
-    if (findObject(scene.info, CHAIR_ID) >= 0)
-        ++ready;
-    return ready;
+    if (findObject(scene.info, CHAIR_ID) >= 0)  // The node loader already centred the chair, so only check its ID.
+        ++ready;  // Count the existing chair as the fourth target.
+    return ready;  // Scene2 compares this count with the number of configured records.
 }
 
 // [PHONE2] Green phone vibrates (rings) until it is picked up.
-void updateRingingPhone(SceneInfo& scene, const AppState& app, float timeSec)
+void updateRingingPhone(SceneInfo& scene, const AppState& app, float timeSec)  // Animate the phone base and handset in their resting layout.
 {
     const int baseIndex = findObject(scene, PHONE2_BASE_ID);
     const int handsetIndex = findObject(scene, PHONE2_HANDSET_ID);

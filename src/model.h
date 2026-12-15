@@ -8,9 +8,6 @@
 #include <assimp/scene.h>
 #include <assimp/postprocess.h>
 
-// stb_image.h is a single-header image loader. Its implementation is compiled
-// exactly ONCE in stb_image_impl.cpp (STB_IMAGE_IMPLEMENTATION). Do NOT define
-// that macro here or you will get LNK2005 duplicate-symbol linker errors.
 #include "stb_image.h"
 
 #include "mesh.h"
@@ -26,28 +23,31 @@
 #include <iostream>
 #include <cstring>
 
-// typeName selects the failure fallback: specular ? gray default; diffuse ? magenta.
+// Load an image for a model material, using a fallback if the file is missing.
 unsigned int TextureFromFile(const char* path, const std::string& directory,
                              const std::string& typeName);
 
-// Model: runs Assimp on a file (.obj, .fbx, .gltf, .dae, ...), walks the scene's node tree, and turns every piece of geometry it finds into a Mesh.
+// A model owns the drawable meshes imported from one asset or room node.
 class Model {
 public:
-    std::vector<Texture> textures_loaded; // cache: don't load the same file twice
+    std::vector<Texture> textures_loaded;
     std::vector<Mesh>    meshes;
     std::string directory;
 
+    // Import one asset and collect its meshes into this model.
     Model(const std::string& path)
     {
         loadModel(path);
     }
 
+    // Draw every mesh that belongs to this model.
     void Draw(Shader& shader)
     {
         for (unsigned int i = 0; i < meshes.size(); i++)
             meshes[i].Draw(shader);
     }
 
+    // Import Scene 2 with a separate model, position, and name for each room part.
     static bool loadNodeParts(const std::string& path,
                               std::vector<std::unique_ptr<Model>>& models,
                               std::vector<glm::vec3>& positions,
@@ -77,6 +77,7 @@ public:
 private:
     Model() = default;
 
+    // Decode image data stored inside the imported model file.
     static unsigned int textureFromEmbedded(const aiTexture* texture)
     {
         unsigned char* imageData = nullptr;
@@ -136,6 +137,7 @@ private:
         return textureID;
     }
 
+    // Walk the imported node tree and append each drawable node to the output lists.
     static void loadNodePartsRecursive(aiNode* node, const aiScene* scene,
                                        const aiMatrix4x4& parentTransform,
                                        const std::string& modelDirectory,
@@ -184,13 +186,11 @@ private:
                                    positions, names);
     }
 
-    // Material with no image map: the PDF requires every model to be textured (flat
-    // colours are not enough), so we generate a 64x64 texture in the material colour
-    // with soft blotches + fine grain (like worn paint / plastic).
+    // Make a small image from a material colour when the asset has no diffuse image.
     static unsigned int createDiffuseColorTexture(const aiColor3D& color)
     {
         const int size = 64;
-        // Small repeatable hash noise (same texture every run)
+
         auto hash = [](int x, int y) {
             unsigned int hashValue = static_cast<unsigned int>(x) * 374761393u + static_cast<unsigned int>(y) * 668265263u;
             hashValue = (hashValue ^ (hashValue >> 13)) * 1274126177u;
@@ -199,7 +199,7 @@ private:
         std::vector<unsigned char> pixels(static_cast<size_t>(size * size * 4));
         for (int y = 0; y < size; ++y) {
             for (int x = 0; x < size; ++x) {
-                // Hena bn3mel "blotches" kbar (8x8 grid, smooth) + grain so3'ayar
+
                 const float gridX = x / 8.0f, gridY = y / 8.0f;
                 const int cellX = static_cast<int>(gridX), cellY = static_cast<int>(gridY);
                 const float fractionX = gridX - cellX, fractionY = gridY - cellY;
@@ -230,8 +230,7 @@ private:
         return textureID;
     }
 
-    // Meshes without texture coordinates get UVs from their position (box projection:
-    // use the two axes the face is spread across), so the generated texture is visible.
+    // Create texture coordinates only when an imported mesh has no useful UVs.
     static void generateBoxUVs(std::vector<Vertex>& vertices)
     {
         glm::vec2 uvMin(1e9f), uvMax(-1e9f);
@@ -240,24 +239,25 @@ private:
             uvMax = glm::max(uvMax, vertex.TexCoords);
         }
         if (glm::length(uvMax - uvMin) > 1e-4f)
-            return; // the mesh already has real UVs
+            return;
         for (Vertex& vertex : vertices) {
             const glm::vec3 absNormal = glm::abs(vertex.Normal);
             glm::vec2 uv;
             if (absNormal.y >= absNormal.x && absNormal.y >= absNormal.z)
-                uv = glm::vec2(vertex.Position.x, vertex.Position.z);   // floor / top
+                uv = glm::vec2(vertex.Position.x, vertex.Position.z);
             else if (absNormal.x >= absNormal.z)
-                uv = glm::vec2(vertex.Position.z, vertex.Position.y);   // faces looking along X
+                uv = glm::vec2(vertex.Position.z, vertex.Position.y);
             else
-                uv = glm::vec2(vertex.Position.x, vertex.Position.y);   // faces looking along Z
+                uv = glm::vec2(vertex.Position.x, vertex.Position.y);
             vertex.TexCoords = uv * 8.0f;
         }
     }
 
+    // Load a complete asset as one model, as used for props and the fallback room.
     void loadModel(const std::string& path)
     {
         Assimp::Importer importer;
-        // Assimp triangulates, flips UVs, generates missing normals, and bakes node transforms.
+
         const aiScene* scene = importer.ReadFile(path,
             aiProcess_Triangulate | aiProcess_FlipUVs | aiProcess_GenNormals |
             aiProcess_PreTransformVertices);
@@ -267,13 +267,13 @@ private:
             std::cerr << "ERROR::ASSIMP:: " << importer.GetErrorString() << std::endl;
             return;
         }
-        // Windows paths may use '\', so accept both separators.
+
         directory = path.substr(0, path.find_last_of("/\\"));
 
         processNode(scene->mRootNode, scene);
     }
 
-    // Assimp applies node transforms before this function gathers the static meshes.
+    // Gather this node's meshes and then visit all of its children.
     void processNode(aiNode* node, const aiScene* scene)
     {
         for (unsigned int i = 0; i < node->mNumMeshes; i++)
@@ -285,8 +285,7 @@ private:
             processNode(node->mChildren[i], scene);
     }
 
-    // Converts one aiMesh (Assimp's format) into our own Vertex/index/Texture
-    // vectors, which is what our Mesh class (and our VAO layout) expects.
+    // Convert Assimp's vertices, triangle indices, and material into a project Mesh.
     Mesh processMesh(aiMesh* mesh, const aiScene* scene,
                      const aiMatrix4x4& transform)
     {
@@ -310,8 +309,6 @@ private:
             else
                 vertex.Normal = glm::vec3(0.0f, 1.0f, 0.0f);
 
-            // Assimp supports up to 8 sets of texture coordinates per vertex;
-            // we only ever use the first set (mTextureCoords[0]).
             if (mesh->mTextureCoords[0])
                 vertex.TexCoords = glm::vec2(mesh->mTextureCoords[0][i].x, mesh->mTextureCoords[0][i].y);
             else
@@ -320,8 +317,6 @@ private:
             vertices.push_back(vertex);
         }
 
-        // Assimp groups indices into "faces" (each a triangle, after
-        // aiProcess_Triangulate); flatten them into one plain index list.
         for (unsigned int i = 0; i < mesh->mNumFaces; i++)
         {
             aiFace face = mesh->mFaces[i];
@@ -361,6 +356,7 @@ private:
         return Mesh(vertices, indices, textures);
     }
 
+    // Load or reuse the material images of one type, such as diffuse or specular.
     std::vector<Texture> loadMaterialTextures(aiMaterial* mat, aiTextureType type,
                                                const std::string& typeName,
                                                const aiScene* scene)
@@ -384,7 +380,7 @@ private:
             if (!alreadyLoaded)
             {
                 Texture texture;
-                // Pass typeName so a failed specular load does NOT return magenta diffuse.
+
                 const aiTexture* embedded = scene->GetEmbeddedTexture(str.C_Str());
                 texture.id = embedded
                     ? textureFromEmbedded(embedded)
@@ -394,17 +390,14 @@ private:
                 texture.type = typeName;
                 texture.path = str.C_Str();
                 textures.push_back(texture);
-                textures_loaded.push_back(texture); // remember it for next time
+                textures_loaded.push_back(texture);
             }
         }
         return textures;
     }
 };
 
-// Loads an image into a new GL texture. On failure returns a shared fallback:
-//   texture_specular ? FallbackTextures::defaultSpecular() (gray)
-//   otherwise        ? FallbackTextures::missingDiffuse() (magenta)
-// Magenta diffuse does NOT satisfy the textured-model assignment requirement.
+// Read a model image from disk and return its OpenGL texture handle.
 inline unsigned int TextureFromFile(const char* path, const std::string& directory,
                                     const std::string& typeName)
 {
@@ -444,7 +437,7 @@ inline unsigned int TextureFromFile(const char* path, const std::string& directo
         else if (nrComponents == 4) format = GL_RGBA;
 
         glBindTexture(GL_TEXTURE_2D, textureID);
-        // Hena bn5aly OpenGL y2ra rows bta3et STB tightly packed, 3ashan ma y3mlsh overread.
+
         GLint previousUnpackAlignment = 4;
         glGetIntegerv(GL_UNPACK_ALIGNMENT, &previousUnpackAlignment);
         glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -466,7 +459,6 @@ inline unsigned int TextureFromFile(const char* path, const std::string& directo
     stbi_image_free(data);
     glDeleteTextures(1, &textureID);
 
-    // Specular fail ? gray default. Diffuse fail ? magenta. Reuse shared IDs (not per frame).
     if (typeName == "texture_specular") {
         const unsigned int spec = FallbackTextures::defaultSpecular();
         if (spec != 0) return spec;
@@ -475,7 +467,6 @@ inline unsigned int TextureFromFile(const char* path, const std::string& directo
         if (diff != 0) return diff;
     }
 
-    // Last-resort local 1x1 if FallbackTextures::init() was not called yet.
     glGenTextures(1, &textureID);
     glBindTexture(GL_TEXTURE_2D, textureID);
     if (typeName == "texture_specular") {

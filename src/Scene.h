@@ -1,38 +1,36 @@
 #ifndef AVENGERS_SCENE_H
-#define AVENGERS_SCENE_H
+#define AVENGERS_SCENE_H  
 
-#include "Common.h"
-#include "model.h"
-#include "shader.h"
+#include "Common.h"  // Share the same record definitions between game systems.
+#include "model.h"  // Use the project model loader and its list of meshes.
+#include "shader.h"  // Send named values to the active OpenGL shader.
 
-#include <memory>
-#include <vector>
+#include <memory>  // Give each imported model one owner through unique_ptr.
+#include <vector>  
 
-// Mostafa owns Scene.* shared structures and Scene1.
-// Mohamed owns Scene2 layout using the same SceneInfo contract.
-
-struct LoadedScene {
-    SceneInfo info;
-    // Models kept in a vector so SceneObject::modelIndex stays valid.
-    std::vector<std::unique_ptr<Model>> models;
-    int playerModelIndex = -1;
+struct LoadedScene {  // This pairs room settings with the actual geometry needed to draw them.
+    SceneInfo info;  // Store the objects, walking area, spawn and original lights together.
+    std::vector<std::unique_ptr<Model>> models;  // stores the imported models, each unique pointer owns one Model until the scene is cleared.
+    int playerModelIndex = -1;  // A separate slot lets first person hide only the detective.
 };
 
 namespace SceneSystem {
-    // Canonical storage — pass these into init/load so render loop sees the same instances.
-    LoadedScene& scene1();
+    LoadedScene& scene1(); 
     LoadedScene& scene2();
 
-    void drawObject(Shader& shader, Model& model, const SceneObject& object);
+    void drawObject(Shader& shader, Model& model, const SceneObject& object);  // draws a model using that object’s position, rotation, scale, and animation settings.
 
-    LoadedScene& activeScene();
-    void setActiveScene(SceneId id);
+    LoadedScene& activeScene();  // Get the room that main should draw right now.
 
-    // Writes into `out`. Callers must pass scene1() / scene2().
-    bool initScene1(LoadedScene& out);
-    bool initScene2(LoadedScene& out);
-    void loadPlayerModel(LoadedScene& scene);
-    void shutdownScenes();
+    void setActiveScene(SceneId id);  // Change which stored room is selected without reloading assets.
+
+    bool initScene1(LoadedScene& out);  // Prepare the waiting-room defaults before Scene1 adds its objects.
+
+    bool initScene2(LoadedScene& out);  // Prepare temporary defaults that Scene2 replaces during loading.
+    
+    void loadPlayerModel(LoadedScene& scene);  // Add the same detective to either room.
+    
+    void shutdownScenes();  // Release both rooms when the game exits.
 }
 
-#endif
+#endif  

@@ -268,138 +268,138 @@ void applyCameraButton(AppState& state, CameraButtonId button)
     }
 }
 
-CameraFrame buildFrame(const AppState& state,
+CameraFrame buildFrame(const AppState& state,  // Convert a walking rectangle to approximate three-dimensional camera bounds.
                        const SceneBounds& bounds,
                        int framebufferWidth,
                        int framebufferHeight)
 {
-    const float height = s_fixed.provisionalSceneHeight;
-    return buildFrame(state, SceneViewBounds{
-        glm::vec3(bounds.minX, 0.0f, bounds.minZ),
-        glm::vec3(bounds.maxX, height, bounds.maxZ)},
-        framebufferWidth, framebufferHeight);
+    const float height = s_fixed.provisionalSceneHeight;  // Supply a height when full geometry measurements are unavailable.
+    return buildFrame(state, SceneViewBounds{  // Delegate to the same implementation used by measured rooms.
+        glm::vec3(bounds.minX, 0.0f, bounds.minZ),  // Use the lower horizontal corner at floor level.
+        glm::vec3(bounds.maxX, height, bounds.maxZ)},  // Use the upper corner and estimated height.
+        framebufferWidth, framebufferHeight);  // Preserve the actual framebuffer size for projection.
 }
 
-CameraFrame buildFrame(const AppState& state,
-                       const SceneViewBounds& bounds,
-                       int framebufferWidth,
-                       int framebufferHeight)
+CameraFrame buildFrame(const AppState& state,  // Build the final camera that main inverts to obtain lighting viewPos.
+                       const SceneViewBounds& bounds,  // These limits enclose rendered geometry rather than just the walkable floor.
+                       int framebufferWidth,  // Use the width in pixels for the aspect ratio.
+                       int framebufferHeight)  // Use the current drawable height.
 {
-    const float aspect = aspectRatio(framebufferWidth, framebufferHeight);
-    const glm::vec3 center = sceneCenter(bounds);
+    const float aspect = aspectRatio(framebufferWidth, framebufferHeight);  // Correct the image proportions for the window shape.
+    const glm::vec3 center = sceneCenter(bounds);  // Fixed views look towards the middle of the room.
     // Shared flag only — Law el horror et2afal, bnrg3 lel camera el 3adeya
-    const bool horrorOn = state.horrorEnabled;
+    const bool horrorOn = state.horrorEnabled;  // Use the same H flag as Lighting::evaluateForFrame.
 
-    float halfW = 1.0f, halfH = 1.0f;
-    orthoExtents(bounds, state.cameraView, aspect, halfW, halfH);
-    const glm::vec3 span = glm::max(bounds.max - bounds.min, glm::vec3(0.1f));
-    const float maxSpan = std::max({span.x, span.y, span.z});
-    const float lift = maxSpan + 4.0f;
-    const float farPlane = lift + maxSpan + 4.0f;
+    float halfW = 1.0f, halfH = 1.0f;  // Reserve half-width and half-height for the fixed projection.
+    orthoExtents(bounds, state.cameraView, aspect, halfW, halfH);  // Fit the selected view to this room.
+    const glm::vec3 span = glm::max(bounds.max - bounds.min, glm::vec3(0.1f));  // Prevent a flat scene dimension from giving a zero span.
+    const float maxSpan = std::max({span.x, span.y, span.z});  // Use the longest dimension to choose camera distance.
+    const float lift = maxSpan + 4.0f;  // Leave extra clearance beyond the room.
+    const float farPlane = lift + maxSpan + 4.0f;  // Place the far clipping plane beyond the distant wall.
 
     // Interaction close-up: use the object's camera pose instead of the normal camera.
-    if (s_hasOverride) {
+    if (s_hasOverride) {  // An interaction takes priority over ordinary camera controls.
         // El interaction camera leha makan mo7adad — keep authored eye/target.
         // Do NOT run third-person boom resolution (door target sits on a wall slab).
-        glm::vec3 eye = s_override.position;
-        glm::vec3 target = s_override.target;
-        glm::vec3 up(0.0f, 1.0f, 0.0f);
+        glm::vec3 eye = s_override.position;  // Start at the close-up eye specified on the object.
+        glm::vec3 target = s_override.target;  // Aim at the interaction's chosen detail.
+        glm::vec3 up(0.0f, 1.0f, 0.0f);  // Use positive Y as the initial up direction.
         // Does not mutate stored s_override — shake is render-only.
-        if (horrorOn)
-            applyHorrorToPose(eye, target, up, s_horror.amplitudeOverride);
+        if (horrorOn)  // Include shared horror effects during close-ups.
+            applyHorrorToPose(eye, target, up, s_horror.amplitudeOverride);  // Use the interaction-specific motion strength.
         // Only a small push-out if the eye itself ends inside solid geometry.
-        eye = Collision::resolveInteractionEye(eye, Collision::solids());
-        return makePerspective(eye, target, up, aspect);
+        eye = Collision::resolveInteractionEye(eye, Collision::solids());  // Keep the camera outside solid geometry.
+        return makePerspective(eye, target, up, aspect);  // Use this corrected eye for the close-up and its highlights.
     }
 
-    glm::vec3 eye(0.0f);
-    glm::vec3 target(0.0f);
-    glm::vec3 up(0.0f, 1.0f, 0.0f);
-    bool useOrtho = false;
-    bool useTpCollision = false;
-    bool useFpCollision = false;
+    glm::vec3 eye(0.0f);  // Store the world position of the chosen eye.
+    glm::vec3 target(0.0f);  // Store the world point the camera looks towards.
+    glm::vec3 up(0.0f, 1.0f, 0.0f);  // Begin with the normal upright orientation.
+    bool useOrtho = false;  // Perspective is the default unless a fixed camera is chosen.
+    bool useTpCollision = false;  // Track whether the following camera needs an obstacle check.
+    bool useFpCollision = false;  // Track whether the player's eye needs correction after shaking.
 
-    switch (state.cameraView) {
-    case CameraViewMode::Top: {
-        eye = center + glm::vec3(0.0f, lift, 0.0f);
-        target = center;
-        up = glm::vec3(0.0f, 0.0f, -1.0f); // must not be parallel to view
-        useOrtho = true;
+    switch (state.cameraView) {  // Select a camera pose from the UI or keyboard state.
+    case CameraViewMode::Top: {  // The top view looks vertically downwards.
+        eye = center + glm::vec3(0.0f, lift, 0.0f);  // Raise the eye above the centre.
+        target = center;  // Aim back at the room.
+        up = glm::vec3(0.0f, 0.0f, -1.0f); // must not be parallel to view | Use negative Z as up to avoid aligning it with the sight line.
+        useOrtho = true;  // Use parallel projection for a whole-room view.
         break;
     }
-    case CameraViewMode::Front: {
-        eye = center + glm::vec3(0.0f, 0.0f, lift);
-        target = center;
-        useOrtho = true;
+    case CameraViewMode::Front: {  // The front view looks along negative Z.
+        eye = center + glm::vec3(0.0f, 0.0f, lift);  // Stand beyond the positive Z wall.
+        target = center;  // Keep the room in the middle.
+        useOrtho = true;  // Avoid perspective shrinkage in this fixed view.
         break;
     }
-    case CameraViewMode::Side: {
-        eye = center + glm::vec3(lift, 0.0f, 0.0f);
-        target = center;
-        useOrtho = true;
+    case CameraViewMode::Side: {  // The side view looks along negative X.
+        eye = center + glm::vec3(lift, 0.0f, 0.0f);  // Stand beyond the positive X wall.
+        target = center;  // Aim at the same room centre.
+        useOrtho = true;  // Choose the side-view orthographic projection.
         break;
     }
-    case CameraViewMode::PerspectiveFirstPerson: {
-        eye = Player::eyePosition(state.player);
-        const glm::vec3 front = Player::lookDirection(state.player);
-        target = eye + front;
-        useFpCollision = true;
+    case CameraViewMode::PerspectiveFirstPerson: {  // Place the eye at the player's head.
+        eye = Player::eyePosition(state.player);  // Add the configured eye height to the player's feet.
+        const glm::vec3 front = Player::lookDirection(state.player);  // Read the player's yaw and pitch as a direction.
+        target = eye + front;  // Look one direction vector ahead.
+        useFpCollision = true;  // Enable eye correction for first-person shake.
         break;
     }
-    case CameraViewMode::PerspectiveThirdPerson:
+    case CameraViewMode::PerspectiveThirdPerson:  // The follow camera can see the detective's body.
     default: {
-        computeThirdPersonEyeTarget(state.player, eye, target);
-        useTpCollision = true;
+        computeThirdPersonEyeTarget(state.player, eye, target);  // Derive an eye behind the player and a focus point.
+        useTpCollision = true;  // Ask for collision correction before returning this view.
         break;
     }
     }
 
     // Fixed Top/Front/Side stay outside the room — no boom-arm collision.
-    if (useTpCollision)
-        eye = Collision::resolveThirdPersonEye(target, eye, Collision::solids());
+    if (useTpCollision)  // A following camera could pass through furniture.
+        eye = Collision::resolveThirdPersonEye(target, eye, Collision::solids());  // Pull the eye back into a usable position.
 
-    if (horrorOn) {
-        const float amp = useOrtho ? s_horror.amplitudeFixed : s_horror.amplitudePersp;
-        applyHorrorToPose(eye, target, up, amp);
+    if (horrorOn) {  // Apply shake after choosing the basic view.
+        const float amp = useOrtho ? s_horror.amplitudeFixed : s_horror.amplitudePersp;  // Fixed and perspective cameras use different motion strengths.
+        applyHorrorToPose(eye, target, up, amp);  // Offset the actual pose that will become the view matrix.
         // Guard Top lookAt after shake: keep up not parallel to view direction.
-        if (state.cameraView == CameraViewMode::Top) {
-            glm::vec3 viewDir = target - eye;
-            if (glm::dot(viewDir, viewDir) > 1e-12f) {
-                viewDir = glm::normalize(viewDir);
-                if (std::abs(glm::dot(viewDir, up)) > 0.98f)
-                    up = glm::vec3(0.0f, 0.0f, -1.0f);
+        if (state.cameraView == CameraViewMode::Top) {  // Guard the straight-down camera against unstable orientation.
+            glm::vec3 viewDir = target - eye;  // Compute the new sight line after shake.
+            if (glm::dot(viewDir, viewDir) > 1e-12f) {  // Avoid normalising a zero vector.
+                viewDir = glm::normalize(viewDir);  // Only compare directions once the length is one.
+                if (std::abs(glm::dot(viewDir, up)) > 0.98f)  // Check whether up is almost parallel to the viewing direction.
+                    up = glm::vec3(0.0f, 0.0f, -1.0f);  // Switch to a stable horizontal up vector.
             }
         }
         // Perspective: re-apply boom clamp so shake never accumulates into a wall.
-        if (useTpCollision)
-            eye = Collision::resolveThirdPersonEye(target, eye, Collision::solids());
-        if (useFpCollision) {
+        if (useTpCollision)  // Shake may have moved the follow camera back into an obstacle.
+            eye = Collision::resolveThirdPersonEye(target, eye, Collision::solids());  // Recheck its path after the motion.
+        if (useFpCollision) {  // The first-person eye also needs to remain clear.
             // FP eye sits on the collision-safe player; pull toward chest if shake enters a solid.
-            const glm::vec3 focus = state.player.position
-                + glm::vec3(0.0f, state.player.eyeHeight * 0.5f, 0.0f);
-            eye = Collision::resolveThirdPersonEye(focus, eye, Collision::solids());
-            target = eye + Player::lookDirection(state.player);
+            const glm::vec3 focus = state.player.position  // Use the body as the anchor for this correction.
+                + glm::vec3(0.0f, state.player.eyeHeight * 0.5f, 0.0f);  // Raise the anchor halfway towards the head.
+            eye = Collision::resolveThirdPersonEye(focus, eye, Collision::solids());  // Constrain the eye against nearby solids.
+            target = eye + Player::lookDirection(state.player);  // Keep looking along the player's intended direction.
         }
     }
 
-    if (useOrtho)
-        return makeOrtho(eye, target, up, halfW, halfH, farPlane);
-    return makePerspective(eye, target, up, aspect);
+    if (useOrtho)  // Choose the projection after all pose corrections.
+        return makeOrtho(eye, target, up, halfW, halfH, farPlane);  // Return the fixed view with the measured room extents.
+    return makePerspective(eye, target, up, aspect);  // Return a perspective frame for ordinary navigation.
 }
 
 // [INTERACT] [CAMERA] Interaction close-up: this pose wins over the normal camera until releaseOverride.
-void requestOverride(const FocusCameraPose& pose)
+void requestOverride(const FocusCameraPose& pose)  // Allow an interaction to take control of the next rendered view.
 {
     s_override = sanitizePose(pose);
     s_hasOverride = true;
 }
 
-void releaseOverride()
+void releaseOverride()  // Restore normal camera selection when the action ends.
 {
     s_hasOverride = false;
 }
 
-bool hasOverride()
+bool hasOverride()  // Tell main when fixed-view cutaways should be suppressed.
 {
     return s_hasOverride;
 }

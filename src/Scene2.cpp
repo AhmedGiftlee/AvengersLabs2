@@ -13,6 +13,7 @@ namespace Scene2 {
 
 namespace {
 
+// Load a separate model and save its ID, model slot, and transform in the scene.
 bool addModelObject(LoadedScene& scene, const std::string& id, const std::string& path,
                     const glm::vec3& position, const glm::vec3& rotationDeg,
                     const glm::vec3& scale)
@@ -25,7 +26,7 @@ bool addModelObject(LoadedScene& scene, const std::string& id, const std::string
 
     SceneObject object;
     object.id = id;
-    object.modelIndex = static_cast<int>(scene.models.size());
+    object.modelIndex = static_cast<int>(scene.models.size()); // Link this object to the model slot added below.
     object.basePosition = position;
     object.baseRotationDeg = rotationDeg;
     object.baseScale = scale;
@@ -36,6 +37,7 @@ bool addModelObject(LoadedScene& scene, const std::string& id, const std::string
     return true;
 }
 
+// Register an already-loaded room part using its position from the imported file.
 bool addLoadedModelObject(LoadedScene& scene, const std::string& id,
                           std::unique_ptr<Model> model,
                           const glm::vec3& position)
@@ -56,17 +58,12 @@ bool addLoadedModelObject(LoadedScene& scene, const std::string& id,
     return true;
 }
 
-// Separate imported models (CC0, Grab3D) in the free floor space east of the spawn,
-// away from the desk / cart interactions. Scale 1.25 matches the Dr Room (desk is 0.95 high).
-// A missing file only prints a warning; the room still loads.
-// [SCENE2] [PROPS] The separate imported props in the Dr Room (operating table, IV stand,
-// monitor, cart, microscope, test-tube rack). To move one, edit its position / yaw in the list.
 void addSeparateProps(LoadedScene& scene, float floorY)
 {
     const float scale = 1.25f;
     const glm::vec3 size(scale);
     const glm::vec3 cart(1.4f, floorY, -1.4f);
-    const float cartTop = floorY + 0.9f * scale; // flat top of medical-cart.obj
+    const float cartTop = floorY + 0.9f * scale;
     struct Prop {
         const char* id;
         const char* path;
@@ -74,8 +71,7 @@ void addSeparateProps(LoadedScene& scene, float floorY)
         float yawDeg;
     };
     const Prop props[6] = {
-        // Kept east of x = 3.3 so the walking lanes x = 0..2.7 (z = 0) and x = 2.7
-        // (z = 0..-2.1) stay open (Ahmed's collision route tests P19 / P22 use them).
+
         { "operating_table", "assets/models/scene2/operating_table/operating-table.obj",
           glm::vec3(4.6f, floorY, 0.3f), 0.0f },
         { "iv_stand", "assets/models/scene2/iv_stand/iv-stand.obj",
@@ -96,8 +92,7 @@ void addSeparateProps(LoadedScene& scene, float floorY)
     }
 }
 
-// The bulb and tube have no UVs, so project the glass texture across their length and width.
-// [SCENE2] [MODEL] Glass texture for the ceiling bulb + tube (they have no UVs in the file).
+// Give bulb and tube meshes usable texture coordinates, then apply the glass image.
 void textureGlass(Model& model, const char* file)
 {
     const unsigned int image = TextureFromFile(file, model.directory, "texture_diffuse");
@@ -106,6 +101,7 @@ void textureGlass(Model& model, const char* file)
 
     for (Mesh& mesh : model.meshes) {
         glm::vec2 halfSize(0.001f);
+        // Project each vertex position into 2D texture coordinates.
         for (Vertex& vertex : mesh.vertices) {
             const glm::vec3& position = vertex.Position;
             vertex.TexCoords = glm::vec2(position.x, position.y + position.z);
@@ -115,7 +111,7 @@ void textureGlass(Model& model, const char* file)
             vertex.TexCoords = 0.5f + 0.49f * vertex.TexCoords / halfSize;
         mesh.updateVertexData();
 
-        // Replace only the solid color created by the model loader.
+        // Replace only the loader's plain generated image, leaving real textures alone.
         for (Texture& texture : mesh.textures) {
             if (texture.path == "<generated-material-texture>") {
                 glDeleteTextures(1, &texture.id);
@@ -125,10 +121,10 @@ void textureGlass(Model& model, const char* file)
     }
 }
 
-// [SCENE2] [MODEL] Loads the Dr Room. Every node in the .glb file becomes its own object, the
-// room shell is made 2.6 times wider and the furniture is moved out to match.
+// Split the imported room into objects, widen its shell, and reposition attached parts.
 bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 {
+    // These lists use matching indices: each part, its position, and its imported name.
     std::vector<std::unique_ptr<Model>> nodeModels;
     std::vector<glm::vec3> nodePositions;
     std::vector<std::string> nodeNames;
@@ -144,6 +140,7 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
     textureGlass(*nodeModels[6], "bulb_glass.png");
     textureGlass(*nodeModels[9], "tube_glass.png");
 
+    // Widen the room on X and Z while keeping its height unchanged.
     const float roomScale = 2.60f;
     const glm::vec3 roomCenter = nodePositions[0];
     for (Mesh& mesh : nodeModels[0]->meshes) {
@@ -157,15 +154,17 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
         mesh.updateVertexData();
     }
 
+    // Keep original positions so each part can be moved from the same starting layout.
     const std::vector<glm::vec3> originalPositions = nodePositions;
     const float sinkWallPushZ = 0.27f;
 
     for (std::size_t partIndex = 1; partIndex < nodePositions.size(); ++partIndex) {
+        // Attached parts follow their wall or fixture anchor when the room is widened.
         int anchorIndex = -1;
         if ((partIndex >= 16 && partIndex <= 18) ||
             (partIndex >= 20 && partIndex <= 30))
             anchorIndex = 19;
-        // Keep the bulb in its socket when the wall moves outward.
+
         else if (partIndex == 6)
             anchorIndex = 12;
         else if (partIndex == 33)
@@ -190,7 +189,7 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
                 roomCenter.z + (originalPosition.z - roomCenter.z) * roomScale);
         }
 
-        // Move the sink assembly toward the inner wall on the positive Z side.
+        // Push the sink assembly closer to the wall.
         if (partIndex == 14 || partIndex == 33)
             targetPosition.z += sinkWallPushZ;
 
@@ -198,7 +197,8 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
     }
 
     for (std::size_t partIndex = 0; partIndex < nodeModels.size(); ++partIndex) {
-        // Fixed camera views identify the room shell by this ID.
+
+        // Give each imported part a stable ID so lighting can find its fixtures.
         std::string id = "operating_room";
         if (partIndex > 0) {
             std::string nodeNumber = std::to_string(partIndex);
@@ -211,7 +211,7 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
                                   nodePositions[partIndex]))
             return false;
 
-        // Keep the room shell aligned with its vent, bulb, socket and ceiling lamp.
+        // Keep the shell and light fixtures fixed during horror motion.
         if (partIndex == 0 || partIndex == 3 || partIndex == 6 || partIndex == 12 || partIndex == 8 || partIndex == 9)
             scene.info.objects.back().skipHorrorMotion = true;
     }
@@ -223,12 +223,13 @@ bool loadLocalDrRoom(LoadedScene& scene, const std::string& modelPath)
 
 }
 
-// [SCENE2] Loads Scene 2 and sets where the player spawns and the area he can walk in.
+// Set up the Dr Room, its walking area, its lights, and its player model.
 bool load(LoadedScene& out)
 {
     if (!SceneSystem::initScene2(out))
         return false;
 
+    // Load the room from the copy stored in the repository.
     const std::string roomPath =
         "assets/models/scene2/dr_room/Opration_Theater.glb";
     const float roomFloorY = 0.0f;
@@ -238,12 +239,13 @@ bool load(LoadedScene& out)
     }
 
     out.info.id = SceneId::Scene2;
-    // Start inside the Dr Room so the perspective camera stays within its bounds.
-    out.info.playerSpawn = glm::vec3(0.32f, roomFloorY, 0.0f);
-    out.info.bounds = SceneBounds{-7.05f, 6.65f, -3.85f, 4.15f};
+
+    out.info.playerSpawn = glm::vec3(0.32f, roomFloorY, 0.0f); // Start the player inside the room.
+    out.info.bounds = SceneBounds{-7.05f, 6.65f, -3.85f, 4.15f}; // Limit walking to the floor area.
     out.info.objects.clear();
 
     std::cout << "Scene2: using the Dr Room model from repository assets\n";
+    // If node splitting fails, keep the same room usable as one model.
     if (!loadLocalDrRoom(out, roomPath)) {
         out.info.objects.clear();
         out.models.clear();
@@ -254,6 +256,7 @@ bool load(LoadedScene& out)
             return false;
     }
 
+    // Finish scene setup after the imported room parts are registered.
     addSeparateProps(out, roomFloorY);
     configureLighting(out);
     configureInteractions(out);
@@ -261,29 +264,26 @@ bool load(LoadedScene& out)
     return true;
 }
 
-// [SCENE2] [INTERACT] Settings for the 4 Scene 2 interactions. For each object we set how close
-// the player must be (interactionRange), how directly he must face it (viewAngleThresholdDeg),
-// which animation it plays, how long it takes, and where the close-up camera goes (focusCamera).
 void configureInteractions(LoadedScene& scene)
 {
-    // Yousef: the four Scene 2 interactions (green phone, cart paper, office chair, desk drawer).
+
     const int ready = InteractiveProps::prepareScene2Props(scene);
 
     int found = 0;
     for (SceneObject& object : scene.info.objects) {
-        // [PHONE2] green phone: moves to you, turns to face you, "HELP ME PLEASE"
+
         if (object.id == InteractiveProps::PHONE2_HANDSET_ID) {
             ++found;
             object.interactive = true;
             object.interactionRange = 2.0f;
             object.animationType = AnimationType::HauntedPhone;
             object.interactName = "THE GREEN PHONE";
-            object.animationDurationSec = 1.6f; // move toward you, then turn to face you
+            object.animationDurationSec = 1.6f;
             object.holdUntilKeyPressed = true;
-            // Camera in front of the desk (-Z side), the handset comes toward it
+
             object.focusCamera.position = object.basePosition + glm::vec3(0.15f, 0.6f, -1.05f);
             object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.3f, -0.25f);
-        // [PAPER] cart paper: lifts + tilts toward you (Animation.cpp PaperPickup), notes on its texture
+
         } else if (object.id == InteractiveProps::PAPER_ID) {
             ++found;
             object.interactive = true;
@@ -292,11 +292,10 @@ void configureInteractions(LoadedScene& scene)
             object.interactName = "THE PAPER";
             object.animationDurationSec = 1.0f;
             object.holdUntilKeyPressed = true;
-            // The held paper ends 0.45 up and 0.35 toward the camera, tilted to face it.
-            // Camera sits 0.4 in front of the paper face so the notes fill the screen.
+
             object.focusCamera.position = object.basePosition + glm::vec3(0.0f, 0.62f, -0.71f);
             object.focusCamera.target = object.basePosition + glm::vec3(0.0f, 0.45f, -0.35f);
-        // [CHAIR] office chair: spins one full turn (Animation.cpp ChairSpin)
+
         } else if (object.id == InteractiveProps::CHAIR_ID) {
             ++found;
             object.interactive = true;
@@ -306,23 +305,22 @@ void configureInteractions(LoadedScene& scene)
             object.animationDurationSec = 3.0f;
             object.focusCamera.position = object.basePosition + glm::vec3(1.4f, 0.9f, -1.2f);
             object.focusCamera.target = object.basePosition + glm::vec3(0.0f, -0.1f, 0.0f);
-        // [DRAWER] desk drawer: slides open with bloody tools (Animation.cpp DrawerOpen)
+
         } else if (object.id == InteractiveProps::DRAWER_ID) {
             ++found;
             object.interactive = true;
             object.interactionRange = 1.8f;
             object.animationType = AnimationType::DrawerOpen;
             object.interactName = "THE DRAWER";
-            object.animationDurationSec = 1.4f; // time to slide open
+            object.animationDurationSec = 1.4f;
             object.holdUntilKeyPressed = true;
-            // Looking down into the open drawer from the front (-Z)
+
             object.focusCamera.position = object.basePosition + glm::vec3(0.0f, 0.75f, -0.85f);
             object.focusCamera.target = object.basePosition + glm::vec3(0.0f, -0.06f, -0.15f);
         } else if (object.id == InteractiveProps::PHONE2_BASE_ID
                    || object.id == InteractiveProps::DESK_ID
                    || object.id == InteractiveProps::CART_ID) {
-            // These hold an interactive piece (handset / drawer / paper), so horror mode
-            // must not shake them apart from it. The phone base vibrates in updateRingingPhone.
+
             object.skipHorrorMotion = true;
         }
     }
@@ -332,11 +330,11 @@ void configureInteractions(LoadedScene& scene)
                   << ", configured " << found << '\n';
 }
 
-// [LIGHT] [SCENE2] Default light values (Lighting.cpp configureSceneSources sets the real ones).
+// Start from default light records, then place Scene 2's lights at its fixtures.
 void configureLighting(LoadedScene& scene)
 {
     scene.info.lights = SceneLighting{};
     Lighting::configureSceneSources(scene.info);
 }
 
-} // namespace Scene2
+}

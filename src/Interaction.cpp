@@ -101,22 +101,22 @@ void hideBodyBehindCamera(PlayerState& player, const FocusCameraPose& pose)
 
 // Play one effect for each existing interactable action.
 // [AUDIO] Sound for each interaction type (door creak, drawer slide, ...).
-void playInteractionSound(AnimationType type)
+void playInteractionSound(AnimationType type)  // Dispatch a sound using the same action type as the animation.
 {
-    switch (type) {
-    case AnimationType::DoorCreak: Audio::playDoorCreak(); break;
-    case AnimationType::MonitorPower: Audio::playComputerTyping(); break;
-    case AnimationType::FanSwitch: Audio::playFanSwitch(); break;
-    case AnimationType::HauntedPhone: Audio::playScene2PhoneScream(); break;
-    case AnimationType::DrawerOpen: Audio::playDrawerSlide(); break;
-    case AnimationType::PaperPickup: Audio::playPaperRustle(); break;
-    case AnimationType::ChairSpin: Audio::playChairRoll(); break;
-    default: break;
+    switch (type) {  // Pick the audio helper matching this interaction.
+    case AnimationType::DoorCreak: Audio::playDoorCreak(); break;  // Play the door movement cue.
+    case AnimationType::MonitorPower: Audio::playComputerTyping(); break;  // Use typing for the computer interaction.
+    case AnimationType::FanSwitch: Audio::playFanSwitch(); break;  // Play a switch click when toggling the fans.
+    case AnimationType::HauntedPhone: Audio::playScene2PhoneScream(); break;  // Play the scream on picking up the doctor's phone.
+    case AnimationType::DrawerOpen: Audio::playDrawerSlide(); break;  // Match the sound to the sliding drawer.
+    case AnimationType::PaperPickup: Audio::playPaperRustle(); break;  // Play paper handling while the note lifts.
+    case AnimationType::ChairSpin: Audio::playChairRoll(); break;  // Play rolling wheels for the chair.
+    default: break;  // Leave actions without a mapped cue silent.
     }
 }
 
 // Keep the Scene 2 ring within the phone object's configured interaction range.
-void updateScene2PhoneRing(const AppState& app, const SceneInfo& scene)
+void updateScene2PhoneRing(const AppState& app, const SceneInfo& scene)  // Keep ringing tied to the green phone's actual interaction range.
 {
     bool closeToPhone = false;
     if (app.activeScene == SceneId::Scene2 && scene.id == SceneId::Scene2 && !app.interaction.active) {
@@ -140,108 +140,108 @@ namespace Interaction {
 // viewAngleThresholdDeg, and (for the reception phone/computer) on the useFromSide side.
 // If more than one object passes, the nearest one wins. The E key and the prompt both use this,
 // so the prompt only appears when pressing E will actually work.
-int findNearestEligible(const SceneInfo& scene, const PlayerState& player)
+int findNearestEligible(const SceneInfo& scene, const PlayerState& player)  // Choose the nearest object that passes all the interaction tests.
 {
-    const glm::vec3 forward = Player::forwardXZ(player);
-    int bestIndex = -1;
-    float bestDist = 0.0f;
+    const glm::vec3 forward = Player::forwardXZ(player);  // Work in the horizontal plane so looking up does not change reach.
+    int bestIndex = -1;  // A negative result means no eligible object.
+    float bestDist = 0.0f;  // Keep the distance to the best match so far.
 
-    for (int i = 0; i < static_cast<int>(scene.objects.size()); ++i) {
-        const SceneObject& object = scene.objects[i];
-        if (!object.interactive)
-            continue;
+    for (int i = 0; i < static_cast<int>(scene.objects.size()); ++i) {  // Scan the placed objects in the active room.
+        const SceneObject& object = scene.objects[i];  // Read each record without copying its settings.
+        if (!object.interactive)  // Only consider objects enabled by scene setup.
+            continue;  // Skip static scenery.
 
         // Hena bn7seb el distance ben el player wel object (3ala el XZ bas)
-        glm::vec3 toObject = object.basePosition - player.position;
-        toObject.y = 0.0f;
-        const float dist = glm::length(toObject);
+        glm::vec3 toObject = object.basePosition - player.position;  // Build an arrow from the player's feet to the object.
+        toObject.y = 0.0f;  // Ignore height for the reach test.
+        const float dist = glm::length(toObject);  // Measure walking-plane distance.
 
         // Law el player b3eed, el interaction mesh hat7sal
-        if (dist > object.interactionRange)
-            continue;
+        if (dist > object.interactionRange)  // Compare with the object's individual range.
+            continue;  // Reject objects too far away to use.
 
         // Side check: ba3d el objects (phone / computer el reception) mayenfa3sh
         // yet3amal ma3aha gher men wara el desk. dot(object->player, side) lazem > 0.2
-        if (glm::length(object.useFromSide) > 0.001f) {
-            const glm::vec3 side = glm::normalize(glm::vec3(object.useFromSide.x, 0.0f, object.useFromSide.z));
-            if (glm::dot(-toObject, side) < USE_SIDE_MARGIN)
-                continue; // el player wa2ef odam el desk
+        if (glm::length(object.useFromSide) > 0.001f) {  // Some props must be approached from one side.
+            const glm::vec3 side = glm::normalize(glm::vec3(object.useFromSide.x, 0.0f, object.useFromSide.z));  // Normalise the allowed horizontal approach direction.
+            if (glm::dot(-toObject, side) < USE_SIDE_MARGIN)  // Project the object-to-player arrow onto that direction.
+                continue; // el player wa2ef odam el desk | Reject the wrong side of a counter.
         }
 
         // Angle check bel dot product: dot(forward, dir) = cos(angle).
         // cos akbar = angle as8ar. Law el player wa2ef 3al object nafso (dist ~ 0) nesma7.
-        if (dist > 0.001f) {
-            const float cosAngle = glm::dot(forward, toObject / dist);
-            const float minCos = std::cos(glm::radians(object.viewAngleThresholdDeg));
-            if (cosAngle < minCos)
-                continue; // el player bybos b3eed 3an el object
+        if (dist > 0.001f) {  // Avoid dividing by zero when standing on the object.
+            const float cosAngle = glm::dot(forward, toObject / dist);  // Measure how closely the player faces the target.
+            const float minCos = std::cos(glm::radians(object.viewAngleThresholdDeg));  // Convert the allowed angle to the matching cosine threshold.
+            if (cosAngle < minCos)  // A lower cosine means the player is looking too far away.
+                continue; // el player bybos b3eed 3an el object | Move to the next candidate.
         }
 
         // Ne5tar el a2rab men el eligible objects
-        if (bestIndex == -1 || dist < bestDist) {
-            bestIndex = i;
-            bestDist = dist;
+        if (bestIndex == -1 || dist < bestDist) {  // Keep the first valid result or replace it with a closer one.
+            bestIndex = i;  // Store an object index rather than its geometry slot.
+            bestDist = dist;  // Remember this distance for subsequent comparisons.
         }
     }
-    return bestIndex;
+    return bestIndex;  // Return the selected object slot or the negative sentinel.
 }
 
 // [INTERACT] E was pressed: start the nearest usable interaction, or put back a phone / paper /
 // drawer that is being held. We save the camera and player, move the camera to the close-up
 // and play the object's sound.
-void tryStart(AppState& app, SceneInfo& scene)
+void tryStart(AppState& app, SceneInfo& scene)  // Start the nearest action or release an object being held.
 {
     // Wa2t el 911 call / el message, E ma7sabsh (mayenfa3sh ye2fel el phone)
-    if (isScareRunning(app))
+    if (isScareRunning(app))  // Prevent another action during the scripted sequence.
         return;
 
-    if (app.interaction.active) {
+    if (app.interaction.active) {  // Check whether an action already owns the camera.
         // Phone/monitor: law el object maftoo7 w mestanny, E tany beyrag3o (hang up / turn off)
-        if (app.interaction.holding) {
-            app.interaction.holding = false;
-            app.interaction.releasing = true;
+        if (app.interaction.holding) {  // A second E press can release a held item.
+            app.interaction.holding = false;  // Leave the waiting phase.
+            app.interaction.releasing = true;  // Let update play the movement backwards.
         }
         // Ay interaction tanya sh3'ala: el E ma7sabsh
-        return;
+        return;  // Avoid starting a second interaction on the same press.
     }
 
-    const int index = findNearestEligible(scene, app.player);
-    if (index < 0)
+    const int index = findNearestEligible(scene, app.player);  // Find the closest object satisfying both angle and range.
+    if (index < 0)  // A negative index means the player cannot interact here.
         return; // mafeesh object eligible -> no-op
 
-    SceneObject& object = scene.objects[index];
+    SceneObject& object = scene.objects[index];  // Use the original placed record so animation changes appear on screen.
 
     // Bn7afez 3ala el camera mode abl el interaction
-    app.interaction.savedView = app.cameraView;
-    app.interaction.savedPlayer = app.player;
+    app.interaction.savedView = app.cameraView;  // Save the current camera mode for the return trip.
+    app.interaction.savedPlayer = app.player;  // Preserve the player's position and orientation.
 
-    app.interaction.active = true;
-    app.interaction.objectIndex = index;
-    app.interaction.elapsedSec = 0.0f;
-    app.interaction.activeType = object.animationType;
-    playInteractionSound(object.animationType);
-    app.interaction.progress = 0.0f;
-    app.interaction.holding = false;
-    app.interaction.releasing = false;
+    app.interaction.active = true;  // Mark the close-up as active.
+    app.interaction.objectIndex = index;  // Remember which record will receive animation updates.
+    app.interaction.elapsedSec = 0.0f;  // Start its timer at zero.
+    app.interaction.activeType = object.animationType;  // Remember the chosen behaviour across frames.
+    playInteractionSound(object.animationType);  // Dispatch the matching sound once on entry.
+    app.interaction.progress = 0.0f;  // Start at the rest pose.
+    app.interaction.holding = false;  // Wait until fully extended before holding.
+    app.interaction.releasing = false;  // The initial movement goes forwards.
 
     // El switch by8ayar 7alet el fans mn awel ma yedos (on <-> off)
-    if (object.animationType == AnimationType::FanSwitch)
-        app.fanOn = !app.fanOn;
+    if (object.animationType == AnimationType::FanSwitch)  // Only the fan switch controls continuous rotation.
+        app.fanOn = !app.fanOn;  // Toggle the persistent running state separately from the button animation.
 
     // Nebda2 men state nedeef (law kan feeh horror offsets aw 7aga)
-    Animation::restoreObject(object);
+    Animation::restoreObject(object);  // Start with the object's temporary offsets cleared.
 
     // El camera troo7 lel focus pose — override mo2aqat, mesh beyghayar PlayerState
-    const FocusCameraPose pose = focusPoseFor(object);
-    CameraController::requestOverride(pose);
+    const FocusCameraPose pose = focusPoseFor(object);  // Read the camera pose assigned in the scene setup.
+    CameraController::requestOverride(pose);  // The next buildFrame uses this override and lighting follows its eye.
 
     // savedPlayer byerga3 el player makano bel zabt lama el interaction te5las.
-    hideBodyBehindCamera(app.player, pose);
+    hideBodyBehindCamera(app.player, pose);  // Keep the detective from blocking the close-up.
 }
 
 // [INTERACT] [ANIM] Every frame we move the animation forward. Normal objects play once and then
 // reset; holdUntilKeyPressed objects (phone, paper, drawer, monitor) stop at the end until E again.
-void update(AppState& app, SceneInfo& scene, float deltaTime)
+void update(AppState& app, SceneInfo& scene, float deltaTime)  // Advance the current action using elapsed seconds.
 {
     if (!app.interaction.active)
         return;
@@ -285,7 +285,7 @@ void update(AppState& app, SceneInfo& scene, float deltaTime)
         finishInteraction(app, scene);
 }
 
-void cancel(AppState& app, SceneInfo& scene)
+void cancel(AppState& app, SceneInfo& scene)  // End the old room's action before switching scenes.
 {
     // Law el player 8ayar el scene mid-interaction, cancel w restore.
     // Lazem yet3ml call ABL ma el scene tet8ayar 3ashan n-reset el object el sa7.
@@ -300,7 +300,7 @@ bool isActive(const AppState& app)
 }
 
 // [UI] [INTERACT] Decides the "PRESS E TO INTERACT WITH ..." text and makes that object glow softly.
-void updatePrompt(AppState& app, SceneInfo& scene, float timeSec)
+void updatePrompt(AppState& app, SceneInfo& scene, float timeSec)  // Keep the displayed E prompt consistent with object selection.
 {
     updateScene2PhoneRing(app, scene);
     app.interaction.prompt.clear();
@@ -408,7 +408,7 @@ bool isScareRunning(const AppState& app)
 // at the monitor which shakes and shows "YOU SHOULDN'T HAVE DONE THAT" with a scream, and then
 // horror mode turns on for 5 seconds before everything goes back to normal.
 // The timings are SCARE_MESSAGE_SEC and SCARE_HORROR_SEC at the top of this file.
-void updateScare(AppState& app, SceneInfo& scene1, float deltaTime)
+void updateScare(AppState& app, SceneInfo& scene1, float deltaTime)  // The scripted phone scare can also change the shared lighting flag.
 {
     ScareState& scare = app.scare;
     if (scare.stage == 0)
